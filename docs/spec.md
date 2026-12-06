@@ -1,106 +1,38 @@
 # Personal Web Accessibility Extension
 
-Part 1 draft | 2 December 2026 | Implementation: 12 December | Staff review: 15 December
+## 1. Product and users
 
-## 1. Product, users and problem
+A Chrome extension that lets people describe an accessibility problem and changes the page to help them use it. It serves blind people, people with low vision and people with motor disabilities—for example, someone who cannot identify a button with a screen reader or open a menu by keyboard.
 
-[**Tampermonkey**](https://www.tampermonkey.net/) is the main reference product: it manages and runs scripts that modify webpages in the user's browser. [**Helperbird**](https://www.helperbird.com/features/accessibility/) is a reference for personal accessibility tools.
-The target users are blind people, people with low vision and people with motor disabilities who struggle to read, understand or operate website content and controls.
-This project recreates local script execution and reuse on matching URLs, then adds natural-language requests, AI-generated changes, validation, revisions and user approval.
-**Inferred reference design:** URL rules select scripts, the extension runs them, and storage retains settings. This inference is based on public features; Tampermonkey's private architecture is unknown.
+[Tampermonkey](https://www.tampermonkey.net/) is the main reference: local scripts reused on matching URLs. We add AI-generated changes, checks and user approval. [Helperbird](https://www.helperbird.com/features/accessibility/) is a reference for accessibility features. Our inferred starting design is URL matching, a script runner and local storage.
 
-## 2. Solution and scope
+## 2. User flow — functional requirements
 
-The product is a Chrome extension with a side panel. It accepts typed or spoken requests and provides text and spoken responses using Chrome's speech features.
+The [Chrome side panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel) accepts text or speech and replies in either form, using Chrome's speech features. Changes run locally; the website's server is unchanged.
 
-- **Standing instructions:** saved user requirements that automatically start the adaptation process on each new page, following the reuse rules below.
-- **Special requests:** additional requests that the user chooses to apply to one page URL or the whole site.
-- **Adaptations:** custom code generated from the full page HTML and CSS, plus JavaScript when needed. Changes run in the user's browser and are saved only after approval. The website's server is unchanged.
-- **Site-wide reuse:** apply the **same approved code** to other compatible pages. Leave incompatible additional pages unchanged, without modifying the shared code or generating a separate repair for that page.
+1. **Start.** On each new page, check saved instructions and code (Section 3). Standing instructions start automatically. Users can also request a change for one page URL or the whole site.
+2. **Generate.** Send full HTML and CSS, JavaScript when needed, URL and applicable instructions to the Agent, an AI coordinator. It standardizes the task without dropping content and asks a separate Programmer model to write custom code.
+3. **Check.** The Agent sends the code to the Validation API. Code checks and a separate Reviewer model run in parallel. Problems return through the Agent to the Programmer for correction and another check.
+4. **Approve.** Only passing code runs as a preview. User approval saves it locally for the selected page or site.
+5. **Revise.** Rejection requires a typed or spoken reason. The Programmer receives it, the original requirements, page code and latest proposed code through the Agent. Keep the preview until a replacement passes checks, then ask for approval again.
 
-Users can request custom changes beyond predefined presets. RAG is not included because the supplied page provides the context for each task.
+Each round allows **one initial attempt and two automatic corrections**. After three failures, offer retry or a revised request. User feedback starts a new round.
 
-## 3. User and system flow
+Closing the browser ends unapproved work. Start fresh next time and ignore old-session results; saved instructions and approved code remain.
 
-1. **Collect the task.** When a page opens, check standing instructions and saved adaptations. Follow the reuse rules below. When a new task is needed, collect the page code, URL, any special request and all applicable instructions. Standing instructions alone can start a task.
-2. **Generate code.** The Agent puts the task into a standard format and sends it to the Programmer LLM. The Programmer returns proposed code, called a *candidate*.
-3. **Validate.** The Agent sends the candidate to the Validation API. Automated code checks and an independent Reviewer LLM run in parallel. The Agent sends any reported issues back to the Programmer. Each revision is validated again.
-4. **Preview and approve.** The extension applies a candidate that passes validation as a local preview. User approval saves it in the local database for the chosen page or site.
-5. **Handle rejection.** The user provides a typed or spoken reason. The Agent sends it, the original requirements, page code and latest candidate to the Programmer. Keep the current preview until a revision passes validation. Then replace it and ask for approval again.
-6. **Limit retries.** Each round allows **one initial candidate and up to two automatic revisions**. After three failed attempts, explain the failure and offer retry or a revised request. New user feedback starts a new round.
-7. **Handle browser closure.** Unapproved work ends when the browser closes. The next visit starts fresh; standing instructions and approved adaptations remain saved. Results from an earlier session are not applied.
+## 3. Saved changes
 
-**On a return visit:** compare HTML/CSS locally, ignoring image replacements and changes limited to advertisements. If relevant code and instructions are unchanged, reuse the approved adaptation without an LLM call. Changes to either trigger Agent reassessment of a previously adapted page. Incompatible additional pages remain unchanged under the site-wide reuse rule.
+Compare HTML/CSS locally, ignoring image replacements and changes limited to advertisements.
 
-## 4. Services and AI
-
-The proposed architecture has two Python REST services communicating over HTTP. They use Amazon Bedrock to access models in three roles: **Agent** (coordinates the task), **Programmer** (writes code) and **Reviewer** (reviews the candidate). Models must be no more powerful than **Sonnet**; the exact models and AWS Region are still to be chosen.
-
-```mermaid
-flowchart LR
-  E["Chrome Extension"] <-->|HTTPS| A["Agent API - Python"]
-  A <-->|HTTP| V["Validation API - Python"]
-  A <-->|"Agent / Programmer calls"| B["Amazon Bedrock"]
-  V <-->|"Reviewer call"| B
-  V --> C["Code checks"]
-```
-
-| Component | Responsibility and ownership |
+| Situation | Action |
 |---|---|
-| Chrome extension | Owns local storage. Handles the side panel, speech, page-code collection, URL matching, change detection, previews and approval. |
-| Agent API | Runs the LangGraph workflow. Calls the Agent and Programmer LLMs, requests validation, tracks attempts and feedback, and returns results. |
-| Validation API | Owns validation rules. Runs code checks and the Reviewer LLM in parallel, then combines their findings. The extension applies the changes. |
+| Same page; relevant code and instructions unchanged | Reuse approved code without a model call. |
+| Previously adapted page or its instructions changed | Ask the Agent to reassess; repeat checks, preview and approval. |
+| Another page covered by site-wide approval | Apply the **same approved code** if compatible. Otherwise leave the page and shared code unchanged; generate no separate repair for that page. |
 
-**LangGraph** controls the workflow between generation, validation and revision. The REST framework and storage for temporary task state are still to be chosen.
-**Langfuse** records model calls, inputs/outputs, prompt versions, errors, response times, token usage and cost. How long traces are retained remains undecided.
+## 4. Services and AWS
 
-**Technical sources:** [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html), [LangGraph](https://docs.langchain.com/oss/python/langgraph/workflows-agents), [Langfuse](https://langfuse.com/integrations/frameworks/langgraph), [Chrome Side Panel](https://developer.chrome.com/docs/extensions/reference/api/sidePanel).
-
-## 5. Functional requirements
-
-| ID | Required behavior |
-|---|---|
-| FR1 | Automatically process standing instructions when a page opens, following reuse rules. Accept typed/spoken requests for a user-selected page or site. |
-| FR2 | Collect full page code and preserve it, along with user instructions, when formatting the task. |
-| FR3 | Have the Programmer generate custom code and return it through the Agent. |
-| FR4 | Check syntax, required existing page elements, URL scope and output structure. In parallel, have the Reviewer assess the candidate against the request and page code. |
-| FR5 | Preview only candidates that pass validation; save only after approval. Require a reason for rejection and retain the preview while a revision is prepared and validated. |
-| FR6 | Reuse approved code on compatible pages within its scope. Leave incompatible additional pages and shared code unchanged. Reassess relevant changes to previously adapted pages. |
-| FR7 | Allow at most three generation attempts per round; report failure when none passes. |
-
-## 6. Quality requirements and error handling
-
-| Area | Requirement |
-|---|---|
-| Accessibility | Panel controls work with a keyboard and screen reader. Verify speech features and the outcomes in Section 9. |
-| Data | Store approved adaptations locally. Do not resume unapproved work after browser closure. Page code is processed in the cloud; server and trace retention policies remain undecided. |
-| Consistency | Associate each adaptation with its URL scope and instructions. Reapplying or replacing it must not duplicate changes or event listeners. |
-| Operations | Run automated tests in CI and trace model calls with Langfuse. Reuse approved code without model calls when relevant page code and instructions are unchanged. |
-
-| Event | Defined behavior |
-|---|---|
-| Candidate fails validation | Keep any current preview. Return findings through the Agent for revision. Do not apply or save the failed candidate. |
-| All three attempts fail | Keep any current preview. Explain the failure and offer retry or a revised request. |
-| Speech recognition is unavailable | Explain the problem. Keep typed input available and leave the page as it is. |
-| Page-code collection fails | Leave the current display unchanged and offer to collect the code again. Do not treat incomplete input as complete or apply new changes. |
-| Model or Validation API request fails | Leave the current display unchanged. Explain the failure and offer retry. Do not apply or save an unvalidated candidate. |
-| Code fails while being applied | Do not save it. Restore the previous working preview, or the page before adaptation. Explain the failure and offer retry. The recovery mechanism is deferred to Part 2. |
-
-Failures do not alter stored approved code. Service errors include an error code, explanation and request ID. The side panel explains the failure and available recovery action through accessible text and speech.
-
-Element checks verify that the page contains the elements the candidate declares it needs **before execution**. They exclude elements created by the candidate and cannot discover every dependency. Code checks and LLM review do not prove accessibility; browser tests and user-task checks are also needed.
-
-## 7. Data model
-
-| Entity | Main fields and relationships | Storage |
-|---|---|---|
-| User instructions | ID, text, revision and scope: global, page or site. | Local |
-| Page snapshot | URL, HTML, CSS, collected JavaScript and a signature used to detect changes. | Temporary task state; not restored after browser closure. Server retention undecided. |
-| Adaptation version | Instructions, URL/scope, approved code, version and approval. Site-wide code is shared across compatible pages; change-detection signatures are stored per URL. | Local database after approval |
-| Task and candidate | Requirements, status, attempt count, latest code and rejection reason. One task has multiple candidates. | Current session; storage location undecided |
-| Validation report | Candidate/attempt, code-check findings, Reviewer findings and result. | Retention policy undecided |
-
-## 8. AWS and CI/CD
+Two Python REST services run on EC2 and communicate over HTTP. [Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html) provides access to the Agent, Programmer and Reviewer models.
 
 ```mermaid
 flowchart LR
@@ -122,32 +54,65 @@ flowchart LR
   CI -->|"merge to main"| V
 ```
 
-Both services run on EC2. Packaging and deployment tools will be chosen during implementation.
-Submit `docs/spec.md` in a PR to `main`. Work in branches and PRs from day one. CI runs on every PR with external dependencies mocked. Merging to `main` deploys the services to EC2 and runs a health check. Include spec updates in any PR that changes the design.
-**Part 2 starts only after course staff approve the spec.** Publishing to the Chrome Web Store is not required.
-
-## 9. Test plan
-
-| Layer | Planned scenarios |
+| Component | Responsibility |
 |---|---|
-| Unit | URL matching, HTML/CSS change detection, ignored image/ad changes, required-element checks and attempt counting. |
-| HTTP integration | Test both APIs with Bedrock/Langfuse mocked: success, revisions, exhausted attempts and service failures. Verify structured errors and that only candidates that pass validation reach preview. |
-| Browser | Test automatic standing instructions, speech, preview, approval and saving, rejection with a reason, replacement, return visits and updates. Verify site-wide reuse, incompatible pages left unchanged and error recovery. Closing the browser clears pending work but preserves approved adaptations. |
-| Accessibility | Run the examples below before and after adaptation; record task completion and observed behavior. Test panel requests, approval and rejection with a keyboard and screen reader. Supplement manual checks with automated checks. |
-| Deployment | Run the AWS health check, make a real Bedrock request and verify its Langfuse trace. |
+| Extension | Owns local storage; collects page code, handles input, applies changes and detects page updates. |
+| Agent API | Calls the Agent and Programmer; manages checks, corrections, attempt limits and user feedback. |
+| Validation API | Owns validation rules; checks syntax, output format, URL scope and declared required elements. Runs the Reviewer in parallel. |
 
-**Example acceptance tests for custom requests:**
+[LangGraph](https://docs.langchain.com/oss/python/langgraph/workflows-agents) manages the workflow. [Langfuse](https://langfuse.com/integrations/frameworks/langgraph) records model inputs/outputs, prompt versions, errors, response times, tokens and cost.
 
-| User need and request | Expected result |
+## 5. Data
+
+| Record | Contents |
 |---|---|
-| Blindness: give an unlabelled search control an accessible name. | The screen reader announces the control's actual purpose. Activating it still performs the original search action. |
-| Low vision: display text at 24 px, white on black. | The text uses the requested size and colors without clipping or overlap. Surrounding controls remain usable. |
-| Motor disability: operate a mouse-only menu with a keyboard. | Tab reaches the menu trigger; Enter/Space opens it; keyboard navigation reaches its items; Escape closes it and returns focus to the trigger. |
+| Instructions — local | ID, text, revision, global/page/site scope. |
+| Approved change — local | Code, version, approval, instructions and URL scope. Site-wide code is shared; change signatures are per URL. |
+| Page snapshot — temporary | URL, HTML, CSS, collected JavaScript and change signature. |
+| Task and proposed versions — current session | Requirements, status, attempt count, latest code and rejection reason. One task has multiple versions. |
+| Check report | Proposed version/attempt, code-check findings, Reviewer findings and result. |
 
-## Decisions still open for spec review
+Page code goes to cloud processing. Temporary storage and server/report/trace retention remain undecided.
 
-- Define how to collect external and dynamically loaded page code, and how to handle unavailable sources or model input limits.
-- Choose temporary task storage and define behavior when the panel closes, the page reloads or navigation makes a result outdated. Decide server and trace retention policies.
-- Confirm the service split and choose the browser/screen-reader test environment.
+## 6. Accessibility and reliability — non-functional requirements
 
-**Deferred to Part 2:** how to replace previews and recover from application failures, including whether to refresh the page and how to handle page/form state. Keep the existing preview until its validated replacement is ready.
+- The panel must work with a keyboard and screen reader.
+- Reapplying or replacing code must not duplicate changes or event listeners.
+- Element checks cover declared elements required before execution, excluding elements the code creates. They cannot discover every dependency or prove accessibility; browser tests are required.
+- Errors include a code, explanation and request ID. The panel explains the problem and next action through text/speech. Failures never overwrite approved stored code.
+
+| Failure | Behavior |
+|---|---|
+| Validation fails | Keep any current preview and return issues for correction. After three failures, offer retry or a revised request. |
+| Page collection or cloud request fails | Keep the display and offer retry. Do not accept incomplete input as complete or apply unchecked code. |
+| Speech recognition unavailable | Explain the problem; keep typed input available and the page unchanged. |
+| Applying code fails | Do not save it. Restore the last working preview or the page before the change; explain the failure and offer retry. |
+
+## 7. Tests and delivery
+
+| Test | What to verify |
+|---|---|
+| Unit | URL matching, HTML/CSS change detection, ignored image/ad changes, required elements and attempt limits. |
+| HTTP integration | Both APIs with Bedrock/Langfuse mocked: success, correction loops, service failures, structured errors and attempt limits. Only passing code reaches preview. |
+| Browser | Section 2's flow, reuse, failure recovery and browser closure. Test text/speech and keyboard/screen-reader use of the panel. |
+| AWS | Deployment health check, a real Bedrock request and its Langfuse trace. |
+
+**Example accessibility tests:** record task completion before and after. Automated checks supplement manual testing.
+
+| Request | Expected result |
+|---|---|
+| Name an unlabelled search control | The screen reader announces its purpose; activation still performs the original search. |
+| Use 24 px white text on black | Requested styles without clipping or overlap; nearby controls remain usable. |
+| Make a mouse-only menu work by keyboard | Tab reaches it; Enter/Space opens it; items are keyboard-accessible; Escape closes it and returns focus to the trigger. |
+
+Work in branches and PRs. CI tests every PR with external dependencies mocked. Merging to `main` deploys to EC2 and runs a health check. Design changes include a spec update in the same PR.
+
+Submit `docs/spec.md` through a PR to `main`. **Implementation starts after staff approval.** Chrome Web Store publication is not required.
+
+## 8. Open decisions
+
+- External/dynamic code collection, unavailable sources and model input limits.
+- Temporary storage, panel closure, reload/navigation, outdated results and data retention.
+- Exact models (**Sonnet or less powerful**), AWS Region, REST framework and browser/screen-reader test environment; confirm the service split.
+
+**Part 2 decisions:** packaging/deployment tools and how to replace or restore previews, including refresh and unsaved form state. Keep the current preview until a validated replacement is ready.
