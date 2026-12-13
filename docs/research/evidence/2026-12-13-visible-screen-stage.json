@@ -1,0 +1,1231 @@
+{
+  "phase": "capture_mapping_binding_only",
+  "final_source_sha256": {
+    "extension/visible-map.js": "efe909078b8fc1cfb1fb75271da471206f1adec89ab7ba2a839c68eb2e855cc2",
+    "extension/screen-capture.js": "043fa5a387e035c4dd7c038f3fb048be5f79fa483ebcd1b7d2eca93ffc34538c",
+    "extension/dom-map.js": "35c0e3702368d4eac475431b48b5b764950405737eb779789a8bac3a7b6760d2",
+    "extension/capture.js": "487c56f7e25be61404240b6c9ff74214ba003d6384968c612b47ccef4b6a690d",
+    "extension/background.js": "f044b50b01b2df68c376624f4c9f16903f6859b1ff155b32d36323bcd22a1bc8",
+    "tests/live/visible-screen.mjs": "9592874c578e4d85dd71357a800782818fa4cff64e35e6180aef2c9a9c7d75d1"
+  },
+  "rounds": {
+    "initial": [
+      {
+        "case": "wai-wide",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 620.0078125,
+            "y": 111.4140625,
+            "width": 206.6640625,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "c6b8b03f-34e1-4aea-a984-6395bc202073:e17",
+          "group_id": "c6b8b03f-34e1-4aea-a984-6395bc202073:e13",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 206.6640625,
+              "x": 620.0078125,
+              "y": 111.4140625
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 55,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 1,
+          "height": 900,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 900,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 1240,
+          "width": 1240
+        },
+        "image": {
+          "format": "png",
+          "width": 1628,
+          "height": 1346,
+          "scale_x": 1.3129032258064517,
+          "scale_y": 1.4955555555555555,
+          "redactions": [
+            {
+              "height": 38,
+              "width": 126,
+              "x": 987.9296875,
+              "y": 47.8125
+            }
+          ]
+        },
+        "capture_ms": 112,
+        "detail_ms": 36,
+        "total_ms": 3348,
+        "png": "/tmp/oz-visible-screen-public/wai-wide.png"
+      },
+      {
+        "case": "moma-wide",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 43.7421875,
+            "y": 427.5,
+            "width": 565.2578125,
+            "height": 45.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "3c830a9e-3da4-42db-b3d5-9049d4ade876:e17",
+          "group_id": "3c830a9e-3da4-42db-b3d5-9049d4ade876:e16",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 45.0078125,
+              "width": 565.2578125,
+              "x": 43.7421875,
+              "y": 427.5
+            }
+          ],
+          "role": "heading",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 25,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 1,
+          "height": 900,
+          "scroll_x": 0,
+          "scroll_y": 410.5,
+          "visual_height": 900,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 1240,
+          "width": 1240
+        },
+        "image": {
+          "format": "png",
+          "width": 1628,
+          "height": 1346,
+          "scale_x": 1.3129032258064517,
+          "scale_y": 1.4955555555555555,
+          "redactions": []
+        },
+        "capture_ms": 421,
+        "detail_ms": 113,
+        "total_ms": 8266,
+        "png": "/tmp/oz-visible-screen-public/moma-wide.png"
+      },
+      {
+        "case": "osm-wide",
+        "url": "https://www.openstreetmap.org/",
+        "request": "Select the visible address search box.",
+        "expected": {
+          "label": "Search",
+          "rect": {
+            "x": 8,
+            "y": 63,
+            "width": 255,
+            "height": 34
+          },
+          "tag": "input"
+        },
+        "candidate": null,
+        "exact_node": false,
+        "candidate_count": 48,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 1,
+          "height": 900,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 900,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 1240,
+          "width": 1240
+        },
+        "image": {
+          "format": "png",
+          "width": 1628,
+          "height": 1346,
+          "scale_x": 1.3129032258064517,
+          "scale_y": 1.4955555555555555,
+          "redactions": [
+            {
+              "height": 32,
+              "width": 237,
+              "x": 17,
+              "y": 64
+            }
+          ]
+        },
+        "capture_ms": 941,
+        "total_ms": 4267,
+        "png": "/tmp/oz-visible-screen-public/osm-wide.png"
+      },
+      {
+        "case": "wai-zoom",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 496.0062561035156,
+            "y": 132.3125,
+            "width": 165.3312530517578,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "cbca2e84-0a19-473c-8777-9f230b224c59:e17",
+          "group_id": "cbca2e84-0a19-473c-8777-9f230b224c59:e13",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 165.3312530517578,
+              "x": 496.0062561035156,
+              "y": 132.3125
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 40,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 1.25,
+          "height": 720,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 720,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 992,
+          "width": 992
+        },
+        "image": {
+          "format": "png",
+          "width": 1628,
+          "height": 1346,
+          "scale_x": 1.6411290322580645,
+          "scale_y": 1.8694444444444445,
+          "redactions": [
+            {
+              "height": 38,
+              "width": 126,
+              "x": 740.1312866210938,
+              "y": 58.41250228881836
+            }
+          ]
+        },
+        "capture_ms": 119,
+        "detail_ms": 35,
+        "total_ms": 3016,
+        "png": "/tmp/oz-visible-screen-public/wai-zoom.png"
+      }
+    ],
+    "native_window": [
+      {
+        "case": "wai-wide",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 427,
+            "y": 109.4140625,
+            "width": 142.328125,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "c8e432ce-9de0-425b-914c-99d3afe069f9:e11",
+          "group_id": "c8e432ce-9de0-425b-914c-99d3afe069f9:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 142.328125,
+              "x": 427,
+              "y": 109.4140625
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 28,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 127,
+        "detail_ms": 33,
+        "total_ms": 2976,
+        "png": "/tmp/oz-visible-screen-public-round2/wai-wide.png"
+      },
+      {
+        "case": "moma-wide",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 43.7421875,
+            "y": 331.5,
+            "width": 503.84375,
+            "height": 105.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "022690f7-8373-4d33-aa93-646861872ec4:e17",
+          "group_id": "022690f7-8373-4d33-aa93-646861872ec4:e16",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 105.0078125,
+              "width": 503.84375,
+              "x": 43.7421875,
+              "y": 331.5
+            }
+          ],
+          "role": "heading",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 25,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 366.5,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 375,
+        "detail_ms": 114,
+        "total_ms": 6783,
+        "png": "/tmp/oz-visible-screen-public-round2/moma-wide.png"
+      },
+      {
+        "case": "osm-wide",
+        "url": "https://www.openstreetmap.org/",
+        "request": "Select the visible address search box.",
+        "expected": {
+          "label": "Search",
+          "rect": {
+            "x": 8,
+            "y": 63,
+            "width": 255,
+            "height": 34
+          },
+          "tag": "input"
+        },
+        "candidate": {
+          "element_id": "eb4419c4-0ca5-44f5-a6c6-883b4e41f6f3:e16",
+          "group_id": "eb4419c4-0ca5-44f5-a6c6-883b4e41f6f3:e15",
+          "kind": "control",
+          "label": "Search",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ],
+          "role": "textbox",
+          "visibility": "partial"
+        },
+        "exact_node": false,
+        "candidate_count": 44,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ]
+        },
+        "capture_ms": 263,
+        "detail_ms": 79,
+        "total_ms": 3996,
+        "png": "/tmp/oz-visible-screen-public-round2/osm-wide.png"
+      },
+      {
+        "case": "wai-zoom",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 341.6000061035156,
+            "y": 109.3125,
+            "width": 113.86250305175781,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "ccaf50d5-3215-4a07-bdf8-f5b2936aa27f:e11",
+          "group_id": "ccaf50d5-3215-4a07-bdf8-f5b2936aa27f:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 113.86250305175781,
+              "x": 341.6000061035156,
+              "y": 109.3125
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "candidate_count": 22,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2.5,
+          "height": 573,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 573.5999755859375,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 683.2000122070312,
+          "width": 683
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2.4999999553314147,
+          "scale_y": 2.500000106407181,
+          "redactions": []
+        },
+        "capture_ms": 107,
+        "detail_ms": 33,
+        "total_ms": 2873,
+        "png": "/tmp/oz-visible-screen-public-round2/wai-zoom.png"
+      }
+    ],
+    "duplicate_oracle_fix": [
+      {
+        "case": "wai-wide",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 427,
+            "y": 109.4140625,
+            "width": 142.328125,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "857a5f0e-8934-4541-b67b-213d22009f20:e11",
+          "group_id": "857a5f0e-8934-4541-b67b-213d22009f20:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 142.328125,
+              "x": 427,
+              "y": 109.4140625
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 3,
+        "candidate_count": 28,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 129,
+        "detail_ms": 33,
+        "total_ms": 3257,
+        "png": "/tmp/oz-visible-screen-public-round3/wai-wide.png"
+      },
+      {
+        "case": "moma-wide",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 43.7421875,
+            "y": 335,
+            "width": 503.84375,
+            "height": 105.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "52ab05b6-dc49-4aaf-89bb-c50955faed75:e17",
+          "group_id": "52ab05b6-dc49-4aaf-89bb-c50955faed75:e16",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 105.0078125,
+              "width": 503.84375,
+              "x": 43.7421875,
+              "y": 335
+            }
+          ],
+          "role": "heading",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 1,
+        "candidate_count": 25,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 363,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 357,
+        "detail_ms": 107,
+        "total_ms": 7510,
+        "png": "/tmp/oz-visible-screen-public-round3/moma-wide.png"
+      },
+      {
+        "case": "osm-wide",
+        "url": "https://www.openstreetmap.org/",
+        "request": "Select the visible address search box.",
+        "expected": {
+          "label": "Search",
+          "rect": {
+            "x": 8,
+            "y": 63,
+            "width": 255,
+            "height": 34
+          },
+          "tag": "input"
+        },
+        "candidate": {
+          "element_id": "241de123-41e7-4787-978b-c2eb7d2d530e:e16",
+          "group_id": "241de123-41e7-4787-978b-c2eb7d2d530e:e15",
+          "kind": "control",
+          "label": "Search",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ],
+          "role": "textbox",
+          "visibility": "partial"
+        },
+        "exact_node": true,
+        "expected_selector_count": 2,
+        "candidate_count": 44,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ]
+        },
+        "capture_ms": 280,
+        "detail_ms": 76,
+        "total_ms": 4925,
+        "png": "/tmp/oz-visible-screen-public-round3/osm-wide.png"
+      },
+      {
+        "case": "moma-narrow",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 21.734375,
+            "y": 34.875,
+            "width": 369.3828125,
+            "height": 24.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "263661d9-8196-480c-a3fc-6235dc0005fd:e10",
+          "group_id": "263661d9-8196-480c-a3fc-6235dc0005fd:e9",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 24.0078125,
+              "width": 369.3828125,
+              "x": 21.734375,
+              "y": 34.875
+            }
+          ],
+          "role": "heading",
+          "visibility": "covered"
+        },
+        "exact_node": false,
+        "candidate_count": 16,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 305,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 414,
+          "width": 414
+        },
+        "image": {
+          "format": "png",
+          "width": 828,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 171,
+        "detail_ms": 20,
+        "total_ms": 5645,
+        "png": "/tmp/oz-visible-screen-public-round3/moma-narrow.png"
+      },
+      {
+        "case": "wai-zoom",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 341.6000061035156,
+            "y": 109.3125,
+            "width": 113.86250305175781,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "7fdfe46c-b19b-4a89-a9e8-ebc7ca129438:e11",
+          "group_id": "7fdfe46c-b19b-4a89-a9e8-ebc7ca129438:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 113.86250305175781,
+              "x": 341.6000061035156,
+              "y": 109.3125
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 3,
+        "candidate_count": 22,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2.5,
+          "height": 573,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 573.5999755859375,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 683.2000122070312,
+          "width": 683
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2.4999999553314147,
+          "scale_y": 2.500000106407181,
+          "redactions": []
+        },
+        "capture_ms": 125,
+        "detail_ms": 33,
+        "total_ms": 2862,
+        "png": "/tmp/oz-visible-screen-public-round3/wai-zoom.png"
+      }
+    ],
+    "final": [
+      {
+        "case": "wai-wide",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 427,
+            "y": 109.4140625,
+            "width": 142.328125,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "1be0686a-48a0-4401-aee7-0404acd024e5:e11",
+          "group_id": "1be0686a-48a0-4401-aee7-0404acd024e5:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 142.328125,
+              "x": 427,
+              "y": 109.4140625
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 3,
+        "candidate_count": 28,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 112,
+        "detail_ms": 33,
+        "total_ms": 2738,
+        "png": "/tmp/oz-visible-screen-public-final/wai-wide.png"
+      },
+      {
+        "case": "moma-wide",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 43.7421875,
+            "y": 331.5,
+            "width": 503.84375,
+            "height": 105.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "0f6e5a26-8fa9-47e4-b04f-c62b5559ad77:e17",
+          "group_id": "0f6e5a26-8fa9-47e4-b04f-c62b5559ad77:e16",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 105.0078125,
+              "width": 503.84375,
+              "x": 43.7421875,
+              "y": 331.5
+            }
+          ],
+          "role": "heading",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 1,
+        "candidate_count": 25,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 366.5,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 357,
+        "detail_ms": 115,
+        "total_ms": 8359,
+        "png": "/tmp/oz-visible-screen-public-final/moma-wide.png"
+      },
+      {
+        "case": "osm-wide",
+        "url": "https://www.openstreetmap.org/",
+        "request": "Select the visible address search box.",
+        "expected": {
+          "label": "Search",
+          "rect": {
+            "x": 8,
+            "y": 63,
+            "width": 255,
+            "height": 34
+          },
+          "tag": "input"
+        },
+        "candidate": {
+          "element_id": "2dedbcad-dbec-4751-b549-5717773baae4:e16",
+          "group_id": "2dedbcad-dbec-4751-b549-5717773baae4:e15",
+          "kind": "control",
+          "label": "Search",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ],
+          "role": "textbox",
+          "visibility": "partial"
+        },
+        "exact_node": true,
+        "expected_selector_count": 2,
+        "candidate_count": 44,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 854,
+          "width": 854
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": [
+            {
+              "height": 34,
+              "width": 255,
+              "x": 8,
+              "y": 63
+            }
+          ]
+        },
+        "capture_ms": 278,
+        "detail_ms": 77,
+        "total_ms": 4873,
+        "png": "/tmp/oz-visible-screen-public-final/osm-wide.png"
+      },
+      {
+        "case": "moma-narrow",
+        "url": "https://www.moma.org/",
+        "request": "Select just the heading that welcomes me to the museum.",
+        "expected": {
+          "label": "Welcome to MoMA",
+          "rect": {
+            "x": 21.734375,
+            "y": 34.875,
+            "width": 369.3828125,
+            "height": 24.0078125
+          },
+          "tag": "h1"
+        },
+        "candidate": {
+          "element_id": "f35c5e84-25d8-4f92-a570-9a7bf20462d7:e10",
+          "group_id": "f35c5e84-25d8-4f92-a570-9a7bf20462d7:e9",
+          "kind": "heading",
+          "label": "Welcome to MoMA",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 24.0078125,
+              "width": 369.3828125,
+              "x": 21.734375,
+              "y": 34.875
+            }
+          ],
+          "role": "heading",
+          "visibility": "covered"
+        },
+        "exact_node": false,
+        "binding_error": "The selected visible target changed or is covered. Refresh the request.",
+        "candidate_count": 16,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2,
+          "height": 717,
+          "scroll_x": 0,
+          "scroll_y": 305,
+          "visual_height": 717,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 414,
+          "width": 414
+        },
+        "image": {
+          "format": "png",
+          "width": 828,
+          "height": 1434,
+          "scale_x": 2,
+          "scale_y": 2,
+          "redactions": []
+        },
+        "capture_ms": 171,
+        "detail_ms": 20,
+        "total_ms": 5626,
+        "png": "/tmp/oz-visible-screen-public-final/moma-narrow.png"
+      },
+      {
+        "case": "wai-zoom",
+        "url": "https://www.w3.org/WAI/",
+        "request": "Select the navigation link for testing and evaluating accessibility.",
+        "expected": {
+          "label": "Test & Evaluate",
+          "rect": {
+            "x": 341.6000061035156,
+            "y": 109.3125,
+            "width": 113.86250305175781,
+            "height": 44
+          },
+          "tag": "a"
+        },
+        "candidate": {
+          "element_id": "07222c88-d808-423f-bdc5-9a6327319890:e11",
+          "group_id": "07222c88-d808-423f-bdc5-9a6327319890:e7",
+          "kind": "control",
+          "label": "Test & Evaluate",
+          "label_complete": true,
+          "rects": [
+            {
+              "height": 44,
+              "width": 113.86250305175781,
+              "x": 341.6000061035156,
+              "y": 109.3125
+            }
+          ],
+          "role": "link",
+          "visibility": "visible"
+        },
+        "exact_node": true,
+        "expected_selector_count": 3,
+        "candidate_count": 22,
+        "coverage": {
+          "complete": true,
+          "gaps": []
+        },
+        "viewport": {
+          "device_pixel_ratio": 2.5,
+          "height": 573,
+          "scroll_x": 0,
+          "scroll_y": 0,
+          "visual_height": 573.5999755859375,
+          "visual_offset_x": 0,
+          "visual_offset_y": 0,
+          "visual_scale": 1,
+          "visual_width": 683.2000122070312,
+          "width": 683
+        },
+        "image": {
+          "format": "png",
+          "width": 1708,
+          "height": 1434,
+          "scale_x": 2.4999999553314147,
+          "scale_y": 2.500000106407181,
+          "redactions": []
+        },
+        "capture_ms": 108,
+        "detail_ms": 33,
+        "total_ms": 2658,
+        "png": "/tmp/oz-visible-screen-public-final/wai-zoom.png"
+      }
+    ]
+  },
+  "model_probe_round": "duplicate_oracle_fix",
+  "model_probes": [
+    {
+      "case": "moma-narrow",
+      "answer": {
+        "target_id": "263661d9-8196-480c-a3fc-6235dc0005fd:e10"
+      },
+      "expected_id": "263661d9-8196-480c-a3fc-6235dc0005fd:e10",
+      "exact_match": true,
+      "seconds": 4.0,
+      "validation": "rejected_covered_target"
+    },
+    {
+      "case": "moma-wide",
+      "answer": {
+        "target_id": "52ab05b6-dc49-4aaf-89bb-c50955faed75:e17"
+      },
+      "expected_id": "52ab05b6-dc49-4aaf-89bb-c50955faed75:e17",
+      "exact_match": true,
+      "seconds": 2.95,
+      "validation": "accepted"
+    },
+    {
+      "case": "osm-wide",
+      "answer": {
+        "target_id": "241de123-41e7-4787-978b-c2eb7d2d530e:e16"
+      },
+      "expected_id": "241de123-41e7-4787-978b-c2eb7d2d530e:e16",
+      "exact_match": true,
+      "seconds": 3.08,
+      "validation": "accepted"
+    },
+    {
+      "case": "wai-wide",
+      "answer": {
+        "target_id": "857a5f0e-8934-4541-b67b-213d22009f20:e11"
+      },
+      "expected_id": "857a5f0e-8934-4541-b67b-213d22009f20:e11",
+      "exact_match": true,
+      "seconds": 1.92,
+      "validation": "accepted"
+    },
+    {
+      "case": "wai-zoom",
+      "answer": {
+        "target_id": "7fdfe46c-b19b-4a89-a9e8-ebc7ca129438:e11"
+      },
+      "expected_id": "7fdfe46c-b19b-4a89-a9e8-ebc7ca129438:e11",
+      "exact_match": true,
+      "seconds": 1.95,
+      "validation": "accepted"
+    }
+  ],
+  "regression_counts": {
+    "unit": 146,
+    "http": 24,
+    "node": 103,
+    "native": 11,
+    "skipped": 0
+  }
+}

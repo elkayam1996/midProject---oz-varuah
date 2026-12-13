@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DOM inspection fixture</title>
+  <link rel="stylesheet" href="context-page.css">
+  <script>
+    // Port 8008 is the controlled two-origin CSS fixture server.
+    if (location.origin === "http://127.0.0.1:8008") {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "http://localhost:8008/tests/fixtures/css-cross-origin.css";
+      document.head.append(link);
+    }
+  </script>
+  <style>
+    body { font: 17px system-ui; max-width: 52rem; margin: 2rem auto; line-height: 1.5; }
+    nav, article, details, aside { border: 1px solid #babec7; margin: 1rem 0; padding: 1rem; }
+    .demo-controls button { margin-right: .4rem; }
+    #generated-control::before { content: "Generated label"; }
+    .name-hidden { content-visibility: hidden; }
+    #marker-control span { display: list-item; }
+    #marker-control span::marker { content: "Generated marker"; }
+  </style>
+</head>
+<body>
+  <h1>Page context fixture</h1>
+  <nav class="demo-controls" aria-label="Read-only inspection demo">
+    <button id="show-overview" type="button">Overview</button>
+    <button id="show-article" type="button">Selected article</button>
+    <button id="show-relationships" type="button">Hidden label</button>
+    <button id="show-names" type="button">Accessible-name evidence</button>
+    <button id="show-styles" type="button">Selected styles</button>
+    <p>Open the browser console to view each result.</p>
+  </nav>
+  <main>
+    <article id="fixture-article" class="fixture-shared css-cross-origin-demo" style="border-radius: 8px">
+      <h2 id="fixture-scope-title" class="fixture-scope-title">Changing the article text</h2>
+      <p>This article has an inline script, nested sections, and sensitive input cases.</p>
+      <button id="unnamed-control" type="button" onclick="return false"></button>
+      <button id="described-control" type="button" aria-labelledby="hidden-label">Visible button text</button>
+      <span id="hidden-label" hidden>Label from hidden content</span>
+      <button id="image-control" type="button"><img alt="Save image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></button>
+      <span id="precedence-first">First</span>
+      <span id="precedence-second">Second</span>
+      <button id="precedence-control" type="button" aria-label="Lower priority"
+        aria-labelledby="precedence-second precedence-first">Button text</button>
+      <button id="generated-control" type="button"></button>
+      <button id="css-hidden-text" type="button">Visible name<span class="name-hidden">Suppressed text</span></button>
+      <button id="css-hidden-target" class="name-hidden" type="button">CSS-hidden button</button>
+      <span id="css-hidden-label" class="name-hidden">Referenced name</span>
+      <button id="css-hidden-reference" type="button" aria-labelledby="css-hidden-label">Fallback</button>
+      <button id="marker-control" type="button"><span>Ordinary text</span></button>
+      <section>
+        <h3>Profile preferences</h3>
+        <label>Accent color <input id="fixture-color" value="teal"></label>
+        <label>Passphrase <input type="password" value="FIXTURE_PASSWORD_ATTRIBUTE"></label>
+        <label>Attachment <input type="file" value="FIXTURE_FILE_ATTRIBUTE"></label>
+        <template>
+          <template><input type="password" value="FIXTURE_TEMPLATE_PASSWORD"></template>
+          <input type="file" value="FIXTURE_TEMPLATE_FILE">
+        </template>
+      </section>
+      <details>
+        <summary>Optional fields</summary>
+        <label>Summary text <input value="collapsed content"></label>
+      </details>
+      <script>document.querySelector('input[type="password"]').value = "FIXTURE_LIVE_" + "PASSWORD";</script>
+    </article>
+    <aside id="fixture-style-aside" class="fixture-shared">
+      <h2>Unavailable content</h2>
+      <iframe title="Nested frame" srcdoc="<p>Frame-only content</p>"></iframe>
+      <div id="open-shadow"></div>
+      <div id="closed-shadow"></div>
+    </aside>
+  </main>
+  <div class="app-wrapper">
+    <div class="layout-wrapper">
+      <fixture-card><h2>Generic application group</h2><p>Light DOM in a custom component.</p></fixture-card>
+      <fixture-card>Another generic card</fixture-card>
+    </div>
+  </div>
+  <script src="../../extension/dom-map.js"></script>
+  <script src="../../extension/css-map.js"></script>
+  <script src="../../extension/capture.js"></script>
+  <script>
+    const adopted = new CSSStyleSheet();
+    adopted.replaceSync(".fixture-shared { text-wrap: pretty; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, adopted];
+    document.getElementById("open-shadow").attachShadow({ mode: "open" }).textContent = "Open shadow content";
+    document.getElementById("closed-shadow").attachShadow({ mode: "closed" }).textContent = "Closed shadow content";
+
+    // Search map pages without changing the live DOM or relying on the internal ID format.
+    function findRegion(elementId, parentId = null) {
+      let cursor = null;
+      do {
+        const page = ozPageCapture.inspect({ operation: "list_regions", parent_id: parentId, cursor });
+        const region = page.evidence?.regions[0];
+        if (region?.element_id === elementId) return region.region_id;
+        const nested = region?.child_region_count && findRegion(elementId, region.region_id);
+        if (nested) return nested;
+        cursor = page.next_cursor;
+      } while (cursor);
+      return null;
+    }
+
+    // Resolve a fixture selector through the same live target operation used by the extension.
+    function target(selector) {
+      return ozPageCapture.inspect({ operation: "resolve_target", selector }).evidence.element_ids[0];
+    }
+
+    // Run an inspection and print its result without modifying the page under inspection.
+    function show(id, read) {
+      document.getElementById(id).addEventListener("click", async () => console.log(await read()));
+    }
+
+    show("show-overview", () => ozPageCapture.overview());
+    show("show-article", () => ozPageCapture.inspect({
+      operation: "inspect_html", region_id: findRegion(target("#fixture-article")),
+    }));
+    show("show-relationships", () => ozPageCapture.inspect({
+      operation: "lookup_relationships", element_id: target("#described-control"),
+    }));
+    show("show-names", () => Object.fromEntries(
+      ["image-control", "unnamed-control", "described-control", "precedence-control", "generated-control",
+        "css-hidden-text", "css-hidden-target", "css-hidden-reference", "marker-control"]
+        .map((id) => [id, ozPageCapture.inspect({
+          operation: "lookup_relationships", element_id: target(`#${id}`), include_accessible_name: true,
+        }).evidence.accessible_name]),
+    ));
+    show("show-styles", () => Promise.all(["#fixture-article", "#fixture-style-aside"].map((selector) =>
+      ozPageCapture.inspect({ operation: "inspect_styles", element_id: target(selector),
+        properties: ["font-family", "color", "padding-left", "letter-spacing", "border-radius", "text-wrap"],
+        include_layout: true,
+      }))));
+  </script>
+</body>
+</html>

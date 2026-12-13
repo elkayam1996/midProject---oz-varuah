@@ -1,0 +1,132 @@
+/* Keeps the panel legible at narrow widths with strong contrast and keyboard focus. */
+:root {
+  color-scheme: light;
+  color: #172b4d;
+  background: #ffffff;
+  font-family: system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+main {
+  max-inline-size: 42rem;
+  padding: clamp(0.55rem, 4vw, 1rem);
+  overflow-wrap: anywhere;
+}
+
+h1, h2 { line-height: 1.2; }
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.45rem;
+}
+
+h2 { font-size: 1.2rem; }
+
+p { margin-block: 0.7rem; }
+
+.current-page {
+  padding: 0.6rem;
+  background: #eef5ff;
+}
+
+.current-page strong { display: block; }
+
+.request-label {
+  display: block;
+  margin-block: 1rem 0.35rem;
+  font-weight: 650;
+}
+
+textarea, button, input { font: inherit; }
+
+textarea {
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: 0.45rem;
+  color: inherit;
+  background: #ffffff;
+  border: 1px solid #172b4d;
+  border-radius: 0.25rem;
+  resize: vertical;
+}
+
+button {
+  max-inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #154c9e;
+  border-radius: 0.25rem;
+  background: #154c9e;
+  color: #ffffff;
+  font-weight: 650;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+#allow-assets {
+  margin-block-start: 0.4rem;
+  background: #ffffff;
+  color: #154c9e;
+}
+
+button:disabled {
+  border-color: #d0dae9;
+  background: #eef5ff;
+  color: #172b4d;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #154c9e;
+  outline-offset: 3px;
+}
+
+#status[data-error], #preview-status[data-error] { color: #8a1c13; }
+
+#preview-status:empty { margin: 0; }
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#result, #reading-view {
+  margin-block-start: 1rem;
+  border-block-start: 1px solid #172b4d;
+}
+
+#reading-content {
+  font-size: var(--reading-size, 1.25rem);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+#reading-content h3 { font-size: 1.15em; }
+
+#result-text {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#result-text[data-code] { font-family: ui-monospace, monospace; }
+
+#homepage-answers:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.7rem;
+}

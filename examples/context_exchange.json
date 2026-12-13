@@ -1,0 +1,284 @@
+{
+  "note": "This schema example assumes successful static checks and Reviewer approval before returning the adaptation.",
+  "start": {
+    "protocol_version": "context-v1",
+    "request_id": "8cc1d3fa-f8a2-4c1e-89a0-eb4dc7f8eb40",
+    "session_id": "de225dba-991e-435c-a206-3bfc5e02b86e",
+    "text": "Set the article text size to 20 pixels.",
+    "instructions": [],
+    "overview": {
+      "document_id": "doc-article",
+      "page_version": "doc-article:0",
+      "url": "https://example.org/article",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "regions": [
+        {
+          "region_id": "R1",
+          "element_id": "E1",
+          "label": "Article",
+          "element_count": 2
+        }
+      ],
+      "stylesheets": [
+        {
+          "stylesheet_id": "S1",
+          "url": "https://example.org/main.css",
+          "source_kind": "external",
+          "acquisition": "fetched_text",
+          "limitations": [
+            "Fetched source does not include changes made through the live CSSOM."
+          ]
+        },
+        {
+          "stylesheet_id": "S2",
+          "url": "https://assets.example.org/optional.css",
+          "unavailable_reason": "The browser could not read this stylesheet.",
+          "source_kind": "external",
+          "parent_stylesheet_id": "S1"
+        }
+      ],
+      "coverage": {
+        "covered": [
+          "R1"
+        ],
+        "pending": [],
+        "unavailable": []
+      }
+    }
+  },
+  "scope_outcome": {
+    "status": "plan",
+    "kind": "adaptation",
+    "scope": "selected_regions",
+    "region_ids": [
+      "R1"
+    ],
+    "element_ids": [
+      "E1"
+    ],
+    "context_requests": [
+      {
+        "operation": "inspect_html",
+        "region_id": "R1"
+      },
+      {
+        "operation": "inspect_styles",
+        "element_id": "E1",
+        "properties": [
+          "font-size"
+        ],
+        "include_layout": true
+      }
+    ],
+    "expected_outcomes": [
+      "Article text is 20 CSS pixels."
+    ]
+  },
+  "need_context": {
+    "protocol_version": "context-v1",
+    "status": "need_context",
+    "continuation": {
+      "request_id": "8cc1d3fa-f8a2-4c1e-89a0-eb4dc7f8eb40",
+      "session_id": "de225dba-991e-435c-a206-3bfc5e02b86e",
+      "document_id": "doc-article",
+      "page_version": "doc-article:0",
+      "continuation_id": "4c007c78-8217-4aa9-b93b-6a2c9cd16df1",
+      "resume_stage": "agent"
+    },
+    "requests": [
+      {
+        "operation": "inspect_html",
+        "region_id": "R1"
+      },
+      {
+        "operation": "inspect_styles",
+        "element_id": "E1",
+        "properties": [
+          "font-size"
+        ],
+        "include_layout": true
+      }
+    ]
+  },
+  "continue": {
+    "protocol_version": "context-v1",
+    "continuation": {
+      "request_id": "8cc1d3fa-f8a2-4c1e-89a0-eb4dc7f8eb40",
+      "session_id": "de225dba-991e-435c-a206-3bfc5e02b86e",
+      "document_id": "doc-article",
+      "page_version": "doc-article:0",
+      "continuation_id": "4c007c78-8217-4aa9-b93b-6a2c9cd16df1",
+      "resume_stage": "agent"
+    },
+    "evidence": {
+      "document_id": "doc-article",
+      "page_version": "doc-article:0",
+      "results": [
+        {
+          "document_id": "doc-article",
+          "page_version": "doc-article:0",
+          "request": {
+            "operation": "inspect_html",
+            "region_id": "R1"
+          },
+          "status": "complete",
+          "coverage": {
+            "covered": [
+              "R1"
+            ],
+            "pending": [],
+            "unavailable": []
+          },
+          "evidence": {
+            "operation": "inspect_html",
+            "html": "<article id=\"article\"><h1>Field notes</h1></article>",
+            "element_ids": [
+              "E1",
+              "E2"
+            ]
+          }
+        },
+        {
+          "document_id": "doc-article",
+          "page_version": "doc-article:0",
+          "request": {
+            "operation": "inspect_styles",
+            "element_id": "E1",
+            "properties": [
+              "font-size"
+            ],
+            "include_layout": true
+          },
+          "status": "partial",
+          "coverage": {
+            "covered": [],
+            "pending": [],
+            "unavailable": [
+              {
+                "region_id": "R1",
+                "reason": "A stylesheet affecting the article was inaccessible."
+              }
+            ]
+          },
+          "evidence": {
+            "operation": "inspect_styles",
+            "computed": {
+              "font-size": "16px"
+            },
+            "elements": [
+              {
+                "element_id": "E1",
+                "candidate_rule_ids": [
+                  "S1:R1"
+                ],
+                "inline": [],
+                "bounds": {
+                  "x": 32,
+                  "y": 96.5,
+                  "width": 720,
+                  "height": 236
+                }
+              },
+              {
+                "element_id": "E0",
+                "candidate_rule_ids": [],
+                "inline": [],
+                "bounds": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 1280,
+                  "height": 800
+                }
+              }
+            ],
+            "rules": [
+              {
+                "rule_id": "S1:R1",
+                "stylesheet_id": "S1",
+                "css_text": "article { font-size: 16px; }",
+                "source_order": 0,
+                "enclosing_rules": [],
+                "declarations": [
+                  {
+                    "property": "font-size",
+                    "value": "16px",
+                    "important": false
+                  }
+                ]
+              }
+            ],
+            "dependency_rule_ids": [],
+            "unavailable_sources": [
+              {
+                "stylesheet_id": "S2",
+                "url": "https://assets.example.org/optional.css",
+                "unavailable_reason": "The browser could not read this stylesheet.",
+                "source_kind": "external",
+                "parent_stylesheet_id": "S1"
+              }
+            ],
+            "limitations": [],
+            "stylesheets": [
+              {
+                "stylesheet_id": "S1",
+                "url": "https://example.org/main.css",
+                "source_kind": "external",
+                "acquisition": "fetched_text",
+                "limitations": [
+                  "Fetched source does not include changes made through the live CSSOM."
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "programmer_outcome": {
+    "status": "proposal",
+    "code": "const article = document.querySelector('#article');\nif (article) article.style.setProperty('font-size', '20px');",
+    "required_selectors": [
+      "#article"
+    ],
+    "write_targets": [
+      {
+        "selector": "#article",
+        "area_id": "area-1",
+        "cardinality": "one"
+      }
+    ]
+  },
+  "reviewer_outcome": {
+    "status": "pass"
+  },
+  "complete": {
+    "protocol_version": "context-v1",
+    "status": "complete",
+    "request_id": "8cc1d3fa-f8a2-4c1e-89a0-eb4dc7f8eb40",
+    "session_id": "de225dba-991e-435c-a206-3bfc5e02b86e",
+    "document_id": "doc-article",
+    "page_version": "doc-article:0",
+    "kind": "adaptation",
+    "coverage": {
+      "covered": [],
+      "pending": [],
+      "unavailable": [
+        {
+          "region_id": "R1",
+          "reason": "A stylesheet affecting the article was inaccessible."
+        }
+      ]
+    },
+    "adaptation": {
+      "version": "df43897d6487cf40accb0f997b1af5419279a6991da19cd4f009bd558f8ab496",
+      "origin": "https://example.org",
+      "code": "const article = document.querySelector('#article');\nif (article) article.style.setProperty('font-size', '20px');",
+      "required_selectors": [
+        "#article"
+      ]
+    }
+  }
+}

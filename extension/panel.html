@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Defines the accessible request form and the live status in the Chrome side panel. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accessible Page Assistant</title>
+  <link rel="stylesheet" href="panel.css">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Accessible Page Assistant</h1>
+    <p class="current-page"><strong>Current page</strong> <span id="page">Checking…</span></p>
+
+    <form id="request-form">
+      <label class="request-label" for="request">What would you like help with?</label>
+      <textarea id="request" dir="auto" rows="4" required disabled></textarea>
+
+      <p id="upload-details">Allow and send agrees to sharing from <strong id="consent-site">this site</strong> for this Chrome session. Each send shares your request, the page address, an overview image of the whole rendered page, a readable image of your current view, and a map of page text, controls and sections. Field values and uninspectable embedded content are masked in every image. Chrome briefly shows a debugging notification during full-page capture. If that capture is unavailable, the assistant uses your current view. The Agent can request closer images of selected regions, and selected HTML, CSS, relationships and layout details. Selected HTML can include page text, form markup, inline scripts and embedded markup. Separate CSS downloads use existing Chrome host permissions. The local Agent sends page data to Amazon Bedrock. Recognized password values and file selections are excluded.</p>
+      <button id="send" type="submit" aria-describedby="upload-details" disabled>Allow and send</button>
+      <button id="new-request" type="button" hidden>Start new request</button>
+      <button id="cancel-request" type="button" hidden>Cancel request</button>
+    </form>
+
+    <p id="status" role="status" aria-atomic="true"></p>
+    <p id="question-announcement" class="visually-hidden" role="status" aria-atomic="true" dir="auto"></p>
+    <p id="text-target-cue" dir="auto" hidden></p>
+    <button id="preview" type="button" hidden>Preview</button>
+    <button id="smaller-preview" type="button" hidden>Try a smaller size</button>
+    <button id="undo-preview" type="button" hidden>Undo preview</button>
+    <button id="focus-target" type="button" hidden>Move focus to the page</button>
+    <button id="read-target" type="button" hidden>Read selected text in the panel</button>
+    <button id="retry-task" type="button" hidden>Try again</button>
+    <p id="preview-status" role="status" aria-atomic="true"></p>
+    <section id="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title"></h2>
+      <pre id="result-text" dir="auto"></pre>
+      <div id="choice-answers" role="group" aria-labelledby="result-text" hidden></div>
+      <div id="homepage-answers" role="group" aria-labelledby="result-text" hidden>
+        <button id="answer-homepage" type="button" dir="auto"></button>
+        <button id="answer-story" type="button" dir="auto"></button>
+      </div>
+      <p id="result-coverage" hidden></p>
+    </section>
+    <section id="reading-view" aria-labelledby="reading-title" hidden>
+      <h2 id="reading-title" tabindex="-1">Selected page text</h2>
+      <button id="smaller-reading-text" type="button">Smaller text</button>
+      <button id="larger-reading-text" type="button">Larger text</button>
+      <button id="close-reading" type="button">Close reading view</button>
+      <div id="reading-content"></div>
+    </section>
+  </main>
+</body>
+</html>

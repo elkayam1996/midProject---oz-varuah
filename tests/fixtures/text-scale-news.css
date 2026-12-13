@@ -1,0 +1,13 @@
+/* These fixtures keep news cards, article text and form controls distinct at different widths. */
+html { font: 100% system-ui, sans-serif; }
+body { margin: 1rem auto; max-width: 64rem; padding-inline: 1rem; line-height: 1.5; color: #142336; }
+header, article, aside { padding: 1rem; border: 1px solid #a8b9cb; }
+header { margin-block-end: 1rem; }
+img { display: block; margin-block: .75rem; background: #9db1c5; }
+main { display: grid; gap: 1rem; }
+main > * { min-inline-size: 0; }
+button, input { font: inherit; max-inline-size: 100%; }
+.story-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+@media (max-width: 42rem) {
+  .story-layout { grid-template-columns: minmax(0, 1fr); }
+}

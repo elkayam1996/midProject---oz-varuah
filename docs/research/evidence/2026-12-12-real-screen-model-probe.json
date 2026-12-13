@@ -1,0 +1,143 @@
+[
+  {
+    "case": "wai",
+    "model": "us.anthropic.claude-sonnet-5-5",
+    "url": "https://www.w3.org/WAI/",
+    "seconds": 3.0,
+    "output": {
+      "target_id": "e13",
+      "visible_text": "Test & Evaluate",
+      "status": "selected"
+    },
+    "expected": {
+      "id": "e13",
+      "label": "Test & Evaluate",
+      "tag": "a",
+      "role": null,
+      "rect": {
+        "x": 620.0078125,
+        "y": 111.4140625,
+        "width": 206.6640625,
+        "height": 44
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "selected": {
+      "id": "e13",
+      "label": "Test & Evaluate",
+      "tag": "a",
+      "role": null,
+      "rect": {
+        "x": 620.0078125,
+        "y": 111.4140625,
+        "width": 206.6640625,
+        "height": 44
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "exact_target_match": true,
+    "usage": {
+      "inputTokens": 4885,
+      "outputTokens": 34,
+      "totalTokens": 4919,
+      "cacheReadInputTokens": 0,
+      "cacheWriteInputTokens": 0
+    }
+  },
+  {
+    "case": "moma",
+    "model": "us.anthropic.claude-sonnet-5-5",
+    "url": "https://www.moma.org/",
+    "seconds": 2.5,
+    "output": {
+      "target_id": "e86",
+      "visible_text": "Welcome to MoMA",
+      "status": "selected"
+    },
+    "expected": {
+      "id": "e86",
+      "label": "Welcome to MoMA",
+      "tag": "h1",
+      "role": null,
+      "rect": {
+        "x": 43.7421875,
+        "y": 427.5,
+        "width": 565.2578125,
+        "height": 45.0078125
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "selected": {
+      "id": "e86",
+      "label": "Welcome to MoMA",
+      "tag": "h1",
+      "role": null,
+      "rect": {
+        "x": 43.7421875,
+        "y": 427.5,
+        "width": 565.2578125,
+        "height": 45.0078125
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "exact_target_match": true,
+    "usage": {
+      "inputTokens": 3329,
+      "outputTokens": 35,
+      "totalTokens": 3364,
+      "cacheReadInputTokens": 0,
+      "cacheWriteInputTokens": 0
+    }
+  },
+  {
+    "case": "osm",
+    "model": "us.anthropic.claude-sonnet-5-5",
+    "url": "https://www.openstreetmap.org/#map=8/31.438/35.074",
+    "seconds": 2.15,
+    "output": {
+      "target_id": "e39",
+      "visible_text": "Search",
+      "status": "selected"
+    },
+    "expected": {
+      "id": "e39",
+      "label": "Search",
+      "tag": "input",
+      "role": null,
+      "rect": {
+        "x": 8,
+        "y": 63,
+        "width": 255,
+        "height": 34
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "selected": {
+      "id": "e39",
+      "label": "Search",
+      "tag": "input",
+      "role": null,
+      "rect": {
+        "x": 8,
+        "y": 63,
+        "width": 255,
+        "height": 34
+      },
+      "center_visible": true,
+      "expected": true
+    },
+    "exact_target_match": true,
+    "usage": {
+      "inputTokens": 4766,
+      "outputTokens": 28,
+      "totalTokens": 4794,
+      "cacheReadInputTokens": 0,
+      "cacheWriteInputTokens": 0
+    }
+  }
+]

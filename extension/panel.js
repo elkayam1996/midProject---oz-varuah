@@ -1,0 +1,1404 @@
+// Drives the side panel's consent, document drafts and versioned Agent exchanges.
+const AGENT_ORIGIN = "http://127.0.0.1:8005";
+const AGENT_URL = `${AGENT_ORIGIN}/inspection-requests`;
+const PROTOCOL = "context-v1";
+const GRANT_PREFIX = "page-sharing:v3:";
+const REQUEST_TIMEOUT = 240_000;
+const MAX_CLARIFICATION_ANSWERS = 2;
+const form = document.querySelector("#request-form");
+const input = document.querySelector("#request");
+const send = document.querySelector("#send");
+const newRequest = document.querySelector("#new-request");
+const cancelRequest = document.querySelector("#cancel-request");
+const pageLabel = document.querySelector("#page");
+const consentSite = document.querySelector("#consent-site");
+const status = document.querySelector("#status");
+const questionAnnouncement = document.querySelector("#question-announcement");
+const result = document.querySelector("#result");
+const resultTitle = document.querySelector("#result-title");
+const resultText = document.querySelector("#result-text");
+const resultCoverage = document.querySelector("#result-coverage");
+const homepageAnswers = document.querySelector("#homepage-answers");
+const choiceAnswers = document.querySelector("#choice-answers");
+let choiceRenderKey = "";
+const answerHomepage = document.querySelector("#answer-homepage");
+const answerStory = document.querySelector("#answer-story");
+const preview = document.querySelector("#preview");
+const smallerPreview = document.querySelector("#smaller-preview");
+const targetCue = document.querySelector("#text-target-cue");
+const undoPreview = document.querySelector("#undo-preview");
+const previewStatus = document.querySelector("#preview-status");
+const focusTarget = document.querySelector("#focus-target");
+const readTarget = document.querySelector("#read-target");
+const retryTask = document.querySelector("#retry-task");
+const readingView = document.querySelector("#reading-view");
+const readingTitle = document.querySelector("#reading-title");
+const readingContent = document.querySelector("#reading-content");
+const largerReadingText = document.querySelector("#larger-reading-text");
+const smallerReadingText = document.querySelector("#smaller-reading-text");
+const closeReadingButton = document.querySelector("#close-reading");
+const pageChanged = "The page or active tab changed. Review the current page and send again.";
+const inspectionReplaced = "A newer inspection replaced this request. Send again to continue.";
+const interrupted = "The panel closed during a request. Use the send button to start a new request.";
+const invalidReply = "The Agent returned an invalid or mismatched inspection reply. Send the request again.";
+const checking = "Checking the current page…";
+const pageCheckFailed = "The current page could not be checked. Open the extension again and retry.";
+
+let windowId;
+let page;
+let siteOrigin;
+let grantedOrigin;
+let grantChanges = 0;
+let entry = { draft: "", message: checking };
+let operation;
+let refreshId = 0;
+let polling = false;
+let lastCheck = 0;
+let closed = false;
+let writes = Promise.resolve();
+let previewTurn = 0;
+let cancelPreviewConnection;
+let previewBusy = false;
+let activeVersion = null;
+let activeMeasured = false;
+let previewMessage = "";
+let previewError = false;
+let readingSize = 1.25;
+let targetExcerpts = [];
+let textEligibility;
+let focusDescription;
+let recoveryDiagnosis;
+
+const textValue = (value) => typeof value === "string" && /\S/.test(value);
+const uuid = (value) => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+const listOf = (check) => (value) => Array.isArray(value) && value.every(check);
+const optionalText = (value) => value === null || textValue(value);
+const kinds = ["adaptation", "action", "description"];
+const stages = ["agent", "programmer", "reviewer"];
+const previewCorrections = {
+  TEXT_CLIPPED: "Select Send again to request a layout correction.",
+  TEXT_SIZE_MISMATCH: "Select Send again to revise the text change.",
+  PROTECTED_CONTENT_CHANGED: "Select Send again to revise the change and preserve nearby content.",
+};
+const inspections = {
+  list_regions: { optional: { parent_id: optionalText } },
+  inspect_html: { required: { region_id: textValue } },
+  inspect_styles: { required: { element_id: textValue }, optional: {
+    properties: listOf(textValue), rule_ids: listOf(textValue), include_layout: (value) => typeof value === "boolean",
+  } },
+  lookup_relationships: { required: { element_id: textValue }, optional: {
+    include_accessible_name: (value) => typeof value === "boolean",
+  } },
+  resolve_target: { required: { selector: textValue } },
+  find_by_role: { required: { role: textValue, name: textValue } },
+};
+
+/** Check required fields, optional fields and extra keys in a protocol object. */
+function validShape(value, required, optional = {}) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    && Object.entries(required).every(([key, check]) => Object.hasOwn(value, key) && check(value[key]))
+    && Object.keys(value).every((key) => Object.hasOwn(required, key)
+      || (Object.hasOwn(optional, key) && optional[key](value[key])));
+}
+
+/** Validate the context-v1 coverage partition. */
+function validCoverage(value) {
+  if (!validShape(value, {
+    covered: listOf(textValue), pending: listOf(textValue),
+    unavailable: listOf((item) => validShape(item, { region_id: textValue, reason: textValue })),
+  })) return false;
+  const refs = [...value.covered, ...value.pending, ...value.unavailable.map((item) => item.region_id)];
+  return refs.length === new Set(refs).size;
+}
+
+/** Validate requested work without restricting which CSS properties a generic adaptation may use. */
+function validObligations(value) {
+  return listOf(item => validShape(item, {
+    obligation_id: textValue, target_ids: ids => listOf(textValue)(ids) && ids.length > 0,
+    source_phrase: textValue, extent: extent => ['visible', 'subtree'].includes(extent),
+    subject: subject => ['text', 'headlines', 'links', 'elements'].includes(subject),
+    effects: listOf(effect => validShape(effect, { property: textValue,
+      value: value => typeof value === 'string' || Number.isFinite(value), mode: mode => ['set', 'multiply'].includes(mode) })),
+  }))(value) && new Set(value.map(item => item.obligation_id)).size === value.length;
+}
+
+/** Check the document coordinate rectangle used for a requested detail image. */
+function validImageBounds(value) {
+  return validShape(value, {x: Number.isFinite, y: Number.isFinite,
+    width: value => Number.isFinite(value) && value > 0, height: value => Number.isFinite(value) && value > 0});
+}
+
+/** Check one remote request against the allowed read-only operations and fields. */
+function validInspection(request) {
+  const key = request?.operation;
+  if (typeof key !== "string" || !Object.hasOwn(inspections, key)) return false;
+  const spec = inspections[key];
+  return validShape(request, { operation: (value) => value === key, ...spec.required },
+    { cursor: optionalText, ...spec.optional });
+}
+
+/** Compare operation fields independently of their JSON key order. */
+function inspectionKey(request) {
+  return JSON.stringify(Object.entries(request).filter(([, value]) => value !== null).sort(([left], [right]) =>
+    left.localeCompare(right)));
+}
+
+/** Keep browser-issued selectors and target IDs attached to the same observed view. */
+function validScreenBinding(run, binding) {
+  if (!run.screenMode || !validShape(binding, {
+    document_id: value => value === run.identity.document_id, page_version: value => value === run.identity.page_version,
+    view_id: value => value === run.screenView, binding_id: textValue,
+    targets: listOf(target => validShape(target, { element_id: textValue, selector: textValue, owner_region_id: textValue })),
+  })) return false;
+  const ids = binding.targets.map(target => target.element_id);
+  if (!ids.length || new Set(ids).size !== ids.length || ids.length !== run.screenTargetIds?.length
+    || ids.some(id => !run.screenTargetIds.includes(id))) return false;
+  if (run.screenBinding && (binding.binding_id !== run.screenBinding.binding_id || binding.targets.some(target =>
+    !run.screenBinding.targets.some(original => original.element_id === target.element_id
+      && original.selector === target.selector && original.owner_region_id === target.owner_region_id)))) return false;
+  return true;
+}
+
+/** Bind a reply to the current IDs, and select only a known protocol shape. */
+function validateReply(run, reply) {
+  const envelope = { protocol_version: (value) => value === PROTOCOL, status: (value) => value === reply.status };
+  const identity = Object.fromEntries(Object.entries(run.identity).map(([key, expected]) => [key, (value) => value === expected]));
+  const common = { ...envelope, ...identity };
+  let valid;
+  switch (reply?.status) {
+    case "need_screen_targets":
+      valid = run.screenMode && validShape(reply, {
+        ...envelope,
+        continuation: value => validShape(value, { ...identity, continuation_id: uuid,
+          resume_stage: stage => stage === "agent" }) && !run.continuations.has(value.continuation_id.toLowerCase()),
+        view_id: value => value === run.screenView,
+        target_ids: ids => listOf(textValue)(ids) && ids.length > 0 && new Set(ids).size === ids.length
+          && ids.every(id => run.screenIds?.has(id)
+            && (reply.intent !== 'action' || !run.screenVisibleIds || run.screenVisibleIds.has(id))), outcome: textValue,
+      }, {intent: value => ['adaptation', 'action'].includes(value), obligations: validObligations});
+      break;
+    case "need_context":
+      valid = validShape(reply, {
+        ...envelope,
+        continuation: (value) => validShape(value, {
+          ...identity, continuation_id: uuid, resume_stage: (stage) => stages.includes(stage),
+        }) && !run.continuations.has(value.continuation_id.toLowerCase()),
+        requests: (value) => listOf(validInspection)(value) && (value.length > 0 || Boolean(reply.screen_detail))
+          && new Set(value.map(inspectionKey)).size === value.length
+          && value.every((request) => !run.issued.has(inspectionKey(request))),
+      }, { discovery_scope: value => run.screenMode && ["viewport", "page"].includes(value),
+        screen_detail: value => validShape(value, {view_id: id => id === run.screenView, bounds: validImageBounds}) });
+      break;
+    case "needs_clarification":
+      valid = validShape(reply, { ...common, question: textValue }, {
+        screen_choices: value => run.screenMode && uuid(reply.question_id)
+          && listOf(choice => validShape(choice, { element_id: id => run.screenIds?.has(id), label: textValue }, {location:textValue}))(value)
+          && new Set(value.map(choice => choice.element_id)).size === value.length,
+        topic: (value) => value === "homepage_article",
+        question_id: (value) => run.resumableClarifications && uuid(value),
+        choices: (value) => run.resumableClarifications && uuid(reply.question_id)
+          && listOf((choice) => validShape(choice, {
+            element_id: textValue, label: textValue, role: textValue, selector: textValue,
+          }, { location: textValue }))(value) && value.length <= 8
+          && new Set(value.map(({ element_id }) => element_id)).size === value.length,
+      });
+      break;
+    case "context_unavailable":
+      valid = validShape(reply, { ...common, kind: (value) => kinds.includes(value), coverage: validCoverage,
+        missing: (value) => listOf(textValue)(value) && value.length > 0 }, {
+        recovery: (value) => run.verifiedFocus && value === "refresh_page",
+      });
+      break;
+    case "complete": {
+      const fields = {
+        description: textValue,
+        action: (value) => validShape(value, { type: (kind) => ["click", "focus"].includes(kind), selector: textValue }),
+        adaptation: (value) => validShape(value, {
+          version: (hash) => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash),
+          origin: (origin) => origin === new URL(run.page.url).origin,
+          code: textValue, required_selectors: listOf(textValue),
+        }, {
+          text_scale: (scale) => validShape(scale, {
+            factor: (factor) => Number.isFinite(factor) && factor > 0, selector: textValue, wrap: (wrap) => typeof wrap === "boolean",
+            element_ids: (ids) => listOf(textValue)(ids) && ids.length > 0 && new Set(ids).size === ids.length,
+          }),
+        }),
+      };
+      valid = kinds.includes(reply.kind) && validShape(reply, {
+        ...common, kind: (value) => kinds.includes(value), coverage: validCoverage, [reply.kind]: fields[reply.kind],
+      }, {
+        screen_binding: value => validScreenBinding(run, value),
+        obligations: validObligations,
+        effect_continuation: value => validShape(value, {...identity, continuation_id: uuid,
+          resume_stage: stage => stage === 'programmer'}),
+        effect_warnings: listOf(textValue),
+        screen_view_id: value => run.screenMode && reply.kind === "description" && value === run.screenView,
+        description_claims: value => run.screenMode && reply.kind === 'description' && listOf(claim=>validShape(claim,{
+          relation: relation=>['present','contains','above','below','left_of','right_of'].includes(relation),
+          subject_id: id=>run.screenIds?.has(id),
+        },{object_id:id=>id===null||run.screenIds?.has(id)}))(value),
+        focus_target_id: (value) => run.verifiedFocus && reply.kind === "action" && reply.action?.type === "focus"
+          && textValue(value) && value.startsWith(`${run.identity.document_id}:`),
+      });
+      if (run.screenMode && reply.kind !== "description" && !reply.screen_binding) valid = false;
+      if (run.screenMode && reply.kind === "description" && !reply.screen_view_id) valid = false;
+      break;
+    }
+  }
+  if (!valid) throw new Error(invalidReply);
+}
+
+/** Render the current draft, progress and result with inert text content. */
+function render() {
+  pageLabel.textContent = page?.url ?? "Unavailable";
+  consentSite.textContent = siteOrigin ?? "this site";
+  if (input.value !== entry.draft) input.value = entry.draft;
+  input.disabled = !page;
+  const clarifying = Boolean(entry.result?.clarification);
+  send.textContent = siteOrigin && grantedOrigin === siteOrigin ? (clarifying ? "Send answer" : "Send") : "Allow and send";
+  send.disabled = !siteOrigin || previewBusy || operation?.text === input.value.trim();
+  newRequest.hidden = !clarifying;
+  newRequest.disabled = Boolean(operation);
+  cancelRequest.hidden = !operation;
+  homepageAnswers.hidden = clarificationState(entry.result)?.topic !== "homepage_article";
+  renderChoices();
+  if (!homepageAnswers.hidden) {
+    const hebrew = /[א-ת]/.test(entry.result.text);
+    answerHomepage.textContent = hebrew ? "הכותרת והתקציר בעמוד הזה" : "The headline and summary on this page";
+    answerStory.textContent = hebrew ? "גוף הכתבה לאחר פתיחתה" : "The body text inside the story";
+    answerHomepage.lang = answerStory.lang = hebrew ? "he" : "en";
+    answerHomepage.disabled = answerStory.disabled = Boolean(operation || previewBusy);
+  }
+  if (clarifying) input.setAttribute("aria-describedby", "result-text");
+  else input.removeAttribute("aria-describedby");
+  // Announce the actual question once, while the visible status keeps the short instruction.
+  const announcement = clarifying && !operation && !entry.error ? entry.result.text : "";
+  status.setAttribute("aria-live", announcement ? "off" : "polite");
+  if (questionAnnouncement.textContent !== announcement) questionAnnouncement.textContent = announcement;
+  if (status.textContent !== entry.message) status.textContent = entry.message;
+  status.toggleAttribute("data-error", Boolean(entry.error));
+  result.hidden = !entry.result;
+  resultTitle.textContent = entry.result?.heading ?? "";
+  resultText.textContent = entry.result?.text ?? entry.result?.adaptation?.code ?? "";
+  resultText.toggleAttribute("data-code", Boolean(entry.result?.code));
+  resultCoverage.textContent = entry.result?.coverage ?? "";
+  resultCoverage.hidden = !entry.result?.coverage;
+  preview.hidden = !entry.result?.adaptation;
+  preview.disabled = previewBusy || Boolean(operation) || Boolean(activeVersion && activeVersion !== entry.result?.adaptation?.version)
+    || Boolean(entry.result?.adaptation?.text_scale && !textEligibility?.preview?.eligible)
+    || Boolean(entry.result?.screenBinding && recoveryDiagnosis);
+  const smaller = recoveryDiagnosis?.actions.includes('smaller') && recoveryDiagnosis.smaller_factors?.length;
+  smallerPreview.hidden = !smaller;
+  smallerPreview.disabled = previewBusy || Boolean(operation) || Boolean(activeVersion);
+  if(smaller)smallerPreview.textContent=`Try ${Math.max(...recoveryDiagnosis.smaller_factors)}× text`;
+  const targetText = entry.result?.adaptation?.text_scale && targetExcerpts.length
+    ? `Selected text begins: ${targetExcerpts.join(" · ")}` : "";
+  if (targetCue.textContent !== targetText) targetCue.textContent = targetText;
+  targetCue.hidden = !targetText;
+  if (targetText) preview.setAttribute("aria-describedby", "text-target-cue");
+  else preview.removeAttribute("aria-describedby");
+  undoPreview.hidden = !activeVersion;
+  undoPreview.disabled = previewBusy || Boolean(operation && !operation.correction);
+  focusTarget.hidden = !entry.result?.focus;
+  readTarget.hidden = !entry.result?.adaptation?.text_scale;
+  retryTask.hidden = !entry.retry || !entry.task;
+  readTarget.disabled = retryTask.disabled = previewBusy || Boolean(operation);
+  readTarget.disabled ||= !textEligibility?.reading?.eligible;
+  if(recoveryDiagnosis)readTarget.disabled ||= !recoveryDiagnosis.actions.includes('read');
+  focusTarget.disabled = previewBusy || Boolean(operation) || !focusDescription?.name;
+  focusTarget.textContent = focusDescription?.name ? `Move focus to ${focusDescription.name}` : "Move focus to the page";
+  if (readTarget.hidden) clearReading();
+  if (previewStatus.textContent !== previewMessage) previewStatus.textContent = previewMessage;
+  previewStatus.toggleAttribute("data-error", previewError);
+}
+
+/** Present the server's original browser choices without replacing focused buttons on every render. */
+function renderChoices() {
+  const clarification = clarificationState(entry.result);
+  const choices = clarification?.choices ?? [];
+  const key = JSON.stringify([clarification?.ticket?.question_id, choices]);
+  if (key !== choiceRenderKey) {
+    choiceRenderKey = key;
+    choiceAnswers.replaceChildren(...choices.map((choice) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dir = "auto";
+      button.textContent = choice.label + (choice.location ? ` — ${choice.location}` : "");
+      button.addEventListener("click", () => {
+        if (!operation && !previewBusy) startInspection(button.textContent, false, choice.element_id).catch(console.error);
+      });
+      return button;
+    }));
+  }
+  choiceAnswers.hidden = choices.length === 0;
+  for (const button of choiceAnswers.children) button.disabled = Boolean(operation || previewBusy);
+}
+
+/** Store a draft and status in order under the active tab's document identity. */
+function save() {
+  render();
+  if (!page) return writes;
+  const key = `page:${page.tabId}`;
+  const record = { ...entry, documentId: page.documentId, url: page.url };
+  writes = writes.catch(console.error).then(() => chrome.storage.session.set({ [key]: record }));
+  return writes;
+}
+
+/** Ask the local worker about this window and optionally the exact selected document. */
+function ask(type, fields = {}) {
+  return chrome.runtime.sendMessage({ type, windowId, ...fields });
+}
+
+/** Keep the selected browser binding on every subsequent read or effect. */
+function screenEffectFields() {
+  return entry.result?.screenBinding ? {screenBinding:entry.result.screenBinding,requestId:entry.result.requestId,
+    obligations:entry.result.obligations ?? []} : {};
+}
+
+/** Follow one explicit page operation until the worker responds or the panel leaves. */
+function requestPageEffect(type, page, pageVersion, fields) {
+  const port = chrome.runtime.connect({ name: type });
+  let cancel;
+  return new Promise((resolve, reject) => {
+    cancel = () => {
+      port.disconnect();
+      reject(new Error("The panel closed or changed pages before the action finished."));
+    };
+    cancelPreviewConnection = cancel;
+    port.onMessage.addListener(resolve);
+    port.onDisconnect.addListener(() => {
+      const detail = chrome.runtime.lastError?.message;
+      reject(new Error(detail || "The page connection closed. Check the current page and try again."));
+    });
+    port.postMessage({ type, windowId, page, pageVersion, ...fields });
+  }).finally(() => {
+    if (cancelPreviewConnection === cancel) cancelPreviewConnection = undefined;
+    port.disconnect();
+  });
+}
+
+/** Drop in-flight preview feedback when the panel selects a different document. */
+function resetPreview() {
+  cancelPreviewConnection?.();
+  previewTurn++;
+  activeVersion = null;
+  activeMeasured = false;
+  previewBusy = false;
+  previewMessage = "";
+  previewError = false;
+  targetExcerpts = [];
+  textEligibility = undefined;
+  focusDescription = undefined;
+  recoveryDiagnosis = undefined;
+  clearReading();
+}
+
+/** Show a browser-read sample of what Preview will affect, kept only in this panel. */
+async function explainTextTarget() {
+  const expected = page;
+  const selected = entry.result;
+  const adaptation = entry.result?.adaptation;
+  const pageVersion = entry.observation;
+  if (!expected || !adaptation?.text_scale || !pageVersion) return;
+  const sample = await ask("text_target_summary", { page: expected, adaptation, pageVersion, ...screenEffectFields() }).catch(() => null);
+  if (closed || !samePage(expected, page) || pageVersion !== entry.observation
+    || selected !== entry.result || adaptation.version !== entry.result?.adaptation?.version) return;
+  const eligibility = (value) => value && typeof value.eligible === "boolean"
+    && (value.eligible || textValue(value.reason));
+  textEligibility = eligibility(sample?.preview) && eligibility(sample?.reading) ? sample : {
+    preview: { eligible: false, reason: sample?.error || "Chrome could not verify the selected text. Try again." },
+    reading: { eligible: false, reason: sample?.error || "Chrome could not verify the selected text. Try again." },
+  };
+  targetExcerpts = listOf(textValue)(sample?.excerpts) ? sample.excerpts : [];
+  const { preview: scaling, reading } = textEligibility;
+  entry.result.heading = scaling.eligible ? "Text adaptation ready to preview"
+    : reading.eligible ? "Selected text available to read" : "Selected text unavailable";
+  entry.result.text = scaling.eligible ? "Select Preview to try larger text. Chrome will check the result; you can undo it afterward."
+    : reading.eligible ? "This text can be read in the panel. Chrome cannot enlarge this selection in place."
+    : "Chrome could not verify readable text for this selection. Try a new request that names or quotes the text.";
+  entry.message = scaling.eligible || reading.eligible ? "Browser checks finished." : "The selected text could not be verified.";
+  if (!scaling.eligible) { previewError = true; previewMessage = scaling.reason; }
+  if (!scaling.eligible && !reading.eligible) entry.retry = Boolean(entry.task);
+  await save().catch(console.error);
+}
+
+/** Name the independently checked control before presenting the focus button. */
+async function explainFocusTarget() {
+  const expected = page;
+  const selected = entry.result;
+  const pageVersion = entry.observation;
+  if (!expected || !selected?.focus || !pageVersion) return;
+  const details = await ask("describe_focus_target", { page: expected, pageVersion, ...selected.focus, ...screenEffectFields() }).catch(() => null);
+  if (closed || !samePage(expected, page) || pageVersion !== entry.observation || selected !== entry.result) return;
+  focusDescription = textValue(details?.name) ? details : undefined;
+  if (!focusDescription) {
+    previewError = true;
+    previewMessage = details?.error || "Chrome could not verify the control. Try the request again.";
+    entry.retry = Boolean(entry.task);
+  }
+  render();
+}
+
+/** Discard the locally read text when this result no longer belongs to the panel. */
+function clearReading() {
+  if (readingView.hidden) return;
+  readingView.hidden = true;
+  readingContent.replaceChildren();
+}
+
+/** Render only inert text and preserve the language and direction of the supplied blocks. */
+function openReading(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) throw new Error("There is no selected text to read.");
+  const elements = blocks.map(({ text, kind, dir, lang }) => {
+    const block = document.createElement(kind === "heading" ? "h3" : "p");
+    block.textContent = text;
+    block.dir = ["ltr", "rtl"].includes(dir) ? dir : "auto";
+    if (lang) block.lang = lang;
+    return block;
+  });
+  readingContent.replaceChildren(...elements);
+  readingView.hidden = false;
+  readingTitle.focus();
+}
+
+/** Carry out one explicit focus or reading selection and report the observed result. */
+async function usePageTarget(type) {
+  if (closed || !page || operation || previewBusy) return;
+  const expected = page;
+  const selected = entry.result;
+  const pageVersion = entry.observation;
+  const focusing = type === "focus_target";
+  const fields = focusing ? selected?.focus : { adaptation: selected?.adaptation };
+  if (focusing ? !fields || !focusDescription?.name : !fields.adaptation?.text_scale || !textEligibility?.reading?.eligible) return;
+  const turn = ++previewTurn;
+  previewBusy = true;
+  previewError = false;
+  previewMessage = focusing ? "Moving focus…" : "Reading the selected text…";
+  render();
+  try {
+    const reply = await requestPageEffect(type, expected, pageVersion, {...fields,...screenEffectFields()});
+    if (closed || turn !== previewTurn || !samePage(expected, page)
+      || pageVersion !== entry.observation || selected !== entry.result) return;
+    if (reply?.error) throw new Error(reply.error);
+    if (focusing) {
+      if (!textValue(reply?.name)) throw new Error("Chrome could not verify the control.");
+      previewMessage = reply.pageHasFocus ? `Focused ${reply.name}.` : `Selected ${reply.name}. Return to the web page to use it.`;
+    } else {
+      previewMessage = "";
+      openReading(reply?.blocks);
+    }
+  } catch (error) {
+    if (closed || turn !== previewTurn || pageVersion !== entry.observation || selected !== entry.result) return;
+    previewError = true;
+    previewMessage = error.message;
+    entry.retry = Boolean(entry.task);
+  } finally {
+    if (!closed && turn === previewTurn) {
+      previewBusy = false;
+      render();
+    }
+  }
+}
+
+/** Discover an existing preview when this panel opens or returns to its document. */
+async function restorePreview(expected) {
+  const turn = previewTurn;
+  const state = await ask("preview_status", { page: expected }).catch(() => null);
+  if (closed || turn !== previewTurn || !samePage(expected, page) || !(state?.version || state?.error)) return;
+  showPreviewState(state, Boolean(expected.textScaleState?.version));
+  render();
+}
+
+/** Present the measured outcome and keep a local finding for a user-requested revision. */
+function showPreviewState(state, measured = false) {
+  activeVersion = state.version ?? null;
+  activeMeasured = Boolean(activeVersion && (state.verified || state.acceptedWithWarnings || measured));
+  previewError = Boolean(state.error || state.cleanupPending || state.acceptedWithWarnings);
+  recoveryDiagnosis=state.diagnosis;
+  if(recoveryDiagnosis?.actions.includes('refresh'))entry.retry=Boolean(entry.task);
+  if(state.receipt&&entry.result)entry.result.executionReceipt=state.receipt;
+  if (state.cleanupPending) previewMessage = "Some changes still need cleanup. Select Undo preview.";
+  else if (state.error) {
+    const recovery = previewCorrections[state.code];
+    const original = entry.result?.request;
+    const wrappingFailed = state.code === "TEXT_CLIPPED" && entry.result?.adaptation?.text_scale?.wrap;
+    if (recovery && original && entry.result.adaptation?.text_scale && !wrappingFailed && !entry.result.screenBinding) {
+      entry.previewFeedback = { request: original, prompt: entry.result.prompt, clarifications: entry.result.clarifications,
+        report: { code: state.code, message: state.error.slice(0, 400) } };
+    }
+    if (state.code === "TARGET_CHANGED") entry.retry = Boolean(entry.task);
+    const next = recoveryDiagnosis ? (recoveryDiagnosis.actions.includes('smaller')?'Try the offered smaller size or read the selected text.'
+      : recoveryDiagnosis.actions.includes('read')?'Read the selected text in the panel or refresh the request.':'Refresh the request after resolving the page condition.')
+      : wrappingFailed ? "Read the selected text in the panel or ask to enlarge a smaller area."
+      : recovery || (state.code === "TARGET_CHANGED" ? "Select Send to inspect the current text." : "");
+    const message = state.code === "TEXT_SIZE_MISMATCH" ? "The page blocked the planned text enlargement." : state.error;
+    const restored = recovery && !activeVersion ? " Preview was undone." : "";
+    previewMessage = `${message}${restored}${next ? ` ${next}` : ""}`;
+  } else if (state.checkingLayout) previewMessage = state.warning || 'Preview is active. Checking the new layout. You can undo it.';
+  else if (state.acceptedWithWarnings) previewMessage = state.receipt?.actual.factor
+    ? `Text is ${state.receipt.actual.factor}×. It may overlap, be clipped, cover other content, or change the layout. You can undo it.`
+    : 'Text change is active, but Chrome could not confirm the requested size. The layout may be affected. You can undo it.';
+  else if (state.verified) previewMessage = state.receipt?.outcome==='recovered'
+    ? `Smaller preview verified at ${state.receipt.actual.factor}×. The original request was ${state.receipt.expected.factor}×. You can undo it.`
+    : "Preview verified. The selected text is larger and fits.";
+  else previewMessage = activeVersion ? "Preview is active." : "Preview undone.";
+  if (state.effectReceipt && activeVersion) {
+    if (entry.result) entry.result.effectReceipt = state.effectReceipt;
+    const outcomes = state.effectReceipt.obligations ?? [];
+    const lines = outcomes.flatMap(item => {
+      const requested = entry.result?.obligations?.find(obligation => obligation.obligation_id === item.obligation_id);
+      const label = requested?.source_phrase || 'Selected region';
+      return (item.effects ?? []).map(effect => {
+        const checked = effect.satisfied + effect.unsatisfied;
+        const remaining = effect.unavailable + effect.unknown;
+        return `${label}: ${effect.property} — ${effect.satisfied} of ${effect.expected} satisfy the request${remaining ? `; ${remaining} could not be measured` : ''}${!checked && !effect.expected ? '; no matching content was found' : ''}.`;
+      });
+    });
+    if (entry.result && lines.length) entry.result.coverage = [...lines,...(entry.result.effectWarnings || [])].join('\n');
+    previewMessage = state.effectReceipt.complete && !entry.result?.effectWarnings?.length ? 'Preview is active. The measured changes satisfy the request.'
+      : 'Preview is active. Some requested changes are incomplete or could not be measured. You can undo it.';
+  }
+}
+
+/** Read a persisted question, including the previous panel's string-only format. */
+function clarificationState(previous) {
+  const pending = previous?.clarification;
+  if (typeof pending !== "string") return pending;
+  const homepage = /lead headline and summary on this page, or the body text|לכותרת ולתקציר בעמוד הזה, או לטקסט בגוף הכתבה/i;
+  const [original] = pending.split("\n\nUser's clarification: ", 1);
+  return { original, answers: [], topic: homepage.test(previous.text) ? "homepage_article" : undefined };
+}
+
+/** Preserve a question for the same document while clearing stale previews and request progress. */
+function interruptedEntry(draft, message, previous, task = entry.task) {
+  return { draft, message, error: true, ...(task ? { task, retry: true } : {}),
+    ...(previous?.clarification ? { result: previous } : {}) };
+}
+
+/** Apply the checked result or undo the active preview, displaying only current-document feedback. */
+async function changePreview(type) {
+  if (type === 'preview_undo' && operation?.correction) void cancelInspection();
+  if (closed || !page || previewBusy || operation) return;
+  const expected = page;
+  const recovering = type === "preview_recover";
+  const applying = type === "preview_apply" || recovering;
+  const adaptation = entry.result?.adaptation;
+  const pageVersion = entry.observation;
+  if (applying && (!adaptation || (adaptation.text_scale && !textEligibility?.preview?.eligible))) return;
+  const factor=recovering&&recoveryDiagnosis?.actions.includes('smaller')?Math.max(...recoveryDiagnosis.smaller_factors):null;
+  if(recovering&&!factor)return;
+  const turn = ++previewTurn;
+  previewBusy = true;
+  previewError = false;
+  previewMessage = applying ? "Applying preview…" : "Undoing preview…";
+  render();
+  try {
+    const state = applying ? await requestPageEffect(type, expected, pageVersion, { adaptation,...screenEffectFields(),...(recovering?{factor}:{}) }) : await ask(type, { page: expected });
+    const latest = await probePage();
+    if (closed || turn !== previewTurn) return;
+    if (!samePage(expected, latest)) { transitionPage(); return; }
+    if (!state || !Object.hasOwn(state, "version")) throw new Error(state?.error || "Chrome could not read the preview state.");
+    if (!state.error) delete entry.previewFeedback;
+    showPreviewState(state, applying && Boolean(adaptation.text_scale));
+    if (applying && latest.observationVersion !== pageVersion) {
+      await refresh();
+      if (closed || turn !== previewTurn) return;
+      if (activeVersion) showPreviewState(state, Boolean(adaptation.text_scale));
+    } else if (entry.previewFeedback || entry.retry) await save();
+    if (applying && state.effectReceipt?.has_gaps && entry.result?.effectContinuation) {
+      // The correction starts after the apply operation has released its button/port state.
+      previewBusy = false;
+      void correctPreviewEffects(state).catch(console.error);
+    }
+  } catch (error) {
+    if (closed || turn !== previewTurn) return;
+    const state = await ask("preview_status", { page: expected }).catch(() => null);
+    if (closed || turn !== previewTurn) return;
+    if (state && Object.hasOwn(state, "version")) showPreviewState(state, activeMeasured);
+    previewError = true;
+    previewMessage = error.message;
+    if (error.message === inspectionReplaced || error.message === pageChanged) entry.retry = Boolean(entry.task);
+  } finally {
+    if (!closed && turn === previewTurn) {
+      previewBusy = false;
+      render();
+    }
+  }
+}
+
+/** Resume measured partial results within the shared budget, keeping Preview and Undo available. */
+async function correctPreviewEffects(state) {
+  const original = entry;
+  const saved = original.result;
+  const context = saved?.effectContext;
+  const continuation = saved?.effectContinuation;
+  if (!context || !continuation || operation || !activeVersion || activeVersion !== saved.adaptation.version
+    || (context.correctionCount || 0) >= 5 || (context.processingRemaining ?? REQUEST_TIMEOUT) <= 0) return;
+  const turn = previewTurn;
+  const run = {...context, page, origin:siteOrigin, correction:true, startedAt:Date.now(),
+    correctionCount:(context.correctionCount || 0)+1, processingRemaining:context.processingRemaining ?? REQUEST_TIMEOUT,
+    text:original.task?.request || entry.draft,
+    prompt:original.task?.prompt || entry.draft, clarifications:original.task?.clarifications || [],
+    traceId:continuation.request_id, controller:new AbortController(), continuations:new Set(), issued:new Set(),
+    screenIds:new Set(context.screenIds), screenVisibleIds:new Set(context.screenVisibleIds || context.screenIds)};
+  delete saved.effectContinuation; // Each correction consumes its own one-use continuation.
+  operation = run;
+  const current = () => ownsPage(run) && turn === previewTurn;
+  run.timeout = setTimeout(() => {
+    if (!current()) return;
+    void cancelInspection();
+    entry.message = 'The correction took too long. Your current preview is still available.';
+    render();
+  }, run.processingRemaining);
+  entry.message = 'Checking the missing changes. Your current preview and Undo remain available…';
+  recordPhase(run, 'effect correction');
+  render();
+  let switched = false, nextCorrection;
+  try {
+    const reply = await post(run, `${AGENT_URL}/${continuation.request_id}/effect-receipt`, {
+      protocol_version:PROTOCOL, continuation, artifact_version:saved.adaptation.version, receipt:state.effectReceipt,
+    });
+    if (!current()) return;
+    await continueInspection(reply);
+    if (!current()) return;
+    const replacement = run.replacement;
+    if (replacement?.status !== 'complete' || !replacement.adaptation) {
+      entry.message = 'Your partial preview remains available. The automatic correction could not complete the remaining changes.';
+      return;
+    }
+    if ((context.seenVersions || [saved.adaptation.version]).includes(replacement.adaptation.version)) {
+      entry.message = 'Your current preview remains available; the correction repeated an earlier change.';
+      return;
+    }
+    previewBusy = true;
+    previewMessage = 'Applying the corrected preview…';
+    render();
+    const undone = await ask('preview_undo', {page:run.page});
+    if (!current()) return;
+    if (!undone || undone.version || undone.error || undone.cleanupPending)
+      throw new Error('The current preview could not be fully undone. Undo remains available.');
+    switched = true;
+    activeVersion = null;
+    const next = inspectionEntry(replacement, run);
+    const adapted = next.result;
+    const applied = await requestPageEffect('preview_apply', run.page, run.identity.page_version, {
+      adaptation:adapted.adaptation, screenBinding:adapted.screenBinding, requestId:adapted.requestId,
+      obligations:adapted.obligations || [],
+    });
+    if (!current()) return;
+    if (!applied?.version || applied.error || applied.cleanupPending) {
+      await ask('preview_undo', {page:run.page});
+      if (!current()) return;
+      throw new Error(applied?.error || 'The replacement could not be applied.');
+    }
+    if(adapted.effectContext)
+      adapted.effectContext.processingRemaining=Math.max(0,run.processingRemaining-(Date.now()-run.startedAt));
+    entry = next;
+    showPreviewState(applied, Boolean(adapted.adaptation.text_scale));
+    entry.message = applied.effectReceipt?.complete && !adapted.effectWarnings?.length ? 'The requested changes were completed.'
+      : 'The corrected preview is active. See the measured results below.';
+    switched = false;
+    if(applied.effectReceipt?.has_gaps && adapted.effectContinuation) nextCorrection=applied;
+  } catch (error) {
+    if (!current()) return;
+    if (switched) {
+      const clean = await ask('preview_status', {page:run.page}).catch(() => null);
+      if (!current()) return;
+      if (clean && !clean.version && !clean.cleanupPending) {
+        const restored = await requestPageEffect('preview_apply', run.page, run.identity.page_version, {
+          adaptation:saved.adaptation, screenBinding:saved.screenBinding, requestId:saved.requestId,
+          obligations:saved.obligations || [],
+        }).catch(failure => ({error:failure.message}));
+        if (!current()) return;
+        entry = original;
+        showPreviewState(restored, Boolean(saved.adaptation.text_scale));
+      } else if (clean) showPreviewState(clean);
+    }
+    entry.message = activeVersion ? 'The automatic correction did not finish. Your current preview and Undo remain available.'
+      : `The automatic correction did not finish. ${error.message}`;
+  } finally {
+    clearTimeout(run.timeout);
+    if (operation === run) {
+      operation = undefined;
+      previewBusy = false;
+      recordPhase(run, 'complete');
+      render();
+      await save().catch(console.error);
+    }
+  }
+  // Re-enter only after releasing this turn; Undo/cancel/new inspection wins over a queued correction.
+  if(nextCorrection && !closed && turn===previewTurn && !operation && activeVersion===nextCorrection.version)
+    void correctPreviewEffects(nextCorrection).catch(console.error);
+}
+
+/** Read the worker's page identity or its user-facing error. */
+async function probePage() {
+  return (await ask("inspect").catch(() => null)) ?? { error: pageCheckFailed };
+}
+
+/** Compare route context independently of fragments used by maps and in-page links. */
+function sameRoute(left, right) {
+  return typeof left === "string" && typeof right === "string" && left.split("#", 1)[0] === right.split("#", 1)[0];
+}
+
+/** Require the same tab and browser document, with an unchanged path and query. */
+function samePage(left, right) {
+  return Boolean(left && right && left.tabId === right.tabId && left.documentId === right.documentId
+    && left.chromeDocumentId === right.chromeDocumentId && sameRoute(left.url, right.url));
+}
+
+/** Reject a failed probe or a different document with its corresponding status. */
+function requireDocument(expected, latest) {
+  if (latest.error) throw new Error(latest.error);
+  if (!samePage(expected, latest)) throw new Error(pageChanged);
+}
+
+/** Check that the run still owns the page and origin displayed in this panel. */
+function ownsPage(run) {
+  return !closed && operation === run && run.origin === siteOrigin && samePage(run.page, page);
+}
+
+/** Recheck the page shown on the first click before saving agreement for that exact origin. */
+async function grantConsent(run) {
+  const latest = await probePage();
+  if (!ownsPage(run)) return;
+  requireDocument(run.page, latest);
+  await chrome.storage.session.set({ [`${GRANT_PREFIX}${run.origin}`]: true }).catch(() => {
+    throw new Error("Chrome could not remember sharing permission. Select Allow and send to try again.");
+  });
+  if (ownsPage(run)) grantedOrigin = run.origin;
+}
+
+/** Revoke the local operation and ask the Agent to release its correlated checkpoint. */
+async function cancelInspection() {
+  const run = operation;
+  operation = undefined;
+  if (!run) return;
+  clearTimeout(run.timeout);
+  run.controller.abort();
+  if (run.correction) {
+    cancelPreviewConnection?.();
+    previewBusy = false;
+    const canceledTurn = ++previewTurn;
+    // Undo/apply may already be queued in Chrome. Reconcile after that work without touching a newer request.
+    void ask('preview_status', {page:run.page}).then(state => {
+      if (closed || operation || previewTurn !== canceledTurn || !samePage(page,run.page)) return;
+      if (state && Object.hasOwn(state,'version')) showPreviewState(state);
+      render();
+    }).catch(console.error);
+  }
+  if (run.started) {
+    const { request_id, session_id } = run.identity;
+    await fetch(`${AGENT_URL}/${request_id}?session_id=${session_id}`, {
+      method: "DELETE", credentials: "omit", redirect: "error", keepalive: true,
+    }).catch(() => {}); // An unreachable Agent also expires its checkpoint.
+  }
+}
+
+/** Hide a page whose identity could not be checked. Its saved draft remains in session storage. */
+function showUnavailable(error) {
+  if (operation) void cancelInspection();
+  resetPreview();
+  page = undefined;
+  siteOrigin = undefined;
+  grantedOrigin = undefined;
+  entry = { draft: "", message: error, error: true };
+  render();
+}
+
+/** Drop old observations and restore only the matching document's draft and status. */
+async function refresh() {
+  const sequence = ++refreshId;
+  let next = await probePage();
+  if (closed || sequence !== refreshId) return;
+  const previous = page;
+  if (samePage(previous, next)) {
+    page = next;
+    pageLabel.textContent = next.url;
+    const observation = operation?.identity?.page_version ?? entry.observation;
+    if (observation && next.observationVersion !== observation) {
+      void cancelInspection();
+      entry = interruptedEntry(entry.draft, inspectionReplaced, entry.result);
+      await save().catch(console.error);
+    }
+    if (activeMeasured && !previewBusy && next.textScaleState) {
+      showPreviewState(next.textScaleState, true);
+      if (entry.previewFeedback) await save().catch(console.error);
+      else render();
+    }
+    return;
+  }
+  if (previous && (operation || entry.result)) {
+    void cancelInspection();
+    entry = interruptedEntry(entry.draft, next.error ?? pageChanged, entry.result);
+    await save().catch(console.error);
+    if (closed || sequence !== refreshId) return;
+  }
+  if (next.error) return showUnavailable(next.error);
+  await writes.catch(console.error);
+  const key = `page:${next.tabId}`;
+  const focusKey = `focus-result:${next.tabId}`;
+  const origin = new URL(next.url).origin;
+  const grantKey = `${GRANT_PREFIX}${origin}`;
+  const grantRevision = grantChanges;
+  const records = await chrome.storage.session.get([key, grantKey, focusKey]).catch(() => ({}));
+  if (closed || sequence !== refreshId) return;
+  if (grantRevision !== grantChanges) return refresh();
+  const stored = records[key];
+  if (stored?.documentId === next.documentId && stored.result) {
+    const latest = await probePage();
+    if (closed || sequence !== refreshId) return;
+    if (grantRevision !== grantChanges) return refresh();
+    if (latest.error) return showUnavailable(latest.error);
+    if (!samePage(next, latest)) return refresh();
+    next = latest;
+  }
+  const superseded = operation && !samePage(operation.page, next) ? operation : undefined;
+  if (superseded) void cancelInspection();
+  resetPreview();
+  page = next;
+  siteOrigin = origin;
+  grantedOrigin = records[grantKey] === true ? origin : undefined;
+  const storedForDocument = stored?.documentId === next.documentId;
+  const draft = storedForDocument ? stored.draft : "";
+  // The old run may have saved its draft in this tab's storage slot while the read was pending.
+  let restoreDraft = storedForDocument && superseded?.page.tabId === next.tabId;
+  if (storedForDocument) {
+    const urlChanged = stored.url && !sameRoute(stored.url, next.url);
+    const replaced = stored.observation && stored.observation !== next.observationVersion;
+    if (urlChanged || (replaced && !stored.result?.clarification)) {
+      entry = stored.result || stored.observation || stored.pending
+        ? interruptedEntry(draft, urlChanged ? pageChanged : inspectionReplaced, null, stored.task ?? null)
+        : stored;
+      restoreDraft = true;
+    } else if (stored.pending || replaced) {
+      entry = interruptedEntry(draft, stored.result?.clarification ? "Continue with Send answer." : interrupted,
+        stored.result, stored.task ?? null);
+      restoreDraft = true;
+    } else entry = stored;
+  } else {
+    entry = { draft, message: "" };
+  }
+  const receipt = records[focusKey];
+  if (receipt) {
+    if (receipt.documentId === next.documentId && sameRoute(receipt.url, next.url)
+      && receipt.pageVersion === next.observationVersion && textValue(receipt.message)) {
+      entry.message = receipt.message;
+      entry.error = receipt.error === true;
+      if (entry.error) entry.retry = Boolean(entry.task);
+    }
+    void chrome.storage.session.remove(focusKey).catch(console.error);
+  }
+  if (restoreDraft) await save();
+  else render();
+  void restorePreview(next);
+  void explainTextTarget();
+  void explainFocusTarget();
+}
+
+/** Correlate evidence or a reply with the selected document and this inspection. */
+async function requireCurrent(run) {
+  if (!ownsPage(run)) return false;
+  const latest = await probePage();
+  if (!ownsPage(run)) return false;
+  requireDocument(run.page, latest);
+  if (latest.observationVersion !== run.identity.page_version) throw new Error(inspectionReplaced);
+  page = latest;
+  return true;
+}
+
+/** Post one inspection message without credentials and read a JSON reply or correlated error. */
+async function post(run, url, payload) {
+  run.started = true;
+  const response = await fetch(url, {
+    method: "POST", credentials: "omit", redirect: "error", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload), signal: run.controller.signal,
+  });
+  if (response.status === 404 || response.status === 405) {
+    throw new Error("The Agent no longer serves this inspection route. Restart it from the current project and select Send again.");
+  }
+  const value = await response.json().catch(() => { throw new Error(invalidReply); });
+  if (!response.ok) {
+    const error = value?.error;
+    if (error?.request_id !== run.identity.request_id || !textValue(error.message) || !textValue(error.next_action)) {
+      throw new Error(invalidReply);
+    }
+    throw new Error(`${error.message} ${error.next_action}`);
+  }
+  return value;
+}
+
+/** Check the live endpoint versions before sending a request or any page evidence. */
+async function requireInspectionService(run) {
+  const timeout = setTimeout(() => run.controller.abort(), 7_000);
+  try {
+    const response = await fetch(`${AGENT_ORIGIN}/inspection-capabilities?verified_focus=true`, {
+      method: "GET", credentials: "omit", redirect: "error", signal: run.controller.signal,
+    }).catch(() => { throw new Error("The local Agent did not answer. Check that it is running and select Send again."); });
+    const capabilities = await response.json().catch(() => null);
+    if (capabilities?.error?.code === "INCOMPATIBLE_VALIDATION") {
+      throw new Error("The Validation service is unavailable or outdated. Start or restart Validation and select Send again.");
+    }
+    if (!response.ok || capabilities?.protocol_version !== PROTOCOL || capabilities.measured_text_scale !== true
+      || capabilities.structured_clarifications !== true) {
+      throw new Error("The local Agent serves an older inspection contract. Restart it from the current project and select Send again.");
+    }
+    if (capabilities.screen_observation_v1 !== true) {
+      throw new Error("The local services do not support visible-screen requests yet. Restart the updated services and try again.");
+    }
+    run.screenMode = capabilities.screen_observation_v1 === true;
+    run.verifiedFocus = capabilities.verified_focus === true;
+    run.resumableClarifications = capabilities.resumable_clarifications === true;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Turn a validated terminal reply into an inert result and a short status. */
+function display(reply, run) {
+  if (reply.status === "needs_clarification") {
+    const key = (value) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (run.clarifications.length >= MAX_CLARIFICATION_ANSWERS
+      || run.clarifications.some(({ question }) => key(question) === key(reply.question))) {
+      return { error: true, message: "The Agent could not identify the text from your answers.",
+        result: { heading: "Page target unclear", text: "Try a new request that names the heading or section you want to change." } };
+    }
+    return { message: "Answer the question and select Send answer.",
+      result: { heading: "The Agent needs clarification", text: reply.question,
+        clarification: { original: run.prompt, answers: run.clarifications, topic: reply.topic,
+          ...(reply.question_id ? { choices: reply.screen_choices ?? reply.choices ?? [], ticket: {
+            ...run.identity, question_id: reply.question_id,
+            ...(run.screenMode ? { view_id: run.screenView, element_ids: [...run.screenIds] } : {}),
+          } } : {}) } } };
+  }
+  if (reply.status === "context_unavailable") {
+    if (reply.recovery === "refresh_page") {
+      return { error: true, retry: true, message: "The page details changed while I was checking them.",
+        result: { heading: "Page details changed", text: "Select Try again to check the current page with the same request." } };
+    }
+    const guidance = {
+      action: "Try naming the control or telling me where on the page you expect to find it.",
+      adaptation: "Tell me where the text appears or quote its first few words. You can also select it on the page and ask me to enlarge the selected text.",
+      description: "Try asking about a specific section or control on the page.",
+    };
+    return { error: true, message: "I couldn’t gather enough information to finish the request.",
+      result: { heading: "Page details unavailable", text: `${reply.missing.join(" ")}\n\n${guidance[reply.kind]}` } };
+  }
+  const coverage = reply.coverage.pending.length || reply.coverage.unavailable.length
+    ? "Some page details remain pending or unavailable." : "";
+  if (reply.kind === "description") {
+    return { message: "Agent response ready.", result: { heading: "Page description", text: reply.description, coverage } };
+  }
+  if (reply.kind === "action") {
+    if (reply.focus_target_id) {
+      return { message: "I found a matching control.", result: { heading: "Page control", coverage,
+        text: "Use the Move focus button to continue on the page.",
+        focus: { selector: reply.action.selector, elementId: reply.focus_target_id } } };
+    }
+    const control = run.controlCandidates?.find(({ selector }) => selector === reply.action.selector);
+    return { message: "The Agent identified a page control.", result: { heading: "Page control", coverage,
+      text: control ? `Look for ${control.label} on the page, or ask me to move focus to it.`
+        : "Ask me to move focus to the control or describe where to find it on the page." } };
+  }
+  if (reply.adaptation.text_scale) {
+    return { message: "Checking the selected text in Chrome…", result: { heading: "Checking selected text",
+      text: "Chrome is checking which operations are available for this selection.", adaptation: reply.adaptation, coverage } };
+  }
+  return { message: "Agent response ready.", result: { heading: "Validated adaptation received",
+    adaptation: reply.adaptation, code: true, coverage } };
+}
+
+/** Retain only the identity and intent needed to measure and correct a preview, never image bytes. */
+function inspectionEntry(reply, run) {
+  const next = {draft:entry.draft, task:entry.task, observation:run.identity.page_version, ...display(reply,run)};
+  if (next.result && reply.screen_binding) {
+    next.result.screenBinding = reply.screen_binding;
+    next.result.requestId = run.identity.request_id;
+  }
+  if (next.result?.adaptation) {
+    next.result.request = run.text;
+    next.result.prompt = run.prompt;
+    next.result.clarifications = run.clarifications;
+    next.result.obligations = reply.obligations || [];
+    next.result.effectWarnings = reply.effect_warnings || [];
+    if (reply.effect_warnings?.length)
+      next.result.coverage = [next.result.coverage, ...reply.effect_warnings].filter(Boolean).join('\n');
+    if (reply.effect_continuation) {
+      next.result.effectContinuation = reply.effect_continuation;
+      next.result.effectContext = {identity:run.identity, screenMode:run.screenMode, screenView:run.screenView,
+        correctionCount:run.correctionCount || 0,
+        seenVersions:[...new Set([...(run.seenVersions || []),reply.adaptation.version])],
+        processingRemaining:Math.max(0,(run.processingRemaining ?? REQUEST_TIMEOUT)-(Date.now()-(run.startedAt ?? Date.now()))),
+        screenIds:[...(run.screenIds || [])], screenVisibleIds:[...(run.screenVisibleIds || run.screenIds || [])],
+        screenTargetIds:run.screenTargetIds, screenBinding:reply.screen_binding,
+        verifiedFocus:run.verifiedFocus, resumableClarifications:run.resumableClarifications};
+    }
+  }
+  return next;
+}
+
+/** Validate one reply, collect its exact requested evidence, or display its terminal result. */
+async function continueInspection(reply) {
+  const run = operation;
+  while (run && ownsPage(run)) {
+    validateReply(run, reply);
+    if (reply.status === "need_screen_targets") {
+      const continuation = reply.continuation;
+      run.continuations.add(continuation.continuation_id.toLowerCase());
+      run.screenTargetIds = reply.target_ids;
+      run.screenBinding = undefined; // A new issued selection creates a new exact binding, including scope repairs.
+      if (!await requireCurrent(run)) return;
+      entry.message = "Checking the selected items on the page…";
+      recordPhase(run, "exact target confirmation");
+      render();
+      const details = await ask("inspection_screen_targets", { page: run.page, pageVersion: continuation.page_version,
+        viewId: reply.view_id, targetIds: reply.target_ids, obligations:reply.obligations || [], intent:reply.intent });
+      if (!ownsPage(run)) return;
+      if (details?.error) throw new Error(details.error);
+      if (!validScreenBinding(run, details?.binding) || !details.evidence
+        || details.evidence.document_id !== continuation.document_id || details.evidence.page_version !== continuation.page_version) {
+        throw new Error("The selected items changed before they could be confirmed. Refresh the request.");
+      }
+      run.screenBinding = details.binding;
+      if (!await requireCurrent(run)) return;
+      recordPhase(run, "Agent processing");
+      reply = await post(run, `${AGENT_URL}/${continuation.request_id}/screen-targets`, {
+        protocol_version: PROTOCOL, continuation, binding: details.binding, regions: details.regions, evidence: details.evidence,
+        obligations:reply.obligations || [],
+      });
+      continue;
+    }
+    if (reply.status !== "need_context") {
+      if (!await requireCurrent(run)) return;
+      if (run.correction) { run.replacement = reply; return; }
+      if (reply.screen_view_id) {
+        const fresh = await ask("inspection_screen_check", { page: run.page, pageVersion: run.identity.page_version,
+          viewId: reply.screen_view_id });
+        if (!ownsPage(run)) return;
+        if (fresh?.error || fresh?.current !== true) throw new Error(fresh?.error
+          || "The visible page changed before its description was ready. Send the request again.");
+      }
+      textEligibility = undefined;
+      recoveryDiagnosis = undefined;
+      entry = inspectionEntry(reply,run);
+      if (entry.result?.clarification) {
+        if (entry.draft.trim() === run.text) entry.draft = "";
+      }
+      await save();
+      if (entry.result?.adaptation?.text_scale || entry.result?.focus) recordPhase(run, "browser preflight");
+      await explainTextTarget();
+      await explainFocusTarget();
+      if (operation === run) {
+        recordPhase(run, "complete");
+        operation = undefined;
+        render();
+      }
+      return;
+    }
+    const { continuation, requests } = reply;
+    recordPhase(run, "page capture");
+    run.continuations.add(continuation.continuation_id.toLowerCase());
+    requests.forEach((request) => run.issued.add(inspectionKey(request)));
+    if (!await requireCurrent(run)) return;
+    entry.message = reply.discovery_scope === "page" ? "Looking beyond the current screen for more context…"
+      : reply.discovery_scope === "viewport" ? "Checking more details in the visible area…" : "Collecting selected page details…";
+    render();
+    const evidence = requests.length ? await ask("inspection_detail", { page: run.page, pageVersion: continuation.page_version, requests })
+      : {document_id:continuation.document_id, page_version:continuation.page_version, results:[]};
+    if (!ownsPage(run)) return;
+    if (evidence?.error) throw new Error(evidence.error);
+    if (evidence?.document_id !== continuation.document_id || evidence.page_version !== continuation.page_version
+      || !Array.isArray(evidence.results) || evidence.results.length !== requests.length || evidence.results.some((item, index) =>
+        item?.document_id !== continuation.document_id || item.page_version !== continuation.page_version
+        || !validInspection(item.request) || inspectionKey(item.request) !== inspectionKey(requests[index]))) {
+      throw new Error("The collected page details did not match this inspection. Send the request again.");
+    }
+    if (reply.screen_detail) {
+      const detail = await ask('inspection_screen_detail', {page:run.page, pageVersion:continuation.page_version,
+        viewId:reply.screen_detail.view_id, bounds:reply.screen_detail.bounds});
+      if (!ownsPage(run)) return;
+      if (detail?.error) throw new Error(detail.error);
+      const image = detail?.image ?? detail;
+      if (!image || !textValue(image.data) || !validImageBounds(image.bounds))
+        throw new Error('The requested page image could not be captured.');
+      evidence.screen_images = [image];
+    }
+    if (!await requireCurrent(run)) return;
+    entry.message = "Waiting for the Agent…";
+    recordPhase(run, "Agent processing");
+    render();
+    reply = await post(run, `${AGENT_URL}/${continuation.request_id}/context`, {
+      protocol_version: PROTOCOL, continuation, evidence,
+    });
+  }
+}
+
+/** Emit safe stage timings locally; omit page addresses, selected text and user answers. */
+function recordPhase(run, next) {
+  const now = Date.now();
+  if (run.stage) console.info("oz-inspection", JSON.stringify({ request_id: run.traceId, stage: run.stage,
+    duration_ms: now - run.stageStarted, outcome: next === "failed" ? "failed" : "finished" }));
+  run.stage = next;
+  run.stageStarted = now;
+}
+
+/** Start a request from the send button, recording first-time site agreement before capture. */
+async function startInspection(text, retrying = false, choiceId) {
+  if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
+  previewMessage = activeVersion ? "A preview is active on this page." : "";
+  previewError = false;
+  const needsConsent = grantedOrigin !== siteOrigin;
+  const feedback = entry.previewFeedback?.request === text ? entry.previewFeedback : undefined;
+  const retry = (retrying || entry.retry) && entry.task?.request === text ? entry.task : undefined;
+  const previous = entry.result;
+  const clarification = retry ? undefined : clarificationState(previous);
+  const prompt = retry?.prompt ?? clarification?.original ?? feedback?.prompt ?? text;
+  const clarifications = retry?.clarifications ?? (clarification ? [...clarification.answers, {
+    question: previous.text, answer: text, ...(clarification.topic ? { topic: clarification.topic } : {}),
+  }] : feedback?.clarifications ?? []);
+  void cancelInspection();
+  const run = { page, origin: siteOrigin, text, prompt, clarifications, startedAt:Date.now(), traceId: clarification?.ticket?.request_id ?? crypto.randomUUID(),
+    controller: new AbortController(), continuations: new Set(), issued: new Set() };
+  operation = run;
+  recordPhase(run, "service checks");
+  run.timeout = setTimeout(() => {
+    if (!ownsPage(run)) return;
+    const stage = run.stage;
+    recordPhase(run, "failed");
+    void cancelInspection();
+    entry = interruptedEntry(entry.draft, `The request took too long during ${stage}. Select Send again to retry.`, previous);
+    save().catch(console.error);
+  }, REQUEST_TIMEOUT);
+  clearReading();
+  targetExcerpts = [];
+  textEligibility = undefined;
+  focusDescription = undefined;
+  entry = { draft: input.value, task: { request: text, prompt, clarifications },
+    message: "Checking the local services…", pending: true,
+    ...(clarification ? { result: previous } : {}) };
+  try {
+    await save().catch(() => { throw new Error("Chrome could not save the request in this session. Try again."); });
+    if (!ownsPage(run)) return;
+    await requireInspectionService(run);
+    if (!ownsPage(run)) return;
+    if (needsConsent) {
+      recordPhase(run, "sharing permission");
+      entry.message = "Saving sharing permission…";
+      render();
+      await grantConsent(run);
+      if (!ownsPage(run)) return;
+    }
+    if (clarification?.ticket) {
+      const ticket = clarification.ticket;
+      if (ticket.view_id) {
+        if (!run.screenMode) throw new Error("The Agent no longer supports this screen question. Start a new request.");
+        run.screenView = ticket.view_id;
+        run.screenIds = new Set(ticket.element_ids);
+      }
+      run.identity = Object.fromEntries(["request_id", "session_id", "document_id", "page_version"].map((key) => [key, ticket[key]]));
+      if (!run.resumableClarifications) throw new Error("The Agent no longer supports this question. Start a new request.");
+      if (!await requireCurrent(run)) return;
+      entry.message = "Checking your choice against the original page…";
+      recordPhase(run, "clarification");
+      render();
+      const reply = await post(run, `${AGENT_URL}/${ticket.request_id}/answer`, {
+        session_id: ticket.session_id, document_id: ticket.document_id, page_version: ticket.page_version,
+        question_id: ticket.question_id, answer: text, ...(choiceId ? { choice_id: choiceId } : {}),
+      });
+      if (ownsPage(run)) await continueInspection(reply);
+      return;
+    }
+    entry.message = "Mapping the current page…";
+    recordPhase(run, "page capture");
+    render();
+    const mapped = await ask("inspection_screen", { page: run.page, query: prompt });
+    if (!ownsPage(run)) return;
+    if (mapped.error) throw new Error(mapped.error);
+    const { overview, sessionId, screen_observation } = mapped;
+    if (run.screenMode) {
+      if (!screen_observation || screen_observation.document_id !== overview?.document_id
+        || screen_observation.page_version !== overview.page_version || !textValue(screen_observation.view_id)
+        || !Array.isArray(screen_observation.elements) || !textValue(screen_observation.image?.data)) {
+        throw new Error("Chrome could not capture a consistent visible screen. Refresh the request.");
+      }
+      run.screenView = screen_observation.view_id;
+      run.screenIds = new Set(screen_observation.elements.filter(item => ["visible", "partial"].includes(item.visibility)).map(item => item.element_id));
+      run.screenVisibleIds = new Set(screen_observation.elements.filter(item => item.in_viewport !== false
+        && ['visible','partial'].includes(item.visibility)).map(item => item.element_id));
+    }
+    if (overview?.document_id !== run.page.documentId || !sameRoute(overview.url, run.page.url)
+      || !textValue(overview.page_version) || !uuid(sessionId)) {
+      throw new Error(pageChanged);
+    }
+    run.identity = { request_id: run.traceId, session_id: sessionId,
+      document_id: overview.document_id, page_version: overview.page_version };
+    refreshId++; // Ignore a polling check begun before the new observation was recorded.
+    if (!await requireCurrent(run)) return;
+    entry.message = "Waiting for the Agent…";
+    recordPhase(run, "Agent planning");
+    render();
+    const compatibleOverview = { ...overview };
+    run.controlCandidates = overview.control_candidates;
+    if (!run.verifiedFocus) delete compatibleOverview.control_candidates;
+    else if (!run.resumableClarifications && compatibleOverview.control_candidates) {
+      compatibleOverview.control_candidates = compatibleOverview.control_candidates.map(({ location, ...candidate }) => candidate);
+    }
+    const reply = await post(run, AGENT_URL, { protocol_version: PROTOCOL,
+      request_id: run.identity.request_id, session_id: sessionId, text: prompt, instructions: [], overview: compatibleOverview,
+      structured_clarifications: true, clarifications,
+      ...(run.screenMode ? { screen_observation } : {}),
+      ...(run.verifiedFocus ? { verified_focus: true } : {}),
+      ...(run.resumableClarifications ? { resumable_clarifications: true } : {}),
+      ...(feedback ? { preview_feedback: feedback.report } : {}) });
+    if (ownsPage(run)) await continueInspection(reply);
+  } catch (error) {
+    if (!ownsPage(run)) return;
+    recordPhase(run, "failed");
+    if (run.identity) {
+      try {
+        if (!await requireCurrent(run)) return;
+      } catch (currentError) {
+        error = currentError;
+      }
+      if (!ownsPage(run)) return;
+    }
+    void cancelInspection();
+    const message = error instanceof TypeError && run.started
+      ? "The local Agent could not be reached. Check that it is running and retry."
+      : error.message;
+    entry = interruptedEntry(entry.draft, message, previous);
+    await save().catch(console.error);
+    await refresh();
+  } finally {
+    clearTimeout(run.timeout);
+  }
+}
+
+/** Preserve the latest draft without changing which text an in-flight request used. */
+input.addEventListener("input", () => {
+  entry.draft = input.value;
+  save().catch(console.error);
+});
+
+preview.addEventListener("click", () => changePreview("preview_apply").catch(console.error));
+smallerPreview.addEventListener("click", () => changePreview("preview_recover").catch(console.error));
+undoPreview.addEventListener("click", () => changePreview("preview_undo").catch(console.error));
+focusTarget.addEventListener("click", () => usePageTarget("focus_target").catch(console.error));
+readTarget.addEventListener("click", () => usePageTarget("read_target").catch(console.error));
+retryTask.addEventListener("click", () => {
+  if (!entry.retry || !entry.task || operation || previewBusy) return;
+  input.value = entry.task.request;
+  startInspection(entry.task.request, true).catch(console.error);
+});
+cancelRequest.addEventListener("click", () => {
+  if (!operation) return;
+  void cancelInspection();
+  entry = interruptedEntry(entry.draft, "Request canceled.", entry.result);
+  save().catch(console.error);
+  input.focus();
+});
+closeReadingButton.addEventListener("click", () => {
+  clearReading();
+  readTarget.focus();
+});
+
+/** Adjust the reading view without modifying the website or the user's browser zoom. */
+function changeReadingSize(change) {
+  readingSize = Math.max(1, Math.min(2, readingSize + change));
+  readingContent.style.setProperty("--reading-size", `${readingSize}rem`);
+  smallerReadingText.disabled = readingSize <= 1;
+  largerReadingText.disabled = readingSize >= 2;
+}
+smallerReadingText.addEventListener("click", () => changeReadingSize(-0.25));
+largerReadingText.addEventListener("click", () => changeReadingSize(0.25));
+for (const button of [answerHomepage, answerStory]) {
+  button.addEventListener("click", () => {
+    if (homepageAnswers.hidden || operation || previewBusy) return;
+    input.value = button.textContent;
+    startInspection(button.textContent).catch(console.error);
+  });
+}
+newRequest.addEventListener("click", () => {
+  if (!entry.result?.clarification || operation) return;
+  entry = { draft: "", message: "" };
+  save().catch(console.error);
+  input.focus();
+});
+
+/** Treat the first valid submission as site agreement, then use the session's grant. */
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (closed || !page || !siteOrigin) return;
+  const text = input.value.trim();
+  if (!text) {
+    entry = { ...entry, message: "Enter a request before sending.", error: true };
+    render();
+    input.focus();
+    return;
+  }
+  startInspection(text).catch(console.error);
+});
+
+/** Check the active document after browser events and during ongoing work. */
+function checkPage() {
+  if (closed || windowId === undefined || polling) return;
+  polling = true;
+  lastCheck = Date.now();
+  refresh().catch(console.error).finally(() => { polling = false; });
+}
+
+/** Invalidate the prior page immediately on navigation or a tab switch. */
+function transitionPage() {
+  refreshId++;
+  resetPreview();
+  if (operation || entry.result) {
+    void cancelInspection();
+    entry = interruptedEntry(entry.draft, pageChanged, entry.result);
+    save().catch(console.error);
+  }
+  page = undefined;
+  siteOrigin = undefined;
+  grantedOrigin = undefined;
+  entry = { draft: "", message: checking };
+  render();
+  refresh().catch(console.error);
+}
+
+chrome.tabs.onActivated.addListener((info) => {
+  if (!closed && info.windowId === windowId) transitionPage();
+});
+chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+  if (closed || tab.windowId !== windowId || !tab.active) return;
+  if (change.url && page && !sameRoute(change.url, page.url)) transitionPage();
+  else if (change.url) refresh().catch(console.error);
+  else if (change.status) checkPage();
+});
+/** Reflect grants made in other panels without letting older storage reads override them. */
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (closed || area !== "session" || !Object.keys(changes).some((key) => key.startsWith(GRANT_PREFIX))) return;
+  grantChanges++;
+  const local = changes[`${GRANT_PREFIX}${siteOrigin}`];
+  if (local) {
+    grantedOrigin = local.newValue === true ? siteOrigin : undefined;
+    render();
+  }
+});
+window.addEventListener("pagehide", () => {
+  closed = true;
+  cancelPreviewConnection?.();
+  refreshId++;
+  void cancelInspection();
+});
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  closed = false;
+  transitionPage();
+});
+
+chrome.windows.getCurrent().then((window) => {
+  windowId = window.id;
+  checkPage();
+  setInterval(() => {
+    if (operation || entry.result || Date.now() - lastCheck >= 3_000) checkPage();
+  }, 700);
+}).catch(console.error);

@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Exercise native input sanitization and logical/physical cascade ordering in Chrome. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Preview undo regression</title>
+<input id="field" aria-label="Value">
+<article id="article">Article</article>
+<output id="result"></output>
+<script src="../../extension/executor.js"></script>
+<script>
+(async () => {
+  const field = document.querySelector("#field");
+  const article = document.querySelector("#article");
+  const identity = { url: location.href, origin: location.origin, version: "fixture", required_selectors: [] };
+
+  /** Start from a typed field and competing inline physical/logical declarations. */
+  function reset() {
+    field.type = "text";
+    field.value = "Text entered before preview";
+    article.style.cssText = "margin-left: 10px; margin-inline-start: 20px";
+  }
+
+  /** Ask Chrome for the live field value and the rendered left margin. */
+  function measure() {
+    return [field.type, field.value, getComputedStyle(article).marginLeft];
+  }
+
+  /** Apply the reviewed input and style changes through the packaged executor. */
+  async function change(context) {
+    context.setAttribute(field, "type", "number");
+    context.setStyle(article, "margin-left", "40px");
+  }
+
+  reset();
+  await ozPreview.apply(identity, change);
+  const during = measure();
+  await ozPreview.undo();
+  const undone = measure();
+
+  reset();
+  try {
+    await ozPreview.apply(identity, async (context) => {
+      await change(context);
+      throw new Error("Intentional fixture failure");
+    });
+  } catch (error) {
+    if (!error.message.includes("Intentional fixture failure")) throw error;
+  }
+  const rolledBack = measure();
+
+  reset();
+  await ozPreview.apply(identity, change);
+  field.value = "27";
+  article.style.marginInlineStart = "30px";
+  article.style.color = "purple";
+  await ozPreview.undo();
+  document.querySelector("#result").textContent = JSON.stringify({
+    during, undone, rolledBack, edited: measure(), unrelatedColor: article.style.color,
+  });
+})().catch((error) => { document.querySelector("#result").textContent = JSON.stringify({ error: error.message }); });
+</script>
+</html>

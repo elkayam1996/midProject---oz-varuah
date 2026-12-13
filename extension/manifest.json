@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Accessible Page Assistant",
+  "version": "0.3.0",
+  "description": "Send a request about the current page from the Chrome side panel.",
+  "minimum_chrome_version": "135",
+  "action": {
+    "default_title": "Open Accessible Page Assistant"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["sidePanel", "scripting", "activeTab", "storage", "userScripts", "debugger"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

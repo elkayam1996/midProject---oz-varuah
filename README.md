@@ -1,1 +1,109 @@
 # midProject---oz-varuah
+
+The extension now uses **full-page overview + readable viewport + hierarchical element map → original target regions → selected code/styles → reversible change → measured effects and correction**. The [full-page design](docs/superpowers/specs/2026-12-13-full-page-coverage-design.md) and [current implementation plan](docs/superpowers/plans/2026-12-13-full-page-coverage.md) extend the earlier viewport architecture. This increment's [real-site verification](docs/research/2026-12-13-full-page-coverage-verification.md) is complete, including broad Wikipedia, Geektime, GOV.UK and Walla-card changes with Undo; Walla's all-headlines input-capacity limit is accepted for now, and description claim recovery remains unfinished. See the earlier [architecture](docs/superpowers/specs/2026-12-12-visible-page-architecture.md) and [implementation plan](docs/superpowers/plans/2026-12-12-visible-page-workflow.md). The previous architecture verification passed 329 regression checks and covered 36 trials across 14 real sites. The subsequent [appearance-warning and dynamic-capture update](docs/research/2026-12-13-appearance-warnings-and-dynamic-capture.md) records the user-requested removal of visual blocks and its separate focused checks. The earlier [results and remaining limits](docs/research/2026-12-12-visible-page-verification.md) distinguish completed requests from reading alternatives, refusals and interruptions.
+
+## Run both services locally
+
+From the project directory, install the locked Python and Acorn dependencies with uv and npm. The Validation service uses Node.js to parse JavaScript.
+
+```sh
+uv sync --locked
+npm ci
+```
+
+If `.env` does not exist, copy `.env.example` to `.env`. Set `AWS_BEARER_TOKEN_BEDROCK` in `.env` to your Amazon Bedrock API key for live model calls. Set `AWS_EC2_METADATA_DISABLED=true` for this local API-key setup so the AWS SDK skips its EC2 instance metadata lookup. The local `.env` is ignored by Git. The defaults use AWS `us-east-1`, Claude Sonnet 5.5 for the Agent and Reviewer, and Claude Haiku 5.5 for the Programmer. Set `AWS_REGION` or the role-specific `BEDROCK_*_MODEL_ID` variables in `.env` to override them. [Amazon Bedrock API key setup](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)
+
+All three roles use Structured Outputs through Bedrock Converse. Choose models that support it when overriding the defaults. The first call using a new schema can take longer while Bedrock compiles it. [Bedrock Structured Outputs](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html)
+
+Run Validation in the first terminal.
+
+```sh
+uv run --env-file .env uvicorn services.validation.validation_api:validation_api --host 127.0.0.1 --port 8004
+```
+
+Run Agent in the second terminal.
+
+```sh
+uv run --env-file .env uvicorn services.agent.agent_api:agent_api --host 127.0.0.1 --port 8005
+```
+
+With both services running, check them from another terminal.
+
+```sh
+curl -i http://127.0.0.1:8004/healthz
+curl -i http://127.0.0.1:8005/healthz
+curl -i http://127.0.0.1:8005/readyz
+```
+
+Both health endpoints return HTTP 200 with `{"status":"ok"}` without making external calls. Agent readiness calls Validation's health endpoint and returns HTTP 200 with `{"status":"ready"}` when Validation responds as expected.
+
+If Validation is unreachable, times out or returns an unexpected status or body, Agent readiness returns HTTP 503 with error code `DEPENDENCY_UNAVAILABLE`. The error includes a message, a request ID and a next action. Agent's health endpoint still returns HTTP 200.
+
+To use a different Validation address, set `VALIDATION_BASE_URL` in the Agent terminal before starting it. The default is `http://127.0.0.1:8004`, as shown in `.env.example`.
+
+## Try an accessibility request
+
+Use the [example request](examples/adaptation_request.json) to send a synthetic library page and ask for larger opening-hours text.
+
+```sh
+curl -i --max-time 250 -H 'Content-Type: application/json' \
+  --data-binary @examples/adaptation_request.json http://127.0.0.1:8005/requests
+```
+
+An HTTP 200 response includes the request, session and page version and exactly one result.
+
+- `adaptation` contains checked JavaScript, its origin, its SHA-256 version and the original-page selectors it requires. Both the static checks and the Reviewer must pass. The Programmer can make two corrections after the initial attempt.
+- `action` contains a `click` or `focus` action and a selector. The browser is responsible for checking the live target and executing the action.
+- `description` contains a description grounded in the supplied page. Ask “Describe this page” in the example's `text` field to try this route.
+
+Edit the example's `text`, HTML and captured assets to try other requests. This endpoint reads a full snapshot with each request. The extension sends locally redacted full-page overview and viewport images with a hierarchical map first, then reads code/styles and optional detail images for selected original regions. Both APIs validate their JSON message formats, and the backend parses generated JavaScript without executing it.
+
+Errors include a code, a message, a request ID and a next action. Invalid JSON or message fields return HTTP 422. A missing Bedrock key returns HTTP 503. An exhausted adaptation round returns HTTP 422 with `ATTEMPT_LIMIT`. A timed-out service or model call returns HTTP 504.
+
+## Load the Chrome extension and preview a result
+
+Use Chrome 135 or newer. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select this project's `extension` directory. On Chrome 138 or newer, open the extension's **Details** and enable **Allow user scripts**. On Chrome 135–137, Developer mode supplies that access. Reload the extension after changing its files or access settings. [Chrome userScripts setup](https://developer.chrome.com/docs/extensions/reference/api/userScripts)
+
+With both local services running, open a normal web page and select **Accessible Page Assistant** from Chrome's toolbar. Enter a request and choose **Allow and send** on the first request for that site. After the panel displays **Validated adaptation received**, choose **Preview** to apply it. **Undo preview** reverses tracked changes without refreshing the page. Repeating the same preview does not add its effects twice. Undo the current preview before applying a different result.
+
+For measured text enlargement, try “The words in this story are too small for me to read” or “Can you make the headline a little bigger?” Answer any follow-up question using ordinary language. After **Text adaptation ready to preview** appears, select **Preview**. Chrome measures the result and reports appearance warnings while leaving the preview applied. **Undo preview** restores the tracked change. This path uses packaged operations and runs without **Allow user scripts**. Up to five automatic coverage corrections can replace a preview after tracked Undo; approval, saving and reuse remain later work.
+
+Text previews stay applied even when the result clips, overlaps or otherwise looks wrong. The panel reports these appearance warnings and keeps **Undo preview** available. A warning does not mean the requested size or fit was verified. Target identity, runtime execution, control semantics and restoration checks remain enforced.
+
+The initial map now has a 2,000-entry detail budget while retaining all structural groups; document overview and detail images have 4,000/6,000-pixel edge budgets and adapt to provider capacity without cropping. Code generation allows five attempts within the unchanged four-minute processing budget. General and descendant style helpers use inline important priority, and Undo restores original priorities.
+
+The [general beta update](docs/research/2026-12-13-general-beta-behavior.md) permits selected containers and their original descendants, custom positive text factors, and combined changes such as size plus contrast. Initial supplementary layout details are optional, and useful clarification can continue until the current two-answer limit. General changes use the reversible JavaScript executor and require Chrome's **Allow user scripts** permission. Appearance concerns do not block preview.
+
+The latest [real-site regression report](docs/research/2026-12-13-beta-real-site-regression.md) records 36 trials across 25 scenarios on 16 sites, including broad article and multi-region requests. It separates completed changes from clarification, partial results and failures. Broad scope selection and delayed descriptions still need reliability work. Capture now uses a temporary Chrome debugger session for the loaded document overview and readable viewport, with `chrome.tabs.captureVisibleTab` as fallback. Later DOM checks can continue when another window covers Chrome.
+
+Clarification now resumes the original inspection. When the assistant offers named control choices, select a button or answer with its location; the browser checks the original control before moving focus. A map hash update preserves work in the same document. A new document or path/query change requires a fresh request. Text Preview and Reading view become available only after their separate browser checks. Clipping and other appearance warnings do not undo the preview. Recovery for an actual execution failure retains the same targets; reading view remains available for readable text. New previews retain the original target nodes and meaning while allowing their layout to move. An active measured preview rechecks its original elements when the viewport changes.
+
+Capture permits changing tickers, ads and other unrelated page content. It checks the actual viewport and masks protected areas before and after capture; it does not require the entire visible map to remain identical. Debugger capture can read the original active page while another window covers it; the native-tab fallback still requires a visible page. Original document and coordinate checks remain in both paths. Browser capture stages have 15-second deadlines, and a stalled screenshot does not block the next request. An active turn has a 240-second deadline across capture, continuation and browser preflight; a pending question expires after 15 minutes. Human waiting does not consume active processing time; continuations and corrections share the remaining processing budget. Questions are held in memory and expire on Agent restart. Safe stage timings are emitted without request text or page content.
+
+The previous reliability increment’s [architecture research](docs/research/2026-12-10-reliable-browser-architecture.md), [completed plan](docs/superpowers/plans/2026-12-10-reliable-browser.md), and [verification report](docs/research/2026-12-11-reliability-verification.md) distinguish public-site outcomes from deterministic regression checks. Public-site tests require the live services above and Chrome for Testing:
+
+```bash
+CHROME_FOR_TESTING_BIN="/path/to/chrome" OZ_LIVE_ROUND=local node tests/live/public-reliability.mjs wai govuk mta osm ikea wikipedia mdn moma guardianWide ynet ap chart desmos
+```
+
+The runner opens fresh native profiles, uses the actual side panel and configured provider, and records JSON lines plus per-case results under `/tmp/oz-visible-journeys`. It waits for document/font loading and stable target geometry, accepts cookie consent as authorized for these public trials, and records target labels before the Agent result. Focus checks do not submit search forms. Public pages and browser grants can change; failures and access blocks are retained. These runs can incur provider charges.
+
+## Run local regression checks
+
+```sh
+.venv/bin/python -m unittest discover -s tests/unit -q
+.venv/bin/python -m unittest discover -s tests/http -q
+node --test tests/browser/*.test.cjs
+```
+
+Set `CHROME_BIN` to your Chrome executable to include the native input/CSS undo regression; that case is skipped when the variable is absent. It creates a temporary browser profile and makes no model calls.
+
+```sh
+CHROME_BIN='/path/to/chrome' node --test tests/browser/*.test.cjs
+```
+
+Run the actual toolbar and side panel with Hebrew news fixtures and scripted model replies using the Chrome for Testing executable. This command opens a disposable profile and uses the real local API contracts without Bedrock.
+
+```sh
+CHROME_FOR_TESTING_BIN='/path/to/chrome-for-testing' node --test --test-concurrency=1 tests/browser/native-reliability.test.mjs tests/browser/native-text-scale.test.mjs tests/browser/native-screen-observation.test.mjs tests/browser/native-review-regressions.test.mjs
+```
