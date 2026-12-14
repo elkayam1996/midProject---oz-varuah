@@ -1,13 +1,16 @@
-"""Select screen facts once, then bridge exact browser bindings into the existing scope graph."""
+"""Select screen facts once, then check exact browser bindings for the scope graph or a located element."""
 import json
+import re
 from time import monotonic
 from types import SimpleNamespace
 from pydantic import TypeAdapter,ValidationError
 from services.common.bedrock_client import complete,structured_output_schema,log_invalid_model_output,validation_output_details,validation_failure_code
 from services.common.screen_contracts import ScreenDecision,ScreenSelection,ScreenClarification,ScreenDiscovery,VisibleElement,validate_selection,validate_binding
 from services.common.context_contracts import ScopePlan,ResolveTarget,TargetEvidence,target_query_complete
+from services.common.contracts import Located
 from services.common.telemetry import record
 
+from services.agent.page_descriptions import plain_name
 from services.agent.prompts import SCREEN_SELECTION_PROMPT
 
 _adapter=TypeAdapter(ScreenDecision)
@@ -88,9 +91,9 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
     return decision
 
 
-def accept_screen_targets(request,selection,browser, *, screen_map=None):
-    """Require exact live lookup evidence and seed the existing graph with browser-owned scope."""
-    observed=request.screen_observation or map_observation(screen_map)
+def _check_bound_evidence(observed,selection,browser):
+    """Input: the observed map, the selection and Chrome's reply. Work: require a binding and exact live lookup
+    evidence for the selected targets and their owners. Output: None, or ValueError."""
     validate_binding(browser.binding,observed,selection.target_ids)
     if browser.obligations and browser.obligations != selection.obligations:
         raise ValueError('The binding changed the original requested obligations.')
@@ -110,6 +113,24 @@ def accept_screen_targets(request,selection,browser, *, screen_map=None):
             or set(result.evidence.element_ids)!=ids or len(result.evidence.element_ids)!=len(ids)
             or result.evidence.owner_region_ids!={ref:owners[ref] for ref in ids}):
             raise ValueError('The browser evidence changed the selected target set or ownership.')
+
+
+def confirm_located(request,selection,browser, *, screen_map=None) -> Located:
+    """Check Chrome's exact binding and name the found element from the observed map. Raises ValueError.
+    Input: the original request, the locate selection and Chrome's reply. Output: the Located element."""
+    observed=request.screen_observation or map_observation(screen_map)
+    _check_bound_evidence(observed,selection,browser)
+    item=next(item for item in observed.elements if item.element_id==selection.target_ids[0])
+    # An element without a real name gets fixed words in the request's language, never its tag or role.
+    unnamed='פריט ללא שם' if re.search(r'[א-ת]',request.text) else 'Item without a name'
+    return Located(element_id=item.element_id,label=plain_name(item) or unnamed,kind=item.kind,role=item.role)
+
+
+def accept_screen_targets(request,selection,browser, *, screen_map=None):
+    """Require exact live lookup evidence and seed the existing graph with browser-owned scope."""
+    observed=request.screen_observation or map_observation(screen_map)
+    _check_bound_evidence(observed,selection,browser)
+    combined=', '.join(item.selector for item in browser.binding.targets)
     overview=request.overview.model_copy(update={'regions':browser.regions})
     sanitized=request.model_copy(update={'overview':overview,'screen_observation':None})
     plan=ScopePlan(status='plan',kind=selection.route,scope='selected_regions',region_ids=[],

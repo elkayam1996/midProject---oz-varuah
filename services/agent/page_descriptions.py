@@ -1,7 +1,8 @@
 """Check the elements the model picked for a page description, name them, and write the description lines.
 
 The model only picks observed element IDs. This file drops every pick the observation does not support,
-turns the rest into short named items and groups them into fixed lines. The browser later adds positions."""
+turns the rest into short named items and groups them into fixed lines. The browser later adds positions.
+Its naming rule also names the element found for a 'where is it' request."""
 import re
 
 from services.common.screen_contracts import DescriptionItem, DescriptionLine, ScreenDescriptionDecision, ScreenObservation
@@ -77,13 +78,14 @@ def is_message(group):
     return group.label_complete and group.role not in LANDMARK_ROLES
 
 
-def usable_name(item):
+def plain_name(item):
     """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
-    measurement, an identifier-like token or code; cut a long label at a word boundary and mark cut or
-    incomplete text with an ellipsis. Output: the name inside curly quotes, or None if it is unusable."""
+    measurement, an identifier-like token or code, or a control's or group's incomplete label; cut a long
+    label at a word boundary and mark cut or incomplete text with an ellipsis. Output: the name without
+    quotes, or None if it is unusable."""
     text = ' '.join(item.label.split())
-    # A group's label is a name only when the page gave it one; otherwise it is a tag or role descriptor.
-    if item.kind == 'group' and not item.label_complete:
+    # A control's or group's label is a name only when the page gave it one; otherwise it is a tag or role descriptor.
+    if item.kind in ('control', 'group') and not item.label_complete:
         return None
     if (not text or text.casefold() in TYPE_WORDS or CSS_MEASURE.match(text) or IDENTIFIER.match(text)
             or any(pattern.match(text) for pattern in CODE)):
@@ -96,12 +98,18 @@ def usable_name(item):
         text = head.rstrip() + '…'
     elif not item.label_complete:
         text += '…'
-    return f'“{text}”'
+    return text
+
+
+def usable_name(item):
+    """Input: an observed item. Work: quote its name. Output: the name inside curly quotes, or None."""
+    name = plain_name(item)
+    return f'“{name}”' if name else None
 
 
 def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObservation, language: str):
     """Input: the model's picks, the observation they refer to and the language ('en' or 'he', from the request). Work: check each pick on its own (issued,
-    in the window, visible or partial, right kind, complete control label, not a duplicate, usable name),
+    in the window, visible or partial, right kind, not a duplicate, usable name),
     keep main and details out of the message, make the first detail the main item if the main pick is
     dropped, and sort controls into the message or the page. Output: (lines, picked, dropped), the
     DescriptionLine list in reading order (empty if nothing is left), the number of picks, and how many were dropped."""
@@ -113,8 +121,7 @@ def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObserv
     def pick(ref, kinds):
         """Input: an element ID and its allowed kinds. Work: apply the per-pick checks. Output: the item or None."""
         item = issued.get(ref)
-        if (item is None or ref in seen or not item.is_exposed or item.kind not in kinds
-                or (item.kind == 'control' and not item.label_complete)):
+        if item is None or ref in seen or not item.is_exposed or item.kind not in kinds:
             return None
         seen.add(ref)
         return item

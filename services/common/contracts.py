@@ -23,6 +23,8 @@ NonEmptyText = Annotated[str, StringConstraints(pattern=r"\S")]
 Attempt = Annotated[int, Field(ge=1, le=MAX_ATTEMPTS)]
 Version = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 ResultKind = Literal["adaptation", "action", "description"]
+# A reply can also name a found element. Planning kinds stay without it: a model fills in that schema.
+ReplyKind = Literal["adaptation", "action", "description", "locate"]
 TextScaleFactor = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 HTTP_URL = TypeAdapter(AnyHttpUrl)
 
@@ -128,6 +130,15 @@ class Action(Contract):
     selector: NonEmptyText
 
 
+class Located(Contract):
+    """Name the one observed element that answers a 'where is it' request."""
+
+    element_id: NonEmptyText
+    label: NonEmptyText
+    kind: Literal["heading", "text", "control", "group", "media"]
+    role: NonEmptyText | None = None
+
+
 class RequestIdentity(Contract):
     """Correlate backend messages with the original request and observation."""
 
@@ -139,15 +150,16 @@ class RequestIdentity(Contract):
 class AgentResponse(RequestIdentity):
     """Return the result matching the selected kind and the original request IDs."""
 
-    kind: ResultKind
+    kind: ReplyKind
     adaptation: Adaptation | None = None
     action: Action | None = None
     description: NonEmptyText | None = None
+    locate: Located | None = None
 
     @model_validator(mode="after")
     def check_result(self) -> Self:
         """Require exactly one result field and match it to the selected kind."""
-        results = [kind for kind in ("adaptation", "action", "description") if getattr(self, kind) is not None]
+        results = [kind for kind in ("adaptation", "action", "description", "locate") if getattr(self, kind) is not None]
         if results != [self.kind]:
             raise ValueError("The result must match its kind.")
         return self

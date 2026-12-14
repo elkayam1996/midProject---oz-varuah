@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import AsyncMock,patch
 
 from services.agent.context_workflow import InspectionWorkflow,_scoped_page
-from services.agent.screen_workflow import select_screen_targets
+from services.agent.screen_workflow import select_screen_targets,confirm_located
 from services.common.context_contracts import (
     StartInspectionRequest,ScreenTargetsRequest,ClarificationAnswerRequest,
 )
@@ -49,6 +49,13 @@ def response(pending):
         'regions':[{'region_id':'doc:region','element_id':'doc:e0','tag':'section',
                     'region_kind':'semantic','element_count':2,'child_region_count':0}],
     })
+
+
+def locate_response(pending):
+    """Return only the exact selector lookup, which is all a locate binding sends."""
+    full = response(pending).model_dump(mode='json')
+    full['evidence']['results'] = full['evidence']['results'][:1]
+    return ScreenTargetsRequest.model_validate_json(json.dumps(full))
 
 
 class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
@@ -189,3 +196,47 @@ class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
         page['screen_binding']['view_id']='other-view'
         page['screen_binding']['document_id']='other-document'
         with self.assertRaises(ValidationError):ScopedPageContext.model_validate(page)
+
+    async def test_locate_completes_after_binding_without_programmer_or_reviewer(self):
+        planner = AsyncMock(side_effect=AssertionError('Locate must not plan from the DOM'))
+        workflow = InspectionWorkflow(planner, generate_adaptations=True, complete_direct_requests=True)
+        original = request()
+        found = selection(route='locate', text_scale=None, outcome='Show the visible sentence')
+        refused = AsyncMock(side_effect=AssertionError('Locate needs no Programmer or Reviewer'))
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=found.model_dump_json())) as provider, \
+             patch('services.agent.context_workflow.generate_scoped', new=refused), \
+             patch('services.agent.context_workflow.validate_scoped_adaptation', new=refused):
+            pending = await workflow.start(original)
+            self.assertEqual((pending.status, pending.intent, pending.target_ids), ('need_screen_targets', 'locate', ['doc:e2']))
+            reply = await workflow.bind_screen_targets(original.request_id, locate_response(pending))
+            with self.assertRaises(ServiceError) as replay:
+                await workflow.bind_screen_targets(original.request_id, locate_response(pending))
+        provider.assert_awaited_once()
+        self.assertEqual((reply.status, reply.kind), ('complete', 'locate'))
+        # The name comes from the observed, already masked map, not from the model.
+        self.assertEqual(reply.locate.model_dump(exclude_none=True),
+                         {'element_id': 'doc:e2', 'label': 'Visible sentence', 'kind': 'text'})
+        self.assertEqual(reply.screen_binding.binding_id, 'binding')
+        self.assertIsNone(reply.adaptation)
+        self.assertIsNone(reply.action)
+        self.assertEqual(replay.exception.code, 'INVALID_CONTINUATION')
+        # An item without a real name is never called by its tag or role.
+        for kind, label in [('group', 'fieldset'), ('control', 'button')]:
+            for text, shown in [('Where is it?', 'Item without a name'), ('איפה זה?', 'פריט ללא שם')]:
+                unnamed = request()
+                unnamed.text = text
+                item = unnamed.screen_observation.elements[1]
+                item.kind, item.label, item.label_complete = kind, label, False
+                self.assertEqual(confirm_located(unnamed, found, locate_response(pending)).label, shown)
+
+    async def test_locate_rejects_a_binding_for_a_different_element(self):
+        workflow = InspectionWorkflow()
+        original = request()
+        found = selection(route='locate', text_scale=None)
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=found.model_dump_json())):
+            pending = await workflow.start(original)
+            changed = locate_response(pending).model_dump(mode='json')
+            changed['binding']['targets'][0]['element_id'] = 'doc:e1'
+            with self.assertRaises(ServiceError) as caught:
+                await workflow.bind_screen_targets(original.request_id, ScreenTargetsRequest.model_validate_json(json.dumps(changed)))
+        self.assertEqual(caught.exception.code, 'INVALID_SCREEN_BINDING')

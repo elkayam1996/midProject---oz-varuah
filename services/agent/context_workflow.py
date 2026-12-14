@@ -21,7 +21,7 @@ from pydantic import TypeAdapter, ValidationError
 from services.agent.agent_workflow import ActionDecision, DescriptionDecision, generate_scoped
 from services.agent.choice_labels import screen_choices
 from services.agent.clarification import focus_plan, selected_choice
-from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, map_observation
+from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, confirm_located, map_observation
 from services.agent.page_descriptions import describe_page, plain_text
 from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery,
     ScreenTargetBinding, BoundScreenTarget, VisibleElement, RequestedObligation, RequestedEffect, EffectReceipt, effect_signature)
@@ -2393,21 +2393,36 @@ class InspectionWorkflow:
             description_lines=lines,description_language=language)}
 
     async def bind_screen_targets(self, request_id: UUID, browser: ScreenTargetsRequest) -> InspectionReply:
-        """Consume one exact browser binding before entering the existing verified-scope graph."""
+        """Input: the request ID and Chrome's binding. Work: consume it once; answer a locate request at once,
+        otherwise enter the existing verified-scope graph. Output: the next reply, or ServiceError."""
         run = self._get(request_id, browser.continuation.session_id)
         pending = run.pending
         if not isinstance(pending, NeedScreenTargetsReply) or pending.continuation != browser.continuation or run.task is not None:
             raise ServiceError(409,"INVALID_CONTINUATION","This screen continuation is stale or already used.","Start a new inspection.")
+        locating = run.screen_decision.route == 'locate'
+        accept = confirm_located if locating else accept_screen_targets
         try:
-            state = accept_screen_targets(run.screen_request,run.screen_decision,browser,screen_map=run.screen_map)
+            accepted = accept(run.screen_request,run.screen_decision,browser,screen_map=run.screen_map)
         except ValueError:
             raise ServiceError(409,"INVALID_SCREEN_BINDING","The browser evidence did not preserve the selected screen targets.","Refresh the current screen.") from None
+        original = run.screen_request
         run.pending = None
         run.screen_request = None
         run.screen_evidence = None
-        run.request = state["request"]
-        state['coverage_repairs'] = run.coverage_repairs
-        return await self._advance(run,state,stage="screen_binding")
+        if locating:
+            # Pointing changes nothing on the page, so no Programmer, Reviewer or graph run is needed.
+            reply = CompleteReply(**_identity(original), protocol_version=original.protocol_version,
+                status="complete", kind="locate", locate=accepted, screen_binding=browser.binding,
+                coverage=Coverage(covered=[accepted.element_id], pending=[], unavailable=[]))
+
+            async def located() -> dict:
+                """Input: none. Work: pair the image-free request with the answer. Output: the final state."""
+                return {"request": original.model_copy(update={"screen_observation": None}), "reply": reply}
+
+            return await self._advance(run, None, stage="screen_locate", invoke=located())
+        run.request = accepted["request"]
+        accepted['coverage_repairs'] = run.coverage_repairs
+        return await self._advance(run,accepted,stage="screen_binding")
 
     async def answer(self, request_id: UUID, answer: ClarificationAnswerRequest) -> InspectionReply:
         """Consume one exact question atomically and resume its original browser observation."""

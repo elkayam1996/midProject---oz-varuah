@@ -283,7 +283,7 @@ class ScreenSelection(Contract):
     """Select observed IDs and the requested outcome, never invented selectors or clicks."""
 
     kind: Literal['selection']
-    route: Literal['adaptation', 'action']
+    route: Literal['adaptation', 'action', 'locate']
     view_id: NonEmptyText
     target_ids: Annotated[list[NonEmptyText], Field(min_length=1)]
     outcome: NonEmptyText
@@ -293,6 +293,8 @@ class ScreenSelection(Contract):
 
     @model_validator(mode='after')
     def check_route(self) -> Self:
+        """Input: the parsed selection. Work: check distinct IDs and that the fields fit the chosen route.
+        Output: the selection, or ValueError."""
         if len(set(self.target_ids)) != len(self.target_ids):
             raise ValueError('Selected target IDs must be distinct.')
         if len({item.obligation_id for item in self.obligations}) != len(self.obligations):
@@ -306,6 +308,11 @@ class ScreenSelection(Contract):
                 raise ValueError('An action needs an action type.')
             if self.text_scale is not None:
                 raise ValueError('An action cannot include an adaptation factor.')
+        elif self.route == 'locate':
+            if len(self.target_ids) != 1:
+                raise ValueError('Locate needs exactly one target.')
+            if self.action_type is not None or self.text_scale is not None or self.obligations:
+                raise ValueError('Locate cannot include an action, a scaling factor or obligations.')
         elif self.action_type is not None:
             raise ValueError('An adaptation cannot also select a one-time action.')
         return self

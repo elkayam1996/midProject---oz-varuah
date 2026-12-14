@@ -284,3 +284,27 @@ class ScreenExchangeHttpTests(unittest.IsolatedAsyncioTestCase):
                 invalid=await client.post('/inspection-requests',json=payload)
                 self.assertEqual(invalid.status_code,422)
                 self.assertNotIn('PRIVATE_IMAGE_BYTES',invalid.text)
+
+    async def test_locate_exchange_returns_the_found_element_over_http(self):
+        from unittest.mock import AsyncMock
+        from services.common.context_contracts import NeedScreenTargetsReply
+        from tests.unit.test_screen_workflow import request,locate_response
+        from tests.unit.test_screen_contracts import selection,observation_data
+        original = request()
+        payload = original.model_dump(mode='json')
+        payload['screen_observation'] = observation_data()
+        found = selection(route='locate', text_scale=None)
+        with patch.object(api, 'inspection_workflow', InspectionWorkflow()), \
+             patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=found.model_dump_json())):
+            async with AsyncClient(transport=ASGITransport(app=api.agent_api), base_url='http://testserver') as client:
+                started = await client.post('/inspection-requests', json=payload)
+                pending = NeedScreenTargetsReply.model_validate_json(started.text)
+                self.assertEqual(pending.intent, 'locate')
+                done = await client.post(f'/inspection-requests/{original.request_id}/screen-targets',
+                                         json=locate_response(pending).model_dump(mode='json'))
+        self.assertEqual(done.status_code, 200, done.text)
+        body = done.json()
+        self.assertEqual((body['status'], body['kind'], body['locate']['element_id']), ('complete', 'locate', 'doc:e2'))
+        self.assertEqual(body['screen_binding']['binding_id'], 'binding')
+        self.assertNotIn('adaptation', body)
+        self.assertNotIn('action', body)

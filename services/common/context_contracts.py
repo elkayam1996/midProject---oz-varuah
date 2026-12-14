@@ -1032,7 +1032,7 @@ class NeedContextReply(Contract):
 
 
 class NeedScreenTargetsReply(Contract):
-    """Ask Chrome to bind issued screen IDs before inspecting their implementation."""
+    """Ask Chrome to bind issued screen IDs before inspecting or pointing to them."""
 
     protocol_version: ProtocolVersion
     status: Literal["need_screen_targets"]
@@ -1040,7 +1040,7 @@ class NeedScreenTargetsReply(Contract):
     view_id: NonEmptyText
     target_ids: Annotated[list[ElementRef], Field(min_length=1)]
     outcome: NonEmptyText
-    intent: Literal['adaptation', 'action'] = 'adaptation'
+    intent: Literal['adaptation', 'action', 'locate'] = 'adaptation'
     obligations: list[RequestedObligation] = Field(default_factory=list)
 
 
@@ -1075,7 +1075,7 @@ class NeedsClarificationReply(InspectionIdentity, Clarification):
 
 
 class CompleteReply(AgentResponse):
-    """Return a reviewed adaptation, an action result, or a description."""
+    """Return a reviewed adaptation, an action result, a description, or a located element."""
 
     protocol_version: ProtocolVersion
     status: Literal["complete"]
@@ -1092,7 +1092,8 @@ class CompleteReply(AgentResponse):
 
     @model_validator(mode="after")
     def check_focus_target(self) -> Self:
-        """Attach a checked element reference only to a focus action."""
+        """Input: the parsed reply. Work: keep focus and description fields to their own kinds and require a
+        located element's exact binding. Output: the reply, or ValueError."""
         if self.focus_target_id is not None and (self.action is None or self.action.type != "focus"):
             raise ValueError("A focus target reference requires a focus action.")
         if self.screen_view_id is not None and self.kind != "description":
@@ -1101,6 +1102,9 @@ class CompleteReply(AgentResponse):
         if (self.description_lines is None) != (self.screen_view_id is None) or (
                 self.description_language is None) != (self.screen_view_id is None):
             raise ValueError("A screen description requires its lines and language, and only it may carry them.")
+        if self.kind == "locate" and (self.screen_binding is None
+                or [target.element_id for target in self.screen_binding.targets] != [self.locate.element_id]):
+            raise ValueError("A located element requires its exact screen binding.")
         return self
 
 

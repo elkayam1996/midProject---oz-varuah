@@ -129,6 +129,23 @@ class ScreenContractTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         validate_selection(action, observed)
 
+    def test_locate_accepts_one_observed_element_anywhere_on_the_page(self):
+        data = observation_data()
+        data['elements'][1] |= {'in_viewport': False, 'visibility': 'uncertain'}
+        observed = ScreenObservation.model_validate(data)
+        found = selection(route='locate', text_scale=None)
+        self.assertIs(validate_selection(found, observed), found)
+        with self.assertRaises(ValueError):  # a one-time action still needs an exposed target
+            validate_selection(selection(route='action', action_type='focus', text_scale=None), observed)
+
+    def test_locate_rejects_extra_targets_actions_scaling_and_obligations(self):
+        obligation = {'obligation_id': 'o1', 'target_ids': ['doc:e2'], 'source_phrase': 'the sentence',
+                      'extent': 'visible', 'subject': 'text', 'effects': []}
+        for changes in [{'target_ids': ['doc:e1', 'doc:e2']}, {'action_type': 'focus'}, {'text_scale': 1.5},
+                        {'obligations': [obligation]}]:
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                selection(**({'route': 'locate', 'text_scale': None} | changes))
+
     def test_binding_cannot_change_view_or_selected_target_set(self):
         observed = ScreenObservation.model_validate(observation_data())
         bound = ScreenTargetBinding.model_validate(binding_data())
