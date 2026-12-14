@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status: proposed on 14 December 2026. Not agreed yet.** Nothing in it is built until you approve the stage.
+**Status: approved on 14 December 2026.** Nothing in a stage is built until you approve it.
 
 The product is described in [product-direction.md](product-direction.md). This file says in what order we build it, what each stage reuses, what each stage adds, and what code we remove.
 
@@ -30,7 +30,7 @@ Speed today: in the last recorded run on real sites, half of the requests answer
 
 | Stage | What | State |
 |---|---|---|
-| 0 | Remove the old unused code path | Planned in detail, not started |
+| 0 | Remove the old unused code path | Done, 14 December 2026 |
 | 1 | "Where is it?" | Planned in detail, not started |
 | – | Try it with real people | Recommended |
 | 2 | "What just happened?" | Outlined below |
@@ -40,10 +40,24 @@ Speed today: in the last recorded run on real sites, half of the requests answer
 | 5 | "Same way every time." | Outlined below |
 | 6 | Second cleanup | Outlined below |
 
+**"Describe this page" repair: done, 14 December 2026.** What changed:
+
+- The answer is no longer refused because the window got taller when Chrome's debugger bar closed (commits `591f2e7`, `373be4d`).
+- The text is new. It says in plain words whether there is a message on the page, what the main thing on the screen is, and what the user can use and where. It shows no code data (commit `ac65f55`).
+- Only what is still true is shown. If something changes while the page is being read, that part is left out and the panel says so (commits `8adb989`, `ac65f55`).
+- Only a real message is called a message, and code names are never shown as names (commit `a82acec`).
+
+Result on 7 public sites, two runs each: 14 of 14 runs give a description, in 6 to 12 seconds. Before the repair it was 3 of 14.
+
+**Known limits:** the AI chooses what to mention, so two runs on the same page can differ. On pages that move while they are read, something important can be left out. In one of two runs on IKEA the privacy message was missing, and the panel only said that something had changed.
+
+**Tests:** 265 of them were deleted on 14 December 2026, because they covered the old planning path, repeated other tests or checked inner details. The rest all pass: unit 90, HTTP 14, browser 90 and 1 skipped, real Chrome 49. Two real-Chrome tests fail now and then when the window is covered or slow. From now on a feature counts as working only after it works on several real sites.
+
 The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/plans/2026-12-14-where-is-it.md). Each later stage gets its own detailed plan when we reach it, because each one depends on what we learn from the stage before.
 
 ### Stage 0. Remove the old unused code path
 
+- **Done:** 14 December 2026, commit `f87ec08`. Unit 216, HTTP 31 and browser 168 tests pass (1 skipped). Real-Chrome tests, run later on the same commit: 68 pass, 2 fail.
 - **Goal:** less code to carry before we add new code.
 - **What goes:** the first version of the product sent a full copy of the page to the Agent in one request. The extension stopped using that long ago, but the code is still there on both sides.
 - **Size:** about 500 lines of code, 2 tests, 1 example file, 1 README section.
