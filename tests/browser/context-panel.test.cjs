@@ -70,15 +70,22 @@ function need(payload, requests, stage = "agent") {
 }
 
 function description(payload, text) {
+  // A screen description carries its lines; an unnamed message line is shown as just its intro, so the text is exact.
+  const screen=payload.screen_observation;
   return { protocol_version, status: "complete", kind: "description", description: text,
-    coverage, ...identity(payload), ...(payload.screen_observation?{screen_view_id:payload.screen_observation.view_id}:{}) };
+    coverage, ...identity(payload), ...(screen?{screen_view_id:screen.view_id,description_language:'en',
+      description_lines:[{part:'message',intro:text,items:[{element_id:screen.elements[0].element_id,name:null}]}]}:{}) };
 }
+
+/** Pretend the browser found every item in the lines still true, at the middle centre of the window. */
+const allStillTrue = ({ lines }) => ({ items: lines.flatMap(line => line.items).map(({ element_id }) =>
+  ({ element_id, vertical: 'middle', horizontal: 'center' })) });
 
 /** Run panel.js against just the Chrome/HTTP calls a side panel can make. */
 async function panel({
   respond = () => assert.fail("Unexpected POST"), storage = {}, detail,
   capabilities = () => ({ protocol_version, measured_text_scale: true, structured_clarifications: true }),
-  previewState = { version: null }, previewOperation, previewStatus, screen, screenTargets, screenDetail, screenFresh = () => ({current:true}),
+  previewState = { version: null }, previewOperation, previewStatus, screen, screenTargets, screenDetail, screenFresh = allStillTrue,
   textPreflight = () => ({ preview: { eligible: true }, reading: { eligible: true }, excerpts: ["Selected paragraph"] }),
   initial = initialPage, ready = true, overviewFields = {}, beforeRead, beforeWrite, beforeOverview, inspect = (page) => page,
   speechRecognition, tts,
@@ -1361,32 +1368,140 @@ test('a missing screen capability stops the current panel before any capture or 
 });
 
 test('checked screen descriptions require the original view and a final browser freshness check',async()=>{
- for (const condition of ['fresh','stale','missing-view']) {
+ for (const condition of ['fresh','stale','missing-view','null-items']) {
+  const lines=[{part:'main',intro:'The main thing on the screen is:',items:[{element_id:'document:help',name:'“Help”'}]}];
   const app=await panel({capabilities:screenCapabilities,screen:screenFixture,
     screenFresh(message){assert.equal(message.viewId,'visible-view');
-      assert.deepEqual(message.claims,[{relation:'present',subject_id:'document:help'}]);return {current:condition==='fresh'};},
-    respond:({payload})=>({...description(payload,'Observed heading is above the control.'),
-      description_claims:[{relation:'present',subject_id:'document:help'}],
-      ...(condition==='missing-view'?{}:{screen_view_id:'visible-view'})})});
+      assert.deepEqual(message.lines,lines);
+      return condition==='null-items'?{items:null}:{items:condition==='stale'?[]:[{element_id:'document:help',vertical:'top',horizontal:'left'}]};},
+    respond:({payload})=>({...description(payload,'x'),description_lines:lines,
+      ...(condition==='missing-view'?{screen_view_id:undefined}:{})})});
   app.edit('Describe this screen');app.send();
   if(condition==='fresh'){
-    await waitFor(()=>app.fields['result-text'].textContent==='Observed heading is above the control.');
+    await waitFor(()=>app.fields['result-text'].textContent==='The main thing on the screen is: “Help”.');
     assert.equal(app.messages.filter(m=>m.type==='inspection_screen_check').length,1);
   }else{
     await waitFor(()=>/changed|invalid/i.test(app.fields.status.textContent));
-    assert.notEqual(app.fields['result-text'].textContent,'Observed heading is above the control.');
+    assert.equal(app.fields['result-text'].textContent,'');
   }
   app.close();
  }
 });
 
-test('covered screen IDs cannot be used for actions, intentless replies or visible claims',async()=>{
+const describedScreen={...screenFixture,elements:['message','accept','reject','main','detail','search'].map(name=>
+  ({element_id:`document:${name}`,kind:'control',label:name,visibility:'visible'}))};
+const describedLines=language=>[
+ {part:'message',intro:language==='he'?'יש הודעה בדף:':'There is a message on the page:',items:[{element_id:'document:message',name:'“Cookies”'}]},
+ {part:'message_controls',intro:language==='he'?'אפשר לבחור בה:':'In it you can choose:',items:[
+   {element_id:'document:accept',name:'“Accept”',word:language==='he'?'כפתור':'button'},
+   {element_id:'document:reject',name:'“Reject”',word:language==='he'?'כפתור':'button'}]},
+ {part:'main',intro:language==='he'?'הנושא הראשי במסך:':'The main thing on the screen is:',items:[{element_id:'document:main',name:'“Headline”'}]},
+ {part:'details',intro:language==='he'?'עוד במסך:':'Also on the screen:',items:[{element_id:'document:detail',name:'“Story”'}]},
+ {part:'controls',intro:language==='he'?'אפשר להשתמש ב:':'You can use:',items:[{element_id:'document:search',name:'“Search”',word:language==='he'?'שדה חיפוש':'search field'}]}];
+const place=(name,vertical,horizontal)=>({element_id:`document:${name}`,vertical,horizontal});
+
+/** Show one described screen with the items the browser reports, and return the panel and what the user sees. */
+async function describeWith(language,items,{lines=describedLines(language),extra={},text='Describe this page'}={}){
+ const spoken=[];
+ const app=await panel({capabilities:screenCapabilities,screen:describedScreen,screenFresh:()=>({items}),
+   tts:{getVoices:async()=>[{lang:language==='he'?'he-IL':'en-US',voiceName:'V',eventTypes:['end']}],async speak(words){spoken.push(words);}},
+   respond:({payload})=>({...description(payload,'x'),description_lines:lines,description_language:language,...extra})});
+ app.edit(text);app.send();
+ return {app,spoken};
+}
+
+test('a checked description shows the lines with current positions, one row each, and reads the same text aloud',async()=>{
+ const everything=[place('message','top','center'),place('accept','middle','left'),place('reject','middle','center'),
+   place('main','top','left'),place('detail','middle','right'),place('search','bottom','right')];
+ const {app,spoken}=await describeWith('en',everything);
+ await waitFor(()=>app.fields['result-text'].textContent.length>0);
+ const shown=app.fields['result-text'].textContent;
+ assert.equal(shown,[
+  'There is a message on the page: “Cookies”.',
+  'In it you can choose: “Accept” (button, middle left), “Reject” (button, middle center).',
+  'The main thing on the screen is: “Headline”.',
+  'Also on the screen: “Story”.',
+  'You can use: “Search” (search field, bottom right).'].join('\n'));
+ assert.equal(app.fields['result-coverage'].hidden,true);
+ app.fields['read-aloud'].emit('click');
+ await waitFor(()=>spoken.length===1);
+ assert.equal(spoken[0],shown);
+ app.close();
+});
+
+test('a Hebrew description words its positions in Hebrew',async()=>{
+ const {app}=await describeWith('he',[place('message','top','center'),place('accept','bottom','right'),place('reject','middle','left')]);
+ await waitFor(()=>app.fields['result-text'].textContent.length>0);
+ const rows=app.fields['result-text'].textContent.split('\n');
+ assert.equal(rows[1],'אפשר לבחור בה: “Accept” (כפתור, למטה, בצד ימין), “Reject” (כפתור, באמצע, בצד שמאל).');
+ app.close();
+});
+
+test('items that are no longer true are left out with one plain sentence, and a vanished message takes its controls',async()=>{
+ const stillThere=[place('accept','middle','left'),place('main','top','left'),place('search','top','right')];
+ const {app}=await describeWith('en',stillThere);
+ await waitFor(()=>app.fields['result-text'].textContent.length>0);
+ assert.equal(app.fields['result-text'].textContent,[
+  'The main thing on the screen is: “Headline”.','You can use: “Search” (search field, top right).'].join('\n'));
+ assert.equal(app.fields['result-coverage'].textContent,'Something on the page changed while I was reading it, so I left it out.');
+ app.close();
+ const second=await describeWith('en',[place('message','top','left'),place('main','top','left'),place('reject','top','left')]);
+ await waitFor(()=>second.app.fields['result-text'].textContent.length>0);
+ assert.equal(second.app.fields['result-text'].textContent.split('\n')[1],'In it you can choose: “Reject” (button, top left).');
+ second.app.close();
+ const third=await describeWith('he',[place('main','top','left')]);
+ await waitFor(()=>third.app.fields['result-coverage'].textContent.length>0);
+ assert.match(third.app.fields['result-coverage'].textContent,/^משהו בדף השתנה/);
+ third.app.close();
+});
+
+test('an unnamed message shows only its introduction and the general coverage sentence is plain',async()=>{
+ const lines=[{part:'message',intro:'There is a message on the page.',items:[{element_id:'document:message',name:null}]}];
+ const {app}=await describeWith('en',[place('message','top','center')],{lines,
+   extra:{coverage:{covered:[],pending:[],unavailable:[{region_id:'article',reason:'Frame contents are unbound and masked.'}]}}});
+ await waitFor(()=>app.fields['result-text'].textContent.length>0);
+ assert.equal(app.fields['result-text'].textContent,'There is a message on the page.');
+ assert.equal(app.fields['result-coverage'].textContent,'Some parts of this page could not be checked.');
+ assert.doesNotMatch(app.fields['result-coverage'].textContent,/Frame|unbound/);
+ app.close();
+});
+
+test('a description with nothing left shows the visible-page-changed error',async()=>{
+ const {app}=await describeWith('en',[]);
+ await waitFor(()=>/changed/i.test(app.fields.status.textContent));
+ assert.equal(app.fields['result-text'].textContent,'');
+ app.close();
+});
+
+test('malformed description lines or language are refused before the browser is asked',async()=>{
+ const good=describedLines('en');
+ const cases={
+  'unknown part':[{...good[2],part:'footer'}],'empty items':[{...good[2],items:[]}],'empty intro':[{...good[2],intro:' '}],
+  'unissued id':[{...good[2],items:[{element_id:'document:invented',name:'“X”'}]}],
+  'unnamed main':[{...good[2],items:[{element_id:'document:main',name:null}]}],
+  'extra key':[{...good[2],items:[{element_id:'document:main',name:'“X”',selector:'#a'}]}],
+  'no lines':[]};
+ for(const [name,lines] of Object.entries(cases)){
+  const {app}=await describeWith('en',[place('main','top','left')],{lines});
+  await waitFor(()=>/invalid or mismatched/i.test(app.fields.status.textContent));
+  assert.equal(app.messages.some(m=>m.type==='inspection_screen_check'),false,name);
+  app.close();
+ }
+ for(const extra of [{description_language:'fr'},{description_language:undefined},{description_lines:undefined}]){
+  const {app}=await describeWith('en',[place('main','top','left')],{extra});
+  await waitFor(()=>/invalid or mismatched/i.test(app.fields.status.textContent));
+  assert.equal(app.messages.some(m=>m.type==='inspection_screen_check'),false);
+  app.close();
+ }
+});
+
+test('covered screen IDs cannot be used for actions, intentless replies or visible items',async()=>{
  for (const replyType of ['action','intentless','description','clarification']) {
   const screen={...screenFixture,elements:screenFixture.elements.map(item=>({...item,visibility:'covered'}))};
   const app=await panel({capabilities:screenCapabilities,screen,
    respond({payload}){
-    if(replyType==='description')return {...description(payload,'Help is visible.'),description_claims:[
-      {relation:'present',subject_id:'document:help'}]};
+    if(replyType==='description')return {...description(payload,'Help is visible.'),description_lines:[
+      {part:'main',intro:'The main thing on the screen is:',items:[{element_id:'document:help',name:'“Help”'}]}]};
     if(replyType==='clarification')return {...identity(payload),protocol_version,status:'needs_clarification',
       question:'Do you mean Help?',question_id:randomUUID(),screen_choices:[{element_id:'document:help',label:'Help'}]};
     return {protocol_version,status:'need_screen_targets',view_id:screen.view_id,

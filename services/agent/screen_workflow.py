@@ -18,7 +18,7 @@ def _log_selection_failure(reason,path,detail,decision,validation_code=None,**co
     """Log known categories, field paths and counts without model values or page content."""
     kind=decision.get('kind') if isinstance(decision,dict) else None
     if not isinstance(kind,str) or kind not in {'selection','clarification','description','discovery'}:kind='unknown'
-    for field,label in [('target_ids','target_count'),('choice_ids','choice_count'),('claims','claim_count')]:
+    for field,label in [('target_ids','target_count'),('choice_ids','choice_count'),('detail_ids','detail_count'),('control_ids','control_count')]:
         value=decision.get(field) if isinstance(decision,dict) else None
         if isinstance(value,list):counts[label]=len(value)
     log_invalid_model_output('agent',reason=reason,stage=f'screen_selection_{detail}',path=path,validation_code=validation_code)
@@ -49,7 +49,7 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
     except ValidationError as error:
         reason,path=validation_output_details(error,safe_fields={
             'selection','clarification','description','discovery','kind','route','view_id','target_ids','outcome',
-            'text_scale','action_type','language','claims','relation','subject_id','object_id','question','choice_ids',
+            'text_scale','action_type','message_id','main_id','detail_ids','control_ids','question','choice_ids',
             'scope','query','area','x','y','width','height',
             'obligations','obligation_id','source_phrase','extent','subject','effects','property','value','mode',
         })

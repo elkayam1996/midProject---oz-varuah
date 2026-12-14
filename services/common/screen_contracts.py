@@ -117,6 +117,8 @@ class VisibleElement(Contract):
     heading_id: NonEmptyText | None = None
     in_viewport: bool = True
     geometry_source: Literal['own', 'descendants'] = 'own'
+    # How a combobox is used: a search input, another typing field, or (None) a list or button-like one.
+    typing: Literal['text', 'search'] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def is_exposed(self) -> bool:
@@ -309,29 +311,44 @@ class ScreenSelection(Contract):
         return self
 
 
-class ScreenClaim(Contract):
-    """Select a statement whose names and relationship can be independently checked."""
-
-    relation: Literal['present', 'contains', 'above', 'below', 'left_of', 'right_of']
-    subject_id: NonEmptyText
-    object_id: NonEmptyText | None = None
-
-    @model_validator(mode='after')
-    def check_arguments(self) -> Self:
-        if (self.relation == 'present') != (self.object_id is None) or self.object_id == self.subject_id:
-            raise ValueError('A spatial or membership claim needs two distinct elements; presence needs one.')
-        return self
+def _first(limit):
+    """Input: a count. Work: build a pre-validator that keeps only the first items of a list.
+    Output: the validator, so a longer list is cut instead of rejected."""
+    return BeforeValidator(lambda value: value[:limit] if isinstance(value, list) else value)
 
 
 class ScreenDescriptionDecision(Contract):
-    """Choose observed claims; the service supplies the final prose after validation."""
+    """Choose observed element IDs for fixed slots; the service checks them and writes the text."""
 
     kind: Literal['description']
     view_id: NonEmptyText
-    language: Literal['en', 'he'] = 'en'
-    # A longer list is cut to its first 12 claims; an empty list stays invalid.
-    claims: Annotated[list[ScreenClaim], BeforeValidator(lambda value: value[:12] if isinstance(value, list) else value),
-                      Field(min_length=1, max_length=12)]
+    message_id: NonEmptyText | None = None
+    main_id: NonEmptyText | None = None
+    # Longer lists are cut (details to 3, controls to 5), never rejected.
+    detail_ids: Annotated[list[NonEmptyText], _first(3), Field(max_length=3)] = Field(default_factory=list)
+    control_ids: Annotated[list[NonEmptyText], _first(5), Field(max_length=5)] = Field(default_factory=list)
+
+    @model_validator(mode='after')
+    def check_not_empty(self) -> Self:
+        if not (self.message_id or self.main_id or self.detail_ids or self.control_ids):
+            raise ValueError('A description must choose at least one element.')
+        return self
+
+
+class DescriptionItem(Contract):
+    """One element of a description line: its ID, its quoted name and (for controls) its kind word."""
+
+    element_id: NonEmptyText
+    name: NonEmptyText | None
+    word: NonEmptyText | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class DescriptionLine(Contract):
+    """One row of the description: an introduction and the checked elements it lists."""
+
+    part: Literal['message', 'message_controls', 'main', 'details', 'controls']
+    intro: NonEmptyText
+    items: Annotated[list[DescriptionItem], Field(min_length=1)]
 
 
 class ScreenClarification(Contract):

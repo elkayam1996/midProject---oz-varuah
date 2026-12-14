@@ -66,8 +66,7 @@ class DescriptionCoverageTests(unittest.IsolatedAsyncioTestCase):
             {'reason': reason, 'rect': {'x': index, 'y': 0, 'width': 1, 'height': 1}}
             for index, reason in enumerate(reasons)]}
         original.screen_observation = ScreenObservation.model_validate(observed)
-        decision = {'kind': 'description', 'view_id': 'view',
-                    'claims': [{'relation': 'present', 'subject_id': 'doc:e2'}]}
+        decision = {'kind': 'description', 'view_id': 'view', 'detail_ids': ['doc:e2']}
         with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=json.dumps(decision))):
             reply = await InspectionWorkflow().start(original)
         self.assertEqual(reply.status, 'complete')
@@ -78,8 +77,7 @@ class DescriptionCoverageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.coverage.unavailable[0].reason, ' '.join(dict.fromkeys(reasons)))
 
     async def test_complete_screen_description_does_not_invent_a_gap(self):
-        decision = {'kind': 'description', 'view_id': 'view',
-                    'claims': [{'relation': 'present', 'subject_id': 'doc:e2'}]}
+        decision = {'kind': 'description', 'view_id': 'view', 'detail_ids': ['doc:e2']}
         with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=json.dumps(decision))):
             reply = await InspectionWorkflow().start(request())
         self.assertEqual(reply.status, 'complete')

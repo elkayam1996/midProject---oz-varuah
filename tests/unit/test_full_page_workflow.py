@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 from pydantic import ValidationError
 
 from services.agent.context_workflow import InspectionWorkflow, _scoped_page
-from services.agent.page_descriptions import supported_claims
+from services.agent.page_descriptions import describe_page
 from services.agent.screen_workflow import select_screen_targets
 from services.common.context_contracts import (
     ClarificationAnswerRequest, ContinueInspectionRequest, EffectReceiptRequest, EvidenceBundle, ProgrammerProposal,
@@ -88,8 +88,8 @@ class FullPageContractTests(unittest.TestCase):
         validate_selection(selection(), observed)
         with self.assertRaises(ValueError):
             validate_selection(selection(route='action',text_scale=None,action_type='focus'), observed)
-        self.assertEqual(supported_claims(ScreenDescriptionDecision(kind='description', view_id='view',
-            claims=[{'relation':'present','subject_id':'doc:e2'}]), observed), [])
+        self.assertEqual(describe_page(ScreenDescriptionDecision(kind='description', view_id='view',
+            detail_ids=['doc:e2']), observed, 'en')[0], [])
 
     def test_obligation_rejects_roots_outside_selection(self):
         changed=obligation();changed.target_ids=['doc:e1']

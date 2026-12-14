@@ -1,10 +1,53 @@
-"""Keep only orientation claims supported by the original visible map, and word them."""
-from services.common.screen_contracts import ScreenDescriptionDecision, ScreenObservation
+"""Check the elements the model picked for a page description, name them, and write the description lines.
 
+The model only picks observed element IDs. This file drops every pick the observation does not support,
+turns the rest into short named items and groups them into fixed lines. The browser later adds positions."""
+import re
 
-def _bounds(element):
-    return (min(r.x for r in element.rects), min(r.y for r in element.rects),
-            max(r.x + r.width for r in element.rects), max(r.y + r.height for r in element.rects))
+from services.common.screen_contracts import DescriptionItem, DescriptionLine, ScreenDescriptionDecision, ScreenObservation
+
+MAX_NAME = 110
+
+# Fixed sentences in both languages; each line's text is its intro followed by its items.
+INTROS = {
+    'en': {'message': 'There is a message on the page:', 'message_unnamed': 'There is a message on the page.',
+           'message_controls': 'In it you can choose:', 'main': 'The main thing on the screen is:',
+           'details': 'Also on the screen:', 'controls': 'You can use:'},
+    'he': {'message': 'יש הודעה בדף:', 'message_unnamed': 'יש הודעה בדף.',
+           'message_controls': 'אפשר לבחור בה:', 'main': 'הנושא הראשי במסך:',
+           'details': 'עוד במסך:', 'controls': 'אפשר להשתמש ב:'},
+}
+# Kind words by the control's role; any other role is called a control.
+WORDS = {
+    'en': {'button': 'button', 'link': 'link', 'textbox': 'text field', 'searchbox': 'search field',
+           'listbox': 'list', 'checkbox': 'checkbox', 'radio': 'option', 'option': 'option', 'tab': 'tab',
+           'menuitem': 'menu item', 'other': 'control'},
+    'he': {'button': 'כפתור', 'link': 'קישור', 'textbox': 'שדה טקסט', 'searchbox': 'שדה חיפוש',
+           'listbox': 'רשימה', 'checkbox': 'תיבת סימון', 'radio': 'אפשרות', 'option': 'אפשרות', 'tab': 'לשונית',
+           'menuitem': 'פריט תפריט', 'other': 'פקד'},
+}
+
+# A label that is only one of these words describes the element's type, not its content.
+TYPE_WORDS = {'div', 'span', 'section', 'header', 'footer', 'main', 'nav', 'navigation', 'region', 'article', 'ul', 'ol',
+              'li', 'link', 'button', 'complementary', 'banner', 'aside', 'form', 'group', 'dialog', 'heading', 'list',
+              'listitem', 'img', 'table', 'contentinfo'}
+CSS_MEASURE = re.compile(r'^-?\d*\.?\d+(?:px|rem|em|%|vh|vw|pt|ch)$', re.I)
+# One token (no spaces) that looks like a code identifier: has an underscore, ends in -digits, or is camelCase.
+IDENTIFIER = re.compile(r'^(?=[A-Za-z0-9_-]+$)(?:.*_.*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d+|[a-z]{3,}[A-Z].*)$')
+# Whole label is markup, a CSS rule or declarations, or a JavaScript statement or call.
+CODE = [re.compile(pattern, re.S) for pattern in (
+    r'^\s*<.*>\s*$',
+    r'^[^{}]*\{.*\}\s*$',
+    r'^\s*(?:[a-z-]+\s*:\s*[^;{}]+;\s*)+$',
+    r'^\s*function\s*[\w$]*\s*\(',
+    r'^\s*(?:var|let|const)\s+[\w$]+\s*[=;]',
+    r'^\s*(?:if|for|while)\s*\(.*[{;]',
+    r'^\s*return\s+.*;\s*$',
+    r'^[\w$]+(?:\.[\w$]+)*\(\)\s*;?\s*$',
+    r'^[\w$]+(?:\.[\w$]+)*\(.*[\'"=;].*\)\s*;?\s*$|^[\w$]+(?:\.[\w$]+)+\(.*\)\s*;?\s*$',
+    r'^[\w$.\[\]]+\s*=[^=].*;\s*$',
+    r'^\s*\(?[\w, ]*\)?\s*=>',
+)]
 
 
 def _issued(observation):
@@ -12,79 +55,94 @@ def _issued(observation):
     return {item.element_id: item for item in observation.elements}
 
 
-def _visible(issued, ref):
-    """Input: the issued items and one element ID. Work: require a visible or partial item in the window.
-    Output: that item; raises ValueError otherwise."""
-    item = issued.get(ref)
-    if item is None or not item.in_viewport or item.visibility not in ('visible', 'partial'):
-        raise ValueError('The description requires unavailable visible evidence.')
-    return item
-
-
-def _claim_supported(claim, issued):
-    """Input: one claim and the issued items. Work: check that its items are visible and its relation holds
-    by the visible geometry and grouping (contains also needs group ancestry). Output: True or False."""
-    try:
-        subject = _visible(issued, claim.subject_id)
-        if claim.relation == 'present':
+def _inside(issued, item, group_id):
+    """Input: the issued items, one item and a group ID. Work: follow the item's group chain upward.
+    Output: True if the group is one of its ancestors."""
+    parent, visited = item.group_id, set()
+    while parent and parent not in visited:
+        if parent == group_id:
             return True
-        other = _visible(issued, claim.object_id)
-    except ValueError:
-        return False
-    left, top, right, bottom = _bounds(subject)
-    ol, ot, oright, ob = _bounds(other)
-    if claim.relation == 'contains':
-        parent, visited = other.group_id, set()
-        while parent and parent != subject.element_id and parent not in visited:
-            visited.add(parent)
-            parent = issued[parent].group_id if parent in issued else None
-        return (subject.kind == 'group' and parent == subject.element_id
-                and left <= ol and top <= ot and right >= oright and bottom >= ob)
-    return {'above': bottom <= ot, 'below': top >= ob,
-            'left_of': right <= ol, 'right_of': left >= oright}[claim.relation]
+        visited.add(parent)
+        parent = issued[parent].group_id if parent in issued else None
+    return False
 
 
-def supported_claims(decision: ScreenDescriptionDecision, observation: ScreenObservation) -> list:
-    """Input: the model's decision and the original observation. Work: reject a wrong view ID, then check each
-    claim on its own. Output: the supported claims in their original order (possibly none)."""
+def usable_name(item):
+    """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
+    measurement, an identifier-like token or code; cut a long label at a word boundary and mark cut or
+    incomplete text with an ellipsis. Output: the name inside curly quotes, or None if it is unusable."""
+    text = ' '.join(item.label.split())
+    if (not text or text.casefold() in TYPE_WORDS or CSS_MEASURE.match(text) or IDENTIFIER.match(text)
+            or any(pattern.match(text) for pattern in CODE)):
+        return None
+    if len(text) > MAX_NAME:
+        text = (text[:MAX_NAME].rsplit(' ', 1)[0] if ' ' in text[:MAX_NAME] else text[:MAX_NAME]) + '…'
+    elif not item.label_complete:
+        text += '…'
+    return f'“{text}”'
+
+
+def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObservation, language: str):
+    """Input: the model's picks, the observation they refer to and the language ('en' or 'he', from the request). Work: check each pick on its own (issued,
+    in the window, visible or partial, right kind, complete control label, not a duplicate, usable name),
+    keep main and details out of the message, make the first detail the main item if the main pick is
+    dropped, and sort controls into the message or the page. Output: (lines, picked, dropped), the
+    DescriptionLine list in reading order (empty if nothing is left), the number of picks, and how many were dropped."""
     if decision.view_id != observation.view_id:
         raise ValueError('The description refers to a different view.')
-    issued = _issued(observation)
-    return [claim for claim in decision.claims if _claim_supported(claim, issued)]
+    issued, seen = _issued(observation), set()
+    words = WORDS[language]
+
+    def pick(ref, kinds):
+        """Input: an element ID and its allowed kinds. Work: apply the per-pick checks. Output: the item or None."""
+        item = issued.get(ref)
+        if (item is None or ref in seen or not item.is_exposed or item.kind not in kinds
+                or (item.kind == 'control' and not item.label_complete)):
+            return None
+        seen.add(ref)
+        return item
+
+    message = pick(decision.message_id, ('group',)) if decision.message_id else None
+    outside = lambda item: item is not None and not (message and _inside(issued, item, message.element_id))
+    main = pick(decision.main_id, ('heading', 'text')) if decision.main_id else None
+    main = main if outside(main) and usable_name(main) else None
+    details = [item for item in (pick(ref, ('heading', 'text')) for ref in decision.detail_ids)
+               if outside(item) and usable_name(item)]
+    if main is None and details:
+        main = details.pop(0)
+    controls = [item for item in (pick(ref, ('control',)) for ref in decision.control_ids) if item and usable_name(item)]
+    in_message = [item for item in controls if message and _inside(issued, item, message.element_id)]
+    others = [item for item in controls if item not in in_message]
+
+    def word(item):
+        """Input: a control. Work: pick its kind word; a combobox is a search or text field if the user types
+        into it (the map's typing value), otherwise a list. Output: the word in the request's language."""
+        role = {'search': 'searchbox', 'text': 'textbox'}.get(item.typing, 'listbox') if item.role == 'combobox' else item.role
+        return words.get(role or '', words['other'])
+
+    def entry(item, with_word=False):
+        return DescriptionItem(element_id=item.element_id, name=usable_name(item),
+                               word=word(item) if with_word else None)
+
+    intros, lines = INTROS[language], []
+    if message:
+        name = usable_name(message)
+        lines.append(DescriptionLine(part='message', intro=intros['message' if name else 'message_unnamed'],
+                                     items=[DescriptionItem(element_id=message.element_id, name=name)]))
+    for part, group, with_word in (('message_controls', in_message, True), ('main', [main] if main else [], False),
+                                   ('details', details, False), ('controls', others, True)):
+        if group:
+            lines.append(DescriptionLine(part=part, intro=intros[part], items=[entry(item, with_word) for item in group]))
+    picked = sum(bool(ref) for ref in (decision.message_id, decision.main_id)) + len(decision.detail_ids) + len(decision.control_ids)
+    return lines, picked, picked - len({item.element_id for line in lines for item in line.items})
 
 
-def render_description(decision: ScreenDescriptionDecision, observation: ScreenObservation) -> str:
-    """Input: a decision whose claims were already checked by supported_claims, and the observation.
-    Work: supply fixed English/Hebrew prose from safe observed labels. Output: the description text."""
-    issued = _issued(observation)
-    hebrew = decision.language == 'he'
-
-    def label(item):
-        if item.kind == 'control' and not item.label_complete:
-            role = item.role or 'control'
-            return f'פקד מסוג {role} (שם לא זמין)' if hebrew else f'The {role} control (name unavailable)'
-        value = '“' + item.label + '”'
-        if not item.label_complete:
-            value += ' (טקסט חלקי)' if hebrew else ' (partial text)'
-        return value
-
-    sentences = []
-    for claim in decision.claims:
-        subject = _visible(issued, claim.subject_id)
-        if claim.relation == 'present':
-            sentences.append(f'{label(subject)} מופיע במסך.' if hebrew else f'{label(subject)} is visible on the screen.')
-            continue
-        other = _visible(issued, claim.object_id)
-        terms = ({'contains': 'מכיל את', 'above': 'מעל', 'below': 'מתחת',
-                  'left_of': 'משמאל ל־', 'right_of': 'מימין ל־'} if hebrew else
-                 {'contains': 'contains', 'above': 'is above', 'below': 'is below',
-                  'left_of': 'is to the left of', 'right_of': 'is to the right of'})
-        sentences.append(f'{label(subject)} {terms[claim.relation]} {label(other)}.')
-    if not sentences:
-        return 'אין מספיק מידע גלוי לתיאור.' if hebrew else 'There is not enough visible evidence to describe this screen.'
-    if not observation.coverage.complete:
-        prefix = ('התיאור מתייחס רק לחלק מהמסך שניתן היה לבדוק. ' if hebrew
-                  else 'This describes only the part of the screen that could be checked. ')
-        gaps = '; '.join(dict.fromkeys(gap.reason for gap in observation.coverage.gaps))
-        sentences.insert(0, prefix + gaps + '.')
-    return ' '.join(sentences)
+def plain_text(lines):
+    """Input: the description lines. Work: write each line as its intro followed by its comma-separated
+    items (name and kind word, no positions); a line whose items have no names is only its intro.
+    Output: the lines joined by newlines."""
+    rows = []
+    for line in lines:
+        items = [f'{item.name} ({item.word})' if item.word else item.name for item in line.items if item.name]
+        rows.append(f'{line.intro} {", ".join(items)}.' if items else line.intro)
+    return '\n'.join(rows)

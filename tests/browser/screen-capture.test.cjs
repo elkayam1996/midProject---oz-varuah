@@ -61,25 +61,28 @@ test('dynamic capture uses current privacy masks and retries viewport movement w
 /** Model an original active tab covered by another OS window after its screenshot was captured. */
 function coveredDocument(){
  const page={tabId:7,url:'https://public.test/',documentId:'document',chromeDocumentId:'chrome-document',observationVersion:'inspection'};
- const state={page:{...page,visibilityState:'hidden'},tab:{id:7,url:page.url},injections:0,current:true};
+ const state={page:{...page,visibilityState:'hidden'},tab:{id:7,url:page.url},injections:0,items:[{element_id:'a',vertical:'top',horizontal:'left'}],args:[]};
  const context=vm.createContext({page,CAPTURE_TIMEOUT:15000,setTimeout,clearTimeout,changed:'changed',inspectionReplaced:'inspection replaced',
    activeTab:async()=>state.tab,sameRoute:(a,b)=>a===b,inspect:async()=>state.page,samePage:(a,b)=>a.documentId===b.documentId,
-   chrome:{scripting:{executeScript:async({func})=>{
-     state.injections++;state.afterInjection?.();
+   chrome:{scripting:{executeScript:async({func,args})=>{
+     state.injections++;state.args.push(args);state.afterInjection?.();
      return [{documentId:state.injectionDocumentId??page.chromeDocumentId,
-       result:func.toString().includes('checkScreenView')?state.current:state.bindingResult??{binding:{binding_id:'original'}}}];
+       result:func.toString().includes('checkScreenView')?state.items:state.bindingResult??{binding:{binding_id:'original'}}}];
    }}}});
  vm.runInContext(readFileSync(resolve(__dirname,'../../extension/screen-capture.js'),'utf8'),context);
  const bind=()=>vm.runInContext("collectScreenTargets(1,page,'inspection','view',['target'])",context);
- const describe=()=>vm.runInContext("checkScreenDescription(1,page,'inspection','view')",context);
+ const lines=[{part:'main',intro:'Main:',items:[{element_id:'a',name:'“A”'}]}];
+ context.lines=lines;
+ const describe=()=>vm.runInContext("checkScreenDescription(1,page,'inspection','view',lines)",context);
  return {state,context,bind,describe};
 }
 
 test('covered original documents can bind targets and check descriptions without capturing new pixels',async()=>{
  const {state,context,bind,describe}=coveredDocument();
  assert.equal((await bind()).binding.binding_id,'original');
- assert.equal((await describe()).current,true);
+ assert.equal(JSON.stringify((await describe()).items),JSON.stringify(state.items));
  assert.equal(state.injections,2);
+ assert.equal(JSON.stringify(state.args[1]),JSON.stringify(['view',context.lines]),'the described lines go to the page unchanged');
  await assert.rejects(vm.runInContext("collectScreenObservation(1,page,'describe')",context),error=>error.code==='PAGE_NOT_VISIBLE');
  assert.equal(state.injections,2,'hidden native fallback must stop before mapping or screenshot calls');
 });
@@ -100,9 +103,9 @@ test('covered DOM checks still reject changed tab route document and inspection 
 test('covered DOM checks retain target refusals and recheck identities after injection',async()=>{
  let fixture=coveredDocument();fixture.state.bindingResult={error:'The selected original target changed.'};
  await assert.rejects(fixture.bind(),/selected original target changed/);
- fixture.state.current=false;assert.equal((await fixture.describe()).current,false);
+ fixture.state.items=null;assert.equal((await fixture.describe()).items,null);
  fixture=coveredDocument();fixture.state.injectionDocumentId='replacement-document';
- await assert.rejects(fixture.bind(),/inspection replaced/);assert.equal((await fixture.describe()).current,false);
+ await assert.rejects(fixture.bind(),/inspection replaced/);assert.equal((await fixture.describe()).items,null);
  fixture=coveredDocument();fixture.state.afterInjection=()=>{fixture.state.page.observationVersion='new-inspection';};
  await assert.rejects(fixture.bind(),/inspection replaced/);
 });

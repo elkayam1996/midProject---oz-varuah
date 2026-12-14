@@ -23,11 +23,6 @@
     return {x,y,width:Math.max(...boxes.map(box=>box.x+box.width))-x,height:Math.max(...boxes.map(box=>box.y+box.height))-y};
   };
 
-  /** Inputs: rectangles a and b, and one axis (its position and size keys).
-   *  Work: compare their spans on that axis, allowing half a pixel of rounding.
-   *  Output: -1 if a is wholly before b, 1 if wholly after it, 0 if the spans overlap. */
-  const side = (a,b,start,size) => a[start]+a[size]<=b[start]+0.5?-1:b[start]+b[size]<=a[start]+0.5?1:0;
-
   /** Detect opposing percentage insets that leave no painted area on at least one axis. */
   function hasEmptyInset(clipPath) {
     const inset=/^inset\(([^()]*)\)(?: [\w-]+)?$/.exec(clipPath);
@@ -157,17 +152,22 @@
         const ownerClip=clipFor(owner,true,fullPage);
         if(owner.closest(ignoredSelector)||!ownerClip){complete=false;continue;}
         const textClip=overlap(clip,ownerClip);
+        // A text line's rectangle is taller than its line-height, so inside a clipping headline the first and last
+        // lines stick out by a few pixels: allow 15% of the rectangle's own height vertically, nothing sideways.
+        const inside=box=>fits(box,{x:textClip.x,y:textClip.y-box.height*0.15,width:textClip.width,height:textClip.height+box.height*0.3});
         const range=document.createRange();range.selectNodeContents(node);
         const boxes=[...range.getClientRects()].filter(r=>r.width&&r.height);
-        if(boxes.length&&boxes.every(box=>fits(box,textClip))){text+=' '+node.data;painted.push(...boxes.map(rect));continue;}
+        if(boxes.length&&boxes.every(inside)){text+=' '+node.data;painted.push(...boxes.map(rect));continue;}
         complete=false;
         if(!boxes.some(box=>overlap(box,textClip).width&&overlap(box,textClip).height))continue;
         // Character ranges are needed only for partially clipped text, not every visible label.
-        let fragment='';
+        // A space at a line wrap has no rectangle; keep one space where it separated two kept characters.
+        let fragment='',gap=false;
         for(let offset=0;offset<node.length;offset++){
           range.setStart(node,offset);range.setEnd(node,offset+1);
           const pieces=[...range.getClientRects()].filter(r=>r.width&&r.height);
-          if(pieces.length&&pieces.every(box=>fits(box,textClip))){fragment+=node.data[offset];painted.push(...pieces.map(rect));}
+          if(!pieces.length&&/\s/.test(node.data[offset])){gap=true;continue;}
+          if(pieces.length&&pieces.every(inside)){fragment+=(gap&&fragment?' ':'')+node.data[offset];gap=false;painted.push(...pieces.map(rect));}
         }
         text+=' '+fragment;
       }
@@ -219,7 +219,11 @@
       // remains independent of its pixels; a suffix button can cover part of a usable input's box.
       if(visibility==='partial'&&!['group','control'].includes(kind))visibility='uncertain';
       if(fullPage&&inViewport&&painted.some(box=>!fits(box,viewportRect()))&&visibility==='visible')visibility='partial';
-      return {element_id:domIndex.elementId(element),kind,label:compact(label),...(role?{role}:{}),
+      // Only a word for how a combobox is used, never the field's value: search input, other typing field, or neither.
+      const typing=role!=='combobox'?null:element.matches('input[type="search"]')?'search'
+        :(element.matches('input:not([type="button"],[type="submit"],[type="reset"],[type="image"],[type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="hidden"]),textarea')
+          ||element.matches('[contenteditable]:not([contenteditable="false"])'))?'text':null;
+      return {element_id:domIndex.elementId(element),kind,label:compact(label),...(role?{role}:{}),...(typing?{typing}:{}),
         rects:visible,visibility:visibility==='visible'&&boxes.some(box=>!fits(box,clip))?'partial':visibility,
         label_complete:labelComplete,in_viewport:inViewport,geometry_source:geometrySource};
     }
@@ -400,34 +404,47 @@
         .map(fact=>[fact.element_id,{kind:fact.kind,role:fact.role,name:fact.label,box:envelope(fact.rects)}]));
     }
 
-    /** Inputs: the view ID of the described observation, and the claims the description was built from.
-     *  Work: check the view, window width and zoom (the window height is ignored, because Chrome's debugger bar
-     *  changes it when it closes), then check each claim on the live page: every item it names is still in the
-     *  window with the same kind, role and name, and its relation still holds. The relations are those of the
-     *  service's render_description; contains means group ancestry plus an enclosing box. Half a pixel is allowed.
-     *  Output: true only if the page version and view are unchanged, there is at least one claim and all claims hold. */
-    function checkView(viewId,claims) {
-      if(!active||active.result.view_id!==viewId||domIndex.observe().page_version!==active.result.page_version)return false;
+    /** Inputs: the view ID of the described observation, and the description lines (each with a part and items
+     *  that carry element IDs).
+     *  Work: check the view, page version, window width, pixel ratio and zoom (the window height is ignored, because
+     *  Chrome's debugger bar changes it when it closes). Then check each item on the live page: it is still in the
+     *  window, visible or partly visible, with the same kind, role and name as when the page was captured (names
+     *  come from a full-page scan). An item of 'message_controls' also needs the message still true and the message
+     *  still one of its group ancestors. Each true item gets its position: the centre of its visible part, in
+     *  thirds of the current window.
+     *  Output: null if the view changed or the lines are missing or malformed; otherwise a list of
+     *  {element_id, vertical: top|middle|bottom, horizontal: left|center|right} for the items that are still true. */
+    function checkView(viewId,lines) {
+      if(!active||active.result.view_id!==viewId||domIndex.observe().page_version!==active.result.page_version)return null;
       const now=viewport();
-      if(['width','device_pixel_ratio','visual_scale'].some(key=>now[key]!==active.result.viewport[key]))return false;
-      if(!Array.isArray(claims)||!claims.length)return false;
+      if(['width','device_pixel_ratio','visual_scale'].some(key=>now[key]!==active.result.viewport[key]))return null;
+      if(!Array.isArray(lines)||!lines.length||lines.some(line=>typeof line?.part!=='string'||!Array.isArray(line.items)
+        ||!line.items.length||line.items.some(item=>typeof item?.element_id!=='string')))return null;
       // Passing the named IDs keeps them in the scan even when a very large page is summarized.
-      const named=new Set(claims.flatMap(claim=>[claim?.subject_id,claim?.object_id]).filter(Boolean));
+      const named=new Set(lines.flatMap(line=>line.items.map(item=>item.element_id)));
       const scanned=scan(active.query,true,named),current=windowItems(scanned);
       const groups=new Map(scanned.elements.map(fact=>[fact.element_id,fact.group_id]));
       const same=id=>{const was=active.described.get(id),is=current.get(id);
         return Boolean(was&&is&&was.kind===is.kind&&was.role===is.role&&was.name===is.name);};
-      const axes={above:['y','height',-1],below:['y','height',1],left_of:['x','width',-1],right_of:['x','width',1]};
-      return claims.every(({relation,subject_id,object_id}={})=>{
-        if(!same(subject_id))return false;
-        if(relation==='present')return true;
-        if(!same(object_id))return false;
-        const subject=current.get(subject_id),other=current.get(object_id);
-        if(relation!=='contains')return Boolean(axes[relation])&&side(subject.box,other.box,axes[relation][0],axes[relation][1])===axes[relation][2];
-        let parent=groups.get(object_id);const visited=new Set();
-        while(parent&&parent!==subject_id&&!visited.has(parent)){visited.add(parent);parent=groups.get(parent);}
-        return subject.kind==='group'&&parent===subject_id&&fits(other.box,subject.box);
-      });
+      const inside=(id,group)=>{
+        let parent=groups.get(id);const visited=new Set();
+        while(parent&&parent!==group&&!visited.has(parent)){visited.add(parent);parent=groups.get(parent);}
+        return parent===group;
+      };
+      const messageId=lines.find(line=>line.part==='message')?.items[0].element_id;
+      const messageTrue=Boolean(messageId)&&same(messageId);
+      const frame={x:0,y:0,width:now.width,height:now.height};
+      const third=fraction=>fraction<1/3?0:fraction<2/3?1:2;
+      const found=new Map();
+      for(const line of lines)for(const {element_id} of line.items){
+        if(!same(element_id)||found.has(element_id))continue;
+        if(line.part==='message_controls'&&!(messageTrue&&inside(element_id,messageId)))continue;
+        const part=overlap(current.get(element_id).box,frame);
+        if(!part.width||!part.height)continue;
+        found.set(element_id,{element_id,vertical:['top','middle','bottom'][third((part.y+part.height/2)/now.height)],
+          horizontal:['left','center','right'][third((part.x+part.width/2)/now.width)]});
+      }
+      return [...found.values()];
     }
 
     /** Check pixel coordinates and cover protected surfaces across capture without requiring a static page. */

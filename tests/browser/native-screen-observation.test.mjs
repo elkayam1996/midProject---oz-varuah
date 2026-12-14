@@ -204,12 +204,16 @@ test('delayed descriptions cannot display after observed geometry or identity ch
   const result=await browser.evaluate(browser.workerSession,`(async()=>{
     const page=await inspect(${windowId});const initial=await queuePageWork({type:'inspection_screen',windowId:${windowId},page,query:'Describe this screen'});
     const message={type:'inspection_screen_check',windowId:${windowId},page,pageVersion:initial.overview.page_version,viewId:initial.screen_observation.view_id,
-      claims:[{relation:'above',subject_id:initial.screen_observation.elements.find(e=>e.label==='Original heading').element_id,object_id:initial.screen_observation.elements.find(e=>e.label==='Visible sentence').element_id}]};
+      lines:[{part:'main',items:[{element_id:initial.screen_observation.elements.find(e=>e.label==='Original heading').element_id}]},
+        {part:'details',items:[{element_id:initial.screen_observation.elements.find(e=>e.label==='Visible sentence').element_id}]}]};
     const before=await queuePageWork(message);
-    await chrome.scripting.executeScript({target:{tabId:page.tabId},func:()=>document.querySelector('h1').before(document.querySelector('p'))});
+    await chrome.scripting.executeScript({target:{tabId:page.tabId},func:()=>document.querySelector('h1').textContent='Changed heading'});
     const after=await queuePageWork(message);return {before,after};
   })()`);
-  assert.equal(result.before.current,true);assert.equal(result.after.current,false);
+  // The renamed heading is left out; the untouched sentence stays, with its current position.
+  assert.deepEqual(result.before.items.map(item=>item.element_id).length,2);
+  assert.equal(result.after.items.length,1);
+  assert.equal(result.after.items[0].element_id,result.before.items[1].element_id);
  }finally{await browser.close();}
 });
 
@@ -333,12 +337,12 @@ test('correction after scroll preserves the original binding and rejects a repla
   const binding=await fixture.bind(view,paragraph,'adaptation');
   const helpBinding=await fixture.bind(view,help,'adaptation');
   const description={pageVersion:view.page_version,viewId:view.view_id,
-   claims:[{relation:'present',subject_id:paragraph.element_id}]};
-  assert.equal((await fixture.send('inspection_screen_check',description)).current,true);
+   lines:[{part:'main',items:[{element_id:paragraph.element_id}]}]};
+  assert.equal((await fixture.send('inspection_screen_check',description)).items.length,1);
   assert.equal((await fixture.preview(binding,1.25)).receipt.actual.factor,1.25);
   for(const [y,factor,font] of [[235,1.5,'24px'],[440,1.75,'28px']]){
    await fixture.scroll(y);
-   assert.equal((await fixture.send('inspection_screen_check',description)).current,false);
+   assert.deepEqual((await fixture.send('inspection_screen_check',description)).items,[],'the scrolled-away paragraph is no longer true');
    const focused={pageVersion:view.page_version,selector:helpBinding.targets[0].selector,
      elementId:help.element_id,screenBinding:helpBinding};
    await assert.rejects(fixture.send('focus_target',focused),/dialog blocks|no longer visible|covered/i);

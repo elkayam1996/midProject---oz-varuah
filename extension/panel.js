@@ -131,6 +131,49 @@ function validCoverage(value) {
   return refs.length === new Set(refs).size;
 }
 
+/** Inputs: the run and a reply's description lines. Work: require known parts, non-empty texts, at least one
+ *  item per line, element IDs that were issued and visible in this run, and a name on every item except an
+ *  unnamed message. Output: true if every line is valid. */
+function validDescriptionLines(run, lines) {
+  const parts = ["message", "message_controls", "main", "details", "controls"];
+  const visible = run.screenVisibleIds ?? run.screenIds;
+  return Array.isArray(lines) && lines.length > 0 && lines.every((line) => validShape(line, {
+    part: (part) => parts.includes(part), intro: textValue,
+    items: (items) => Array.isArray(items) && items.length > 0 && items.every((item) => validShape(item, {
+      element_id: (id) => visible?.has(id), name: optionalText,
+    }, { word: textValue }) && (item.name !== null || line.part === "message")),
+  }));
+}
+
+/** Inputs: a description reply and the items the browser found still true, with their current positions.
+ *  Work: leave out items that are no longer true, lines with no items left, and the message's controls if the
+ *  message itself is gone. Write each remaining line as its intro and its items; a control also gets its kind word
+ *  and position (in the reply's language). Output: { text, leftOut }, the lines on separate rows and whether any
+ *  item was left out. */
+function composeDescription(reply, items) {
+  const hebrew = reply.description_language === "he";
+  const vertical = hebrew ? { top: "למעלה", middle: "באמצע", bottom: "למטה" } : { top: "top", middle: "middle", bottom: "bottom" };
+  const horizontal = hebrew ? { left: "בצד שמאל", center: "במרכז", right: "בצד ימין" } : { left: "left", center: "center", right: "right" };
+  const places = new Map(items.map((item) => [item.element_id, item]));
+  const message = reply.description_lines.find((line) => line.part === "message");
+  const messageShown = Boolean(message && places.has(message.items[0].element_id));
+  const rows = [];
+  let total = 0, shown = 0;
+  for (const line of reply.description_lines) {
+    total += line.items.length;
+    const kept = line.part === "message_controls" && !messageShown ? [] : line.items.filter((item) => places.has(item.element_id));
+    shown += kept.length;
+    const named = kept.filter((item) => item.name).map((item) => {
+      if (!item.word) return item.name;
+      const place = places.get(item.element_id);
+      const where = hebrew ? `${vertical[place.vertical]}, ${horizontal[place.horizontal]}` : `${vertical[place.vertical]} ${horizontal[place.horizontal]}`;
+      return `${item.name} (${item.word}, ${where})`;
+    });
+    if (kept.length) rows.push(named.length ? `${line.intro} ${named.join(", ")}.` : line.intro);
+  }
+  return { text: rows.join("\n"), leftOut: shown < total };
+}
+
 /** Validate requested work without restricting which CSS properties a generic adaptation may use. */
 function validObligations(value) {
   return listOf(item => validShape(item, {
@@ -256,15 +299,14 @@ function validateReply(run, reply) {
           resume_stage: stage => stage === 'programmer'}),
         effect_warnings: listOf(textValue),
         screen_view_id: value => run.screenMode && reply.kind === "description" && value === run.screenView,
-        description_claims: value => run.screenMode && reply.kind === 'description' && listOf(claim=>validShape(claim,{
-          relation: relation=>['present','contains','above','below','left_of','right_of'].includes(relation),
-          subject_id: id=>(run.screenVisibleIds ?? run.screenIds)?.has(id),
-        },{object_id:id=>id===null||(run.screenVisibleIds ?? run.screenIds)?.has(id)}))(value),
+        description_lines: value => run.screenMode && reply.kind === 'description' && validDescriptionLines(run, value),
+        description_language: value => run.screenMode && reply.kind === 'description' && ['en', 'he'].includes(value),
         focus_target_id: (value) => run.verifiedFocus && reply.kind === "action" && reply.action?.type === "focus"
           && textValue(value) && value.startsWith(`${run.identity.document_id}:`),
       });
       if (run.screenMode && reply.kind !== "description" && !reply.screen_binding) valid = false;
-      if (run.screenMode && reply.kind === "description" && !reply.screen_view_id) valid = false;
+      if (run.screenMode && reply.kind === "description"
+        && !(reply.screen_view_id && reply.description_lines && reply.description_language)) valid = false;
       break;
     }
   }
@@ -1105,7 +1147,14 @@ function display(reply, run) {
   const coverage = reply.coverage.pending.length || reply.coverage.unavailable.length
     ? "Some page details remain pending or unavailable." : "";
   if (reply.kind === "description") {
-    return { message: "Agent response ready.", result: { heading: "Page description", text: reply.description, coverage } };
+    // A screen description shows the lines the browser just checked; the others show the service's text.
+    const checked = run.shownDescription, hebrew = reply.description_language === "he";
+    const notes = [reply.coverage.pending.length || reply.coverage.unavailable.length
+        ? (hebrew ? "לא ניתן היה לבדוק חלקים מסוימים בדף הזה." : "Some parts of this page could not be checked.") : "",
+      checked?.leftOut ? (hebrew ? "משהו בדף השתנה בזמן שקראתי אותו, ולכן השמטתי אותו."
+        : "Something on the page changed while I was reading it, so I left it out.") : ""];
+    return { message: "Agent response ready.", result: { heading: "Page description",
+      text: checked?.text ?? reply.description, coverage: notes.filter(Boolean).join("\n") } };
   }
   if (reply.kind === "action") {
     if (reply.focus_target_id) {
@@ -1192,9 +1241,10 @@ async function continueInspection(reply) {
       if (run.correction) { run.replacement = reply; return; }
       if (reply.screen_view_id) {
         const fresh = await ask("inspection_screen_check", { page: run.page, pageVersion: run.identity.page_version,
-          viewId: reply.screen_view_id, claims: reply.description_claims });
+          viewId: reply.screen_view_id, lines: reply.description_lines });
         if (!ownsPage(run)) return;
-        if (fresh?.error || fresh?.current !== true) throw new Error(fresh?.error
+        run.shownDescription = Array.isArray(fresh?.items) ? composeDescription(reply, fresh.items) : undefined;
+        if (fresh?.error || !run.shownDescription?.text) throw new Error(fresh?.error
           || "The visible page changed before its description was ready. Send the request again.");
       }
       textEligibility = undefined;

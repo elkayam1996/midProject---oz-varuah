@@ -27,7 +27,7 @@ test('full-page map retains boxless ancestry and only adaptation can bind origin
    const bound=map.bindScreenTargets(seen.view_id,[last],true,{intent:'adaptation'});
    const rootBound=map.bindScreenTargets(seen.view_id,[root],true,{intent:'adaptation'});
    document.querySelectorAll('p')[400].textContent='Updated offscreen ticker';
-   const descriptionCurrent=map.checkView(seen.view_id,[{relation:'present',subject_id:seen.elements.find(e=>e.label==='Article title').element_id}]);
+   const descriptionCurrent=map.checkView(seen.view_id,[{part:'main',items:[{element_id:seen.elements.find(e=>e.label==='Article title').element_id}]}])?.length;
    const exact=map.targetNodes(bound.binding_id)[0].node===document.querySelector('#last');
    document.querySelector('#last').replaceWith(document.querySelector('#last').cloneNode(true));
    let replacement;try{map.revalidate(bound.binding_id,true);}catch(error){replacement=error.code;}
@@ -37,7 +37,7 @@ test('full-page map retains boxless ancestry and only adaptation can bind origin
   assert.equal(result.container.geometry_source,'descendants');assert.equal(result.container.kind,'group');
   assert.equal(result.nested.group_id,result.container.element_id);assert.equal(result.item.group_id,result.nested.element_id);
   assert.equal(result.action,false);assert.equal(result.adaptation,true);assert.equal(result.rootBound,true);
-  assert.equal(result.descriptionCurrent,true);assert.equal(result.exact,true);assert.equal(result.replacement,'TARGET_CHANGED');
+  assert.equal(result.descriptionCurrent,1);assert.equal(result.exact,true);assert.equal(result.replacement,'TARGET_CHANGED');
   assert.equal(result.mapped,2000);assert.ok(result.gaps.some(gap=>/summarized/.test(gap.reason)));assert.ok(result.gaps.some(gap=>/nested scrolling/i.test(gap.reason)));
  }finally{await browser.close();}
 });

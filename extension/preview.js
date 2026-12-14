@@ -54,7 +54,7 @@ function queuePageWork(message, panelConnected) {
       .then(result => { requireCurrentTurn(false); return result; });
     if (type === "inspection_screen_detail") return collectScreenDetails(windowId, page, message.pageVersion, message.viewId, message.bounds)
       .then(result => { requireCurrentTurn(false); return result; });
-    if (type === "inspection_screen_check") return checkScreenDescription(windowId, page, message.pageVersion, message.viewId, message.claims)
+    if (type === "inspection_screen_check") return checkScreenDescription(windowId, page, message.pageVersion, message.viewId, message.lines)
       .then(result => { requireCurrentTurn(false); return result; });
     if (type === "inspection_overview") return collectInspection(windowId, page, undefined, undefined, message.options);
     if (["focus_target", "describe_focus_target", "read_target", "text_target_summary"].includes(type)) {

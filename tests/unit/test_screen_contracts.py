@@ -163,18 +163,19 @@ class ScreenContractTests(unittest.TestCase):
         parsed = StartInspectionRequest.model_validate_json(json.dumps(request))
         self.assertEqual(parsed.screen_observation.view_id, 'view')
 
-    def test_screen_decisions_require_claims_or_ids_not_model_prose_or_selectors(self):
+    def test_screen_decisions_require_ids_not_model_prose_or_selectors(self):
         from pydantic import TypeAdapter
         from services.common.screen_contracts import ScreenDecision
         adapter = TypeAdapter(ScreenDecision)
-        valid = adapter.validate_python({'kind': 'description', 'view_id': 'view', 'language': 'en',
-                                         'claims': [{'relation': 'below', 'subject_id': 'doc:e2', 'object_id': 'doc:e1'}]})
-        self.assertEqual(valid.claims[0].subject_id, 'doc:e2')
+        valid = adapter.validate_python({'kind': 'description', 'view_id': 'view', 'main_id': 'doc:e1',
+                                         'detail_ids': ['doc:e2']})
+        self.assertEqual(valid.detail_ids, ['doc:e2'])
         for invalid in (
             {'kind': 'description', 'view_id': 'view', 'description': 'The first story is here.'},
             {'kind': 'selection', 'route': 'adaptation', 'view_id': 'view', 'target_ids': ['doc:e2'],
              'outcome': 'Enlarge', 'selector': 'body'},
-            {'kind': 'description', 'view_id': 'view', 'claims': [{'relation': 'below', 'subject_id': 'doc:e2'}]},
+            {'kind': 'description', 'view_id': 'view'},
+            {'kind': 'description', 'view_id': 'view', 'main_id': 'doc:e1', 'claims': []},
         ):
             with self.assertRaises(ValidationError):
                 adapter.validate_python(invalid)

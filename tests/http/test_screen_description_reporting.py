@@ -1,4 +1,4 @@
-"""Keep unverified description claims distinct from stale-screen recovery on the HTTP boundary."""
+"""Keep unverified description picks distinct from stale-screen recovery on the HTTP boundary."""
 
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -13,14 +13,13 @@ from tests.unit.test_screen_workflow import request
 
 
 class ScreenDescriptionReportingHttpTests(unittest.IsolatedAsyncioTestCase):
-    async def test_unverified_claims_remain_description_failures_without_refresh_recovery(self):
-        """Use actual claim validation and HTTP serialization for the existing unavailable display path."""
-        for failure in ['relationship','unknown','offscreen','covered']:
+    async def test_unverified_picks_remain_description_failures_without_refresh_recovery(self):
+        """Use actual pick validation and HTTP serialization for the existing unavailable display path."""
+        for failure in ['unknown','offscreen','covered']:
             with self.subTest(failure=failure):
                 body=request().model_dump(mode='json')
                 body.update(text='Describe the headings and controls.',screen_observation=observation_data())
-                chosen=decision('below' if failure=='relationship' else 'above')
-                if failure=='unknown':chosen.claims[0].subject_id='doc:unknown'
+                chosen=decision(main_id='doc:unknown',detail_ids=[]) if failure=='unknown' else decision(detail_ids=[])
                 if failure=='offscreen':body['screen_observation']['elements'][0]['in_viewport']=False
                 if failure=='covered':body['screen_observation']['elements'][0]['visibility']='covered'
                 with patch.object(api,'inspection_workflow',InspectionWorkflow()), patch(

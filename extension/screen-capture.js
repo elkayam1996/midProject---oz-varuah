@@ -259,19 +259,21 @@ async function collectScreenTargets(windowId, expected, version, viewId, targetI
   return injection.result;
 }
 
-/** Inputs: window, expected page, observation version, view ID and the description's claims.
- *  Work: recheck those claims on the live page immediately before a delayed description is displayed.
- *  Output: { current: true } only if the page is unchanged and every claim still holds. */
-async function checkScreenDescription(windowId, expected, version, viewId, claims) {
+/** Inputs: window, expected page, observation version, view ID and the description's lines.
+ *  Work: recheck the lines' items on the live page immediately before a delayed description is displayed.
+ *  Output: { items }, the items still true with their current positions, or { items: null } if the page or
+ *  view changed. */
+async function checkScreenDescription(windowId, expected, version, viewId, lines) {
   const page = await checkScreenPage(windowId, expected);
   if (page.observationVersion !== version) throw new Error(inspectionReplaced);
   const [checked] = await screenRead(chrome.scripting.executeScript({
-    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: 'ISOLATED', args: [viewId, claims],
-    func: (viewId, claims) => globalThis.ozPageCapture.checkScreenView(viewId, claims),
+    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: 'ISOLATED', args: [viewId, lines],
+    func: (viewId, lines) => globalThis.ozPageCapture.checkScreenView(viewId, lines),
   }), 'checking the description view');
   const latest = await checkScreenPage(windowId, page);
-  return { current: latest.observationVersion === version && checked?.documentId === page.chromeDocumentId
-    && checked.result === true };
+  const current = latest.observationVersion === version && checked?.documentId === page.chromeDocumentId
+    && Array.isArray(checked.result);
+  return { items: current ? checked.result : null };
 }
 
 /** Capture a requested readable document region within the existing read-only discovery exchange. */

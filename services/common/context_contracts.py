@@ -20,7 +20,7 @@ from services.common.contracts import (
     page_origin,
 )
 
-from services.common.screen_contracts import (ScreenClaim, ScreenObservation, ScreenTargetBinding, ScreenChoice,
+from services.common.screen_contracts import (DescriptionLine, ScreenObservation, ScreenTargetBinding, ScreenChoice,
     ScreenImage, ScreenRect, RequestedObligation, VisibleElement, EffectReceipt)
 from services.common.model_context import scoped_model_payload
 
@@ -1087,17 +1087,20 @@ class CompleteReply(AgentResponse):
     screen_binding: ScreenTargetBinding | None = Field(default=None, exclude_if=lambda binding: binding is None)
     focus_target_id: ElementRef | None = Field(default=None, exclude_if=lambda element_id: element_id is None)
     screen_view_id: NonEmptyText | None = Field(default=None, exclude_if=lambda view: view is None)
-    description_claims: list[ScreenClaim] | None = Field(default=None, exclude_if=lambda claims: claims is None)
+    description_lines: list[DescriptionLine] | None = Field(default=None, exclude_if=lambda lines: lines is None)
+    description_language: Literal["en", "he"] | None = Field(default=None, exclude_if=lambda language: language is None)
 
     @model_validator(mode="after")
     def check_focus_target(self) -> Self:
         """Attach a checked element reference only to a focus action."""
         if self.focus_target_id is not None and (self.action is None or self.action.type != "focus"):
             raise ValueError("A focus target reference requires a focus action.")
-        if self.description_claims is not None and (self.kind != "description" or self.screen_view_id is None):
-            raise ValueError("Description claims require their checked screen view.")
         if self.screen_view_id is not None and self.kind != "description":
             raise ValueError("A description view is only valid for a description.")
+        # A screen description always carries its lines and language; nothing else may.
+        if (self.description_lines is None) != (self.screen_view_id is None) or (
+                self.description_language is None) != (self.screen_view_id is None):
+            raise ValueError("A screen description requires its lines and language, and only it may carry them.")
         return self
 
 

@@ -22,7 +22,7 @@ from services.agent.agent_workflow import ActionDecision, DescriptionDecision, g
 from services.agent.choice_labels import screen_choices
 from services.agent.clarification import focus_plan, selected_choice
 from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, map_observation
-from services.agent.page_descriptions import render_description, supported_claims
+from services.agent.page_descriptions import describe_page, plain_text
 from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery,
     ScreenTargetBinding, BoundScreenTarget, VisibleElement, RequestedObligation, RequestedEffect, EffectReceipt, effect_signature)
 from services.agent.prompts import SCOPE_PROMPT, SCOPE_REFINEMENT_PROMPT, SCOPED_DESCRIPTION_PROMPT, SCOPED_DIRECT_PROMPT
@@ -2373,27 +2373,24 @@ class InspectionWorkflow:
                 status="need_context", continuation=Continuation(**identity,continuation_id=uuid4(),resume_stage="agent"),
                 discovery_scope=decision.scope,requests=operations,
                 screen_detail=ScreenDetailRequest(view_id=decision.view_id,bounds=decision.area) if decision.area else None)}
+        language = 'he' if re.search(r'[א-ת]', request.text) else 'en'
         try:
-            kept = supported_claims(decision, observed)
+            lines, picked, dropped = describe_page(decision, observed, language)
         except ValueError:
-            kept = []
-        if not kept:
-            record("screen_description_validation", monotonic(), "unverified_claims", claim_count=len(decision.claims))
+            lines, picked, dropped = [], 0, 0
+        if not lines:
+            record("screen_description_validation", monotonic(), "unverified_picks", pick_count=picked)
             return unavailable("The requested relationship could not be verified on this screen.", kind="description", refresh=False)
-        if len(kept) < len(decision.claims):
-            record("screen_description_validation", monotonic(), "claims_dropped",
-                   claim_count=len(decision.claims), dropped_count=len(decision.claims) - len(kept))
-        decision = decision.model_copy(update={"claims": kept})
-        description = render_description(decision, observed)
+        if dropped:
+            record("screen_description_validation", monotonic(), "picks_dropped", pick_count=picked, dropped_count=dropped)
         # Coverage has one state per document; several visible gaps retain their distinct reasons together.
         gap_reasons = list(dict.fromkeys(gap.reason for gap in observed.coverage.gaps))
-        coverage = Coverage(covered=list(dict.fromkeys(ref for claim in decision.claims
-            for ref in (claim.subject_id,claim.object_id) if ref)), pending=[],
+        coverage = Coverage(covered=list(dict.fromkeys(item.element_id for line in lines for item in line.items)), pending=[],
             unavailable=[UnavailableRegion(region_id=observed.document_id,reason=" ".join(gap_reasons))]
                 if gap_reasons else [])
         return {"request":request, "reply":CompleteReply(**identity,protocol_version=request.protocol_version,
-            status="complete",kind="description",description=description,coverage=coverage,screen_view_id=observed.view_id,
-            description_claims=decision.claims)}
+            status="complete",kind="description",description=plain_text(lines),coverage=coverage,screen_view_id=observed.view_id,
+            description_lines=lines,description_language=language)}
 
     async def bind_screen_targets(self, request_id: UUID, browser: ScreenTargetsRequest) -> InspectionReply:
         """Consume one exact browser binding before entering the existing verified-scope graph."""

@@ -404,9 +404,17 @@ observed names separately. Leave selectors, tag names, CSS, internal IDs and pix
 For controls with label_complete=false the label is only a role descriptor, not observed name text;
 their presence is known but exact named focus may remain unavailable. Clarify rather than guessing a name from a masked value.
 Do not choose a hidden duplicate or a surrounding headline instead of the sentence.
-For descriptions choose at most 12 claims, most important first, and select only supported
-present/contains/above/below/left_of/right_of claims by ID. Never
-assert 'first story' or equate document order with visible order. Use English or Hebrew as requested.
+For descriptions do not write the description; choose observed element IDs only, and the service checks
+them and writes the sentences. Every chosen element needs in_viewport=true and visibility visible or partial.
+message_id: the group of a cookie message, login box or other box lying in front of the page, else null.
+main_id: whenever a heading or headline is visible outside the message, choose the one that best says what the
+page or its lead story is about (never one inside the message); else null.
+detail_ids: at most 3 headings or texts outside the message with the most important content on the screen, in
+reading order; not the main_id, menu words, dates, counters or small print.
+control_ids: at most 5 links, buttons or fields the person most likely needs, most useful first; if a message is
+open, first choose the controls inside it that accept, reject or close it.
+Never choose an element whose label is only a type word such as div, section, header, link or navigation.
+At least one of these must be chosen. Never assert 'first story' or equate document order with visible order.
 If more read-only context is necessary, request discovery with an explicit viewport or page scope and query;
 an optional area requests a readable redacted detail in document CSS coordinates.
 this does not authorize scrolling, opening menus, dismissing dialogs, or widening modification targets.
