@@ -21,7 +21,7 @@ The first full Walla panel test did not submit because the test runner waited 60
 
 The coordinator's final Node gate passed **71 tests** covering panel, worker and capture. Python screen contracts passed **12 tests**. Changed JavaScript files passed syntax checks. Native cases cover appearance warnings, original-node/semantic guards, actual worker dispatch, Undo, dynamic capture, privacy movement, and pending resize; see the final native results below.
 
-An independent scoped reviewer found two defects, both corrected: unmatched private surfaces entering/leaving the viewport now mask the full viewport; pending resize no longer claims the previous measurements are verified. [Review report](../../.superpowers/sdd/2026-12-13-keep-enlarged-text/final-review.md).
+An independent scoped reviewer found two defects, both corrected: unmatched private surfaces entering/leaving the viewport now mask the full viewport; pending resize no longer claims the previous measurements are verified. Review report (file since removed).
 
 This is focused verification of the requested behavior change, not a rerun of the previous 329-check architecture gate or an estimate of general website reliability. Earlier blocked development trials remain under `/tmp/oz-keep-enlarged-live/`; they are not counted as successful final tests.
 

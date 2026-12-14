@@ -4,7 +4,7 @@
 
 **Status:** Architecture approved in conversation on 12 December 2026. The user gave the implementation cue on 12 December 2026 after updating model assignments. **Tasks 1–6 are complete locally. Independent review fixes and all 329 regression checks passed; two final runs covered 36 public trials. The default panel requires the screen capability.** See the [final results and limitations](../../research/2026-12-12-visible-page-verification.md).
 
-This is the active design for the next reliability increment. It replaces the [11 December DOM-first proposal](2026-12-11-grounded-page-workflow.md). The [project specification](../../spec.md) owns product requirements; the [main roadmap](../plans/2026-12-08-part-2-minimum.md) owns project progress; the [implementation plan](../plans/2026-12-12-visible-page-workflow.md) owns this increment's tasks.
+This is the active design for the next reliability increment. It replaces the 11 December DOM-first proposal. The [project specification](../../spec.md) owns product requirements; the [main roadmap](../plans/2026-12-08-part-2-minimum.md) owns project progress; the [implementation plan](../plans/2026-12-12-visible-page-workflow.md) owns this increment's tasks.
 
 ## 1. Purpose and current state
 

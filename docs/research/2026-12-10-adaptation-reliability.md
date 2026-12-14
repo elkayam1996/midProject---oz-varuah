@@ -26,7 +26,7 @@ Role instructions can improve interpretations and help the Programmer avoid know
 
 ### Controlled reproduction in native Chrome
 
-The graph probe used the real orchestration, Validation API and JavaScript syntax checker with scripted model decisions and selector evidence. The supported scope was the article paragraph in the existing local fixture. All three proposals made the same declaration and the scripted Reviewer passed them. The static check first requested selector evidence, then passed each. The browser probe delivered the resulting correlated replies to the native Chrome for Testing 159 side panel, then used normal Send, Preview and Undo. The fixtures and recorded sizes were local. [Fixture](../../tests/fixtures/context-page.html), [Graph test scaffolding](../../tests/unit/test_context_outcomes.py)
+The graph probe used the real orchestration, Validation API and JavaScript syntax checker with scripted model decisions and selector evidence. The supported scope was the article paragraph in the existing local fixture. All three proposals made the same declaration and the scripted Reviewer passed them. The static check first requested selector evidence, then passed each. The browser probe delivered the resulting correlated replies to the native Chrome for Testing 159 side panel, then used normal Send, Preview and Undo. The fixtures and recorded sizes were local. Fixture (file since removed), [Graph test scaffolding](../../tests/unit/test_context_outcomes.py)
 
 | Proposal | Article body | Heading | Sidebar | Panel after Preview |
 | --- | --- | --- | --- | --- |
