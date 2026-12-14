@@ -37,19 +37,6 @@
   }
 
   /**
-   * Input: the found element and the rectangle it is drawn in.
-   * Work: see whether the page no longer shows it: it left the document, takes no room (display: none, a closed
-   * dialog), is invisible, or is collapsed away while keeping its size (a closed details, content-visibility:
-   * hidden). Chrome's checkVisibility() finds that last case, but is false for every display: contents element.
-   * Output: true when there is nothing to outline.
-   */
-  function hidden(node, rect) {
-    if (!node.isConnected || (!rect.width && !rect.height)) return true;
-    const { display, visibility } = getComputedStyle(node);
-    return visibility === 'hidden' || (display !== 'contents' && !node.checkVisibility());
-  }
-
-  /**
    * Input: the found element and the window's height.
    * Work: see whether it, or a box around it, holds its place in the window while the page scrolls: a fixed box, or a
    * sticky box that is now at its sticking distance. A fixed box inside a transformed one scrolls with the page, and
@@ -67,6 +54,22 @@
       }
     }
     return false;
+  }
+
+  /**
+   * Input: the found element.
+   * Work: ask the page mapper whether the page shows it, scrolled to or not, by the rule that found it. Two things
+   * that rule does not read are added. Chrome's checkVisibility() finds a closed details (it is false for every
+   * display: contents element, so it is not asked there). And what is pinned to the window cannot be scrolled to when
+   * it lies wholly outside it.
+   * Output: true when there is nothing to outline.
+   */
+  function hidden(node) {
+    const seen = globalThis.ozPageCapture.screenShows(node);
+    if (!seen || (getComputedStyle(node).display !== 'contents' && !node.checkVisibility())) return true;
+    const size = windowSize();
+    return pinned(node, size.height)
+      && (seen.x + seen.width <= 0 || seen.y + seen.height <= 0 || seen.x >= size.width || seen.y >= size.height);
   }
 
   /** Input: an element. Work: read where it is drawn in the window. Output: {x, y, width, height}. */
@@ -100,17 +103,20 @@
   function show({ bindingId, label, kind }) {
     clear();
     const targets = globalThis.ozPageCapture.screenTargetNodes(bindingId);
-    if (targets.length !== 1 || hidden(targets[0].node, drawnRect(targets[0].node))) {
-      throw Object.assign(new Error('The highlighted item changed. Send the request again.'), { code: 'TARGET_CHANGED' });
-    }
+    const changed = () => Object.assign(new Error('The highlighted item changed. Send the request again.'),
+      { code: 'TARGET_CHANGED' });
+    if (targets.length !== 1) throw changed();
     const [{ element_id, node }] = targets;
     const style = globalThis.ozHelpStyle;
 
     const before = drawnRect(node), size = windowSize();
-    const scrolled = before.left < 0 || before.top < 0 || before.right > size.width || before.bottom > size.height;
+    // Also scrolled when a box inside the window cuts it off, such as a carousel or a scroll box.
+    const scrolled = !globalThis.ozPageCapture.screenShows(node, false)
+      || before.left < 0 || before.top < 0 || before.right > size.width || before.bottom > size.height;
     // Scrolling to an element with no box does nothing, so its first child is brought into view instead.
     const anchor = getComputedStyle(node).display === 'contents' ? node.firstElementChild ?? node.parentElement : node;
     if (scrolled) anchor.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    if (hidden(node)) throw changed(); // asked after scrolling, which can bring it out of a box
     const at = drawnRect(node);
     const centre = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
     // Where it is in the whole page, or in the window for an element that stays put there.
@@ -152,7 +158,7 @@
      */
     function place() {
       const target = drawnRect(node), view = windowSize();
-      if (hidden(node, target)) { clear(); return; }
+      if (hidden(node)) { clear(); return; }
       drawn = target;
       const { grow, cardGap, windowGap, pointerInset, pointerHalf, pointerEnd } = style.metrics(style.defaults.step);
       const x = target.x - grow, y = target.y - grow;
@@ -185,7 +191,7 @@
      */
     function follow() {
       const now = drawnRect(node);
-      if (hidden(node, now) || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
+      if (hidden(node) || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
       if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
     }
 

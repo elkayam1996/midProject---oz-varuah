@@ -17,7 +17,7 @@ async function load(browser) {
 // The start of every page script: an unstyled page, a binder, and small readers used by the expectations.
 const setup = `document.head.querySelectorAll('style,link').forEach(el => el.remove());
   let index, map; // built at the first bind, after the test has written its page
-  globalThis.ozPageCapture = { screenTargetNodes: id => map.targetNodes(id) };
+  globalThis.ozPageCapture = { screenTargetNodes: id => map.targetNodes(id), screenShows: (node, reach) => map.shows(node, reach) };
   const bind = (selector, intent = 'locate') => {
     index ??= ozDomMap.buildDomMap(document); map ??= ozVisibleMap.buildVisibleMap(document, index);
     const seen = map.observeVisible('find', { fullPage: true });
@@ -69,7 +69,7 @@ test('the spotlight is drawn above an open dialog, refuses a target the dialog b
 
 test('the outline follows the target on scroll, and Escape, a press on the page, or hiding or removing the target clears it',native,async()=>{
   const result=await inPage(`
-    document.body.innerHTML = '<div style="height:900px"></div><button id="go">Continue</button><div style="height:3000px"></div>';
+    document.body.innerHTML = '<div style="height:900px"></div><div id="wrap"><button id="go">Continue</button></div><div style="height:3000px"></div>';
     const button = document.querySelector('#go');
     const show = () => ozSpotlight.show({ bindingId: bind('#go').binding_id, label: 'Continue' });
     show(); scrollBy(0, 40); dispatchEvent(new Event('scroll'));
@@ -79,12 +79,18 @@ test('the outline follows the target on scroll, and Escape, a press on the page,
     show(); const press = new PointerEvent('pointerdown', { bubbles: true, cancelable: true }); button.dispatchEvent(press);
     const afterPress = ozSpotlight.status().shown, prevented = press.defaultPrevented;
     const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-    show(); button.style.display = 'none'; // no event: the highlight must notice this by itself
-    await frames(); const afterHiding = [ozSpotlight.status().shown, overlay()]; button.style.display = '';
+    // Ordinary ways a page stops showing an item, with no event: the highlight must notice each by itself.
+    const wrap = document.querySelector('#wrap'), stayed = [];
+    for (const [element, css] of [[button, 'display:none'], [wrap, 'opacity:0'], [wrap, 'max-height:0;overflow:hidden'],
+      [wrap, 'position:fixed;top:0;left:0;transform:translateX(-100%)']]) { // the last one is a closed drawer
+      show(); element.style.cssText = css; await frames();
+      if (ozSpotlight.status().shown || overlay()) stayed.push(css);
+      element.style.cssText = '';
+    }
     show(); button.remove(); // no event here either
     await frames();
-    return { follows, afterEscape, afterPress, prevented, afterHiding, afterRemoval: ozSpotlight.status().shown, left: overlay() };`);
-  assert.deepEqual(result, { follows: true, afterEscape: false, afterPress: false, prevented: false, afterHiding: [false, false],
+    return { follows, afterEscape, afterPress, prevented, stayed, afterRemoval: ozSpotlight.status().shown, left: overlay() };`);
+  assert.deepEqual(result, { follows: true, afterEscape: false, afterPress: false, prevented: false, stayed: [],
     afterRemoval: false, left: false });
 });
 

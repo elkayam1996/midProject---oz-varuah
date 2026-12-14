@@ -128,7 +128,7 @@
     beginScreenCapture: viewId => screen?.beginPixelCapture(viewId),
     endScreenCapture: viewId => screen?.endPixelCapture(viewId),
     revalidateScreenTargets: bindingId => screen?.revalidate(bindingId),
-    screenTargetNodes: bindingId => screen.targetNodes(bindingId), current, overview, inspect, stylesheetSources, identity, observeInspection,
+    screenTargetNodes: bindingId => screen.targetNodes(bindingId), screenShows: (node, reach) => screen.shows(node, reach), current, overview, inspect, stylesheetSources, identity, observeInspection,
     bindTextScaleTargets: index.bindTextScaleTargets, describeInspectedFocusTarget: index.describeInspectedFocusTarget,
     focusInspectedTarget: index.focusInspectedTarget, verifyInspectedFocusTarget: index.verifyInspectedFocusTarget,
     readInspectedText: index.readInspectedText };

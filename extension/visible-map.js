@@ -18,6 +18,9 @@
   };
   const fits = (a,b) => a.x>=b.x-0.5 && a.y>=b.y-0.5 && a.x+a.width<=b.x+b.width+0.5 && a.y+a.height<=b.y+b.height+0.5;
 
+  const everywhere = {x:-1e9,y:-1e9,width:2e9,height:2e9};
+  const meets = (boxes,clip) => boxes.some(box=>{const part=overlap(box,clip);return part.width&&part.height;});
+
   /** Input: one or more rectangles. Work: enclose them all. Output: the smallest rectangle covering them. */
   const envelope = boxes => {
     const x=Math.min(...boxes.map(box=>box.x)),y=Math.min(...boxes.map(box=>box.y));
@@ -80,9 +83,12 @@
       const bounds=documentBounds();return fullPage?{...bounds,x:bounds.x-view.scrollX,y:bounds.y-view.scrollY}:viewportRect();
     }
 
-    /** Intersect rendered document geometry with local clipping ancestors, preserving root scrolling. */
-    function clipFor(element, includeSelfOverflow=true, fullPage=false) {
-      let clip=captureRect(fullPage);
+    /** Intersect rendered document geometry with local clipping ancestors, preserving root scrolling.
+     *  With `held` ({boxes}: where an item is drawn), answer for an item the person may have to scroll to: a box they
+     *  can scroll cuts only what lies beyond its scroll distance, and from there outward that box is what has to be on
+     *  the page, so it takes the item's place in held.boxes. */
+    function clipFor(element, includeSelfOverflow=true, fullPage=false, held=null) {
+      let clip=held?everywhere:captureRect(fullPage);
       for(let node=element;node;node=node.parentElement){
         const style=view.getComputedStyle(node);
         // Accessibility-tree exclusions do not hide rendered pixels.
@@ -98,6 +104,13 @@
         if(!viewportOverflow&&(includeSelfOverflow||node!==element)&&/hidden|clip|auto|scroll/.test(style.overflowX+' '+style.overflowY)){
           const bounds=node.getBoundingClientRect();
           const box={x:bounds.x+node.clientLeft,y:bounds.y+node.clientTop,width:node.clientWidth,height:node.clientHeight};
+          const room=held&&box.width&&box.height;
+          const scrollsX=room&&/auto|scroll/.test(style.overflowX),scrollsY=room&&/auto|scroll/.test(style.overflowY);
+          // Its content lies up to the scroll distance away, on either side: right-to-left and reversed boxes scroll
+          // to negative positions. The scale turns the box's own pixels into window pixels.
+          const scale=bounds.width/node.offsetWidth||1;
+          if(scrollsX){const far=node.scrollWidth-node.clientWidth;box.x-=(node.scrollLeft+far)*scale;box.width=(box.width+2*far)*scale;}
+          if(scrollsY){const far=node.scrollHeight-node.clientHeight;box.y-=(node.scrollTop+far)*scale;box.height=(box.height+2*far)*scale;}
           if(/hidden|clip|auto|scroll/.test(style.overflowX)){
             const x=Math.max(clip.x,box.x),right=Math.min(clip.x+clip.width,box.x+box.width);
             clip={...clip,x,width:Math.max(0,right-x)};
@@ -106,9 +119,42 @@
             const y=Math.max(clip.y,box.y),bottom=Math.min(clip.y+clip.height,box.y+box.height);
             clip={...clip,y,height:Math.max(0,bottom-y)};
           }
+          if(scrollsX||scrollsY){
+            if(!meets(held.boxes,clip))return null;
+            held.boxes=[rect(bounds)];clip=everywhere;
+          }
         }
       }
+      if(held)clip=overlap(clip,captureRect(fullPage));
       return clip.width&&clip.height?clip:null;
+    }
+
+    /** Input: an element, the rectangles it is drawn in, and `reach` as for shows().
+     *  Work: apply clipFor to them. Output: the rectangle that has to be on the page, or null. */
+    function shownAt(element, rects, reach) {
+      const held={boxes:rects.map(rect).filter(box=>box.width&&box.height)};
+      const clip=clipFor(element,false,reach,reach?held:null);
+      return clip&&meets(held.boxes,clip)?envelope(held.boxes):null;
+    }
+
+    /** Input: an element of the page, and `reach`: true to count what the person can scroll to, false for the window
+     *  as it is now.
+     *  Work: say whether the page shows it, by observation's own clipping rule. An element with display: contents is
+     *  drawn by its text and its children.
+     *  Output: the rectangle that has to be on the page for it to be seen (the element, or the outermost scroll box
+     *  holding it), or null when the page does not show it. */
+    function shows(element, reach=true) {
+      if(view.getComputedStyle(element).display!=='contents')return shownAt(element,[...element.getClientRects()],reach);
+      for(const child of element.childNodes){
+        let found=null;
+        if(child.nodeType===1)found=shows(child,reach);
+        else if(child.nodeType===3&&child.textContent.trim()){
+          const range=document.createRange();range.selectNodeContents(child);
+          found=shownAt(element,[...range.getClientRects()],reach);
+        }
+        if(found)return found;
+      }
+      return null;
     }
 
     /** Recognize empty hit areas with no paint; this does not authorize pointer activation through them. */
@@ -552,7 +598,7 @@
       const binding=revalidate(bindingId,true);
       return binding.targets.map(target=>({element_id:target.element_id,node:active.records.get(target.element_id).element}));
     }
-    return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,targetNodes,beginPixelCapture,endPixelCapture};
+    return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,targetNodes,shows,beginPixelCapture,endPixelCapture};
   }
   globalThis.ozVisibleMap={buildVisibleMap};
 })();
