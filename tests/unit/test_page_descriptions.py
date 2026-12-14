@@ -102,6 +102,50 @@ class DescribePageTests(unittest.TestCase):
         self.assertEqual(plain_text(lines).splitlines()[0], 'There is a message on the page.')
         self.assertIsNone(lines[0].items[0].name)
 
+    def test_only_real_messages_are_accepted_and_refused_ones_leave_ordinary_controls(self):
+        control = element('a', 'control', 'Accept', role='button', group_id='doc:m')
+        cases = [  # (group fields, becomes a message line, its sentence)
+            (dict(label='tp-yt-paper-dialog', label_complete=False), False, None),
+            (dict(label='fieldset', label_complete=False), False, None),
+            (dict(label='main', role='main', label_complete=False), False, None),
+            (dict(label='Site menu', role='navigation', label_complete=True), False, None),
+            (dict(label='dialog', role='dialog', label_complete=False), True, 'There is a message on the page.'),
+            (dict(label='status', role='alert', label_complete=False), True, 'There is a message on the page.'),
+            (dict(label='Cookie settings', role='region', label_complete=True), True, 'There is a message on the page: “Cookie settings”.'),
+            (dict(label='Cookie settings', label_complete=True), True, 'There is a message on the page: “Cookie settings”.'),
+        ]
+        for fields, accepted, sentence in cases:
+            with self.subTest(fields=fields):
+                observed = page(element('m', 'group', fields.pop('label'), **fields), control)
+                lines, picked, dropped = describe_page(decision(message_id='doc:m', control_ids=['doc:a']), observed, 'en')
+                parts = [line.part for line in lines]
+                self.assertEqual('message' in parts, accepted)
+                self.assertEqual('message_controls' in parts, accepted)
+                self.assertEqual('controls' in parts, not accepted)
+                self.assertEqual(dropped, 0 if accepted else 1)
+                if accepted: self.assertEqual(plain_text(lines).splitlines()[0], sentence)
+
+    def test_an_unlabelled_group_has_no_name(self):
+        for label in ('tp-yt-paper-dialog', 'fieldset', 'region'):
+            group = page(element('m', 'group', label, label_complete=False)).elements[-1]
+            self.assertIsNone(usable_name(group))
+        self.assertEqual(usable_name(page(element('m', 'group', 'Cookie settings')).elements[-1]), '“Cookie settings”')
+
+    def test_names_that_only_look_like_code_are_kept_or_dropped_correctly(self):
+        for label in ('covid-19', 'top-10', 'macOS', 'openHAB', 'iPhone', 'COVID-19', 'e-mail'):
+            with self.subTest(label=label):
+                self.assertEqual(usable_name(page(element('c', 'text', label)).elements[-1]), f'“{label}”')
+        for label in ('nav-item_2', 'headerNavItem', 'foo()', 'btnSubmit__x'):
+            with self.subTest(label=label):
+                self.assertIsNone(usable_name(page(element('c', 'text', label)).elements[-1]))
+
+    def test_a_cut_on_a_word_boundary_keeps_the_last_whole_word(self):
+        first = 'a' * 109
+        for text, expected in ((first + ' tail words', first + '…'), ('b' * 50 + ' ' + 'c' * 59 + ' tail', 'b' * 50 + ' ' + 'c' * 59 + '…'),
+                               ('b' * 50 + ' ' + 'c' * 70, 'b' * 50 + '…')):
+            with self.subTest(text=text[-12:]):
+                self.assertEqual(usable_name(page(element('c', 'text', text)).elements[-1]), f'“{expected}”')
+
     def test_controls_outside_a_dropped_message_are_plain_controls(self):
         chosen = decision(message_id='doc:invented', control_ids=['doc:a'])
         lines, _, _ = describe_page(chosen, self.message_page(), 'en')

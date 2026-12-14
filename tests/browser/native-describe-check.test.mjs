@@ -153,3 +153,24 @@ test('a combobox reports only how it is typed into, never its value',{skip,timeo
     assert.ok(!JSON.stringify(seen).includes('PRIVATE_'),'no field value reaches the map');
   }finally{await browser.close();}
 });
+
+test('a group is named only by its aria-label, and native landmarks and dialogs report their implied role',{skip,timeout:90_000},async()=>{
+  const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+  try{
+    await loadMaps(browser);
+    await resize(browser,800,600);
+    const seen=await observe(browser,'<main><dialog open id="d"><p>Dialog words</p></dialog>'
+      +'<fieldset><p>Fieldset words</p><p>More words</p></fieldset>'
+      +'<tp-yt-paper-dialog><p>Custom words</p><p>Other words</p></tp-yt-paper-dialog>'
+      +'<section aria-label="Cookie settings"><p>Section words</p><p>More section</p></section>'
+      +'<div role="alertdialog"><p>Alert words</p><p>Other alert</p></div><nav aria-label="Site menu"><a href="#a">Home</a></nav></main>');
+    const group=(inner)=>seen.elements.find(item=>item.kind==='group'&&seen.elements.some(other=>other.group_id===item.element_id&&other.label.startsWith(inner)));
+    const dialog=group('Dialog words'),fieldset=group('Fieldset words'),custom=group('Custom words'),section=group('Section words'),alert=group('Alert words');
+    for(const unnamed of [dialog,fieldset,custom,alert])assert.equal(unnamed.label_complete,false,unnamed.label);
+    assert.equal(section.label_complete,true);assert.equal(section.label,'Cookie settings');
+    assert.equal(dialog.role,'dialog');assert.equal(alert.role,'alertdialog');assert.equal(fieldset.role,undefined);
+    assert.equal(seen.elements.find(item=>item.kind==='group'&&item.label==='main'||item.role==='main')?.role,'main');
+    assert.equal(seen.elements.find(item=>item.label==='Site menu')?.role,'navigation');
+    assert.equal(seen.elements.find(item=>item.label==='Site menu').label_complete,true);
+  }finally{await browser.close();}
+});

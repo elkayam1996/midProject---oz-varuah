@@ -31,9 +31,11 @@ WORDS = {
 TYPE_WORDS = {'div', 'span', 'section', 'header', 'footer', 'main', 'nav', 'navigation', 'region', 'article', 'ul', 'ol',
               'li', 'link', 'button', 'complementary', 'banner', 'aside', 'form', 'group', 'dialog', 'heading', 'list',
               'listitem', 'img', 'table', 'contentinfo'}
+MESSAGE_ROLES = {'dialog', 'alertdialog', 'alert', 'status'}
+LANDMARK_ROLES = {'main', 'navigation', 'banner', 'contentinfo', 'search', 'form'}
 CSS_MEASURE = re.compile(r'^-?\d*\.?\d+(?:px|rem|em|%|vh|vw|pt|ch)$', re.I)
-# One token (no spaces) that looks like a code identifier: has an underscore, ends in -digits, or is camelCase.
-IDENTIFIER = re.compile(r'^(?=[A-Za-z0-9_-]+$)(?:.*_.*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d+|[a-z]{3,}[A-Z].*)$')
+# One token (no spaces) that looks like a code identifier: has an underscore or is camelCase with two or more words.
+IDENTIFIER = re.compile(r'^(?:[A-Za-z0-9-]*_[A-Za-z0-9_-]*|[a-z]+(?:[A-Z][a-z0-9]+){2,})$')
 # Whole label is markup, a CSS rule or declarations, or a JavaScript statement or call.
 CODE = [re.compile(pattern, re.S) for pattern in (
     r'^\s*<.*>\s*$',
@@ -67,16 +69,31 @@ def _inside(issued, item, group_id):
     return False
 
 
+def is_message(group):
+    """Input: a picked group. Work: accept a dialog, alert or status role, or a group with a real name that is
+    not one of the page's own landmarks. Output: True if it can be called a message on the page."""
+    if group.role in MESSAGE_ROLES:
+        return True
+    return group.label_complete and group.role not in LANDMARK_ROLES
+
+
 def usable_name(item):
     """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
     measurement, an identifier-like token or code; cut a long label at a word boundary and mark cut or
     incomplete text with an ellipsis. Output: the name inside curly quotes, or None if it is unusable."""
     text = ' '.join(item.label.split())
+    # A group's label is a name only when the page gave it one; otherwise it is a tag or role descriptor.
+    if item.kind == 'group' and not item.label_complete:
+        return None
     if (not text or text.casefold() in TYPE_WORDS or CSS_MEASURE.match(text) or IDENTIFIER.match(text)
             or any(pattern.match(text) for pattern in CODE)):
         return None
     if len(text) > MAX_NAME:
-        text = (text[:MAX_NAME].rsplit(' ', 1)[0] if ' ' in text[:MAX_NAME] else text[:MAX_NAME]) + '…'
+        head = text[:MAX_NAME]
+        # Cut back to the last whole word, unless the cut already falls exactly between two words.
+        if text[MAX_NAME] != ' ' and ' ' in head:
+            head = head.rsplit(' ', 1)[0]
+        text = head.rstrip() + '…'
     elif not item.label_complete:
         text += '…'
     return f'“{text}”'
@@ -103,6 +120,8 @@ def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObserv
         return item
 
     message = pick(decision.message_id, ('group',)) if decision.message_id else None
+    if message and not is_message(message):
+        message = None
     outside = lambda item: item is not None and not (message and _inside(issued, item, message.element_id))
     main = pick(decision.main_id, ('heading', 'text')) if decision.main_id else None
     main = main if outside(main) and usable_name(main) else None

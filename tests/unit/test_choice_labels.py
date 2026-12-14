@@ -99,3 +99,13 @@ class ChoiceContinuationTests(unittest.IsolatedAsyncioTestCase):
             pending = await workflow.answer(original.request_id, answer)
         self.assertEqual(pending.target_ids, ['doc:article-2'])
         self.assertEqual(json.loads(provider.await_args.args[2])['chosen_choice_id'], 'doc:article-2')
+
+
+class UnlabelledGroupTests(unittest.TestCase):
+    def test_an_unlabelled_group_never_shows_its_tag_or_role_as_a_name(self):
+        from services.agent.choice_labels import _observed_name
+        for label in ('tp-yt-paper-dialog', 'fieldset', 'something-odd'):
+            group = observation([fact('g', 'group', label, 4, 6, label_complete=False)]).elements[0]
+            self.assertEqual(_observed_name(group), '')
+        named = observation([fact('g', 'group', 'Cookie settings', 4, 6)]).elements[0]
+        self.assertEqual(_observed_name(named), 'Cookie settings')

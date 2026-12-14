@@ -401,7 +401,7 @@ choice IDs. Write one short question in the user's language that someone could a
 listening to the page. Refer to real article titles, section headings, and recognizable control names.
 If a name is unavailable, ask about purpose or a plain page location. The choice buttons carry the
 observed names separately. Leave selectors, tag names, CSS, internal IDs and pixel coordinates out of the question.
-For controls with label_complete=false the label is only a role descriptor, not observed name text;
+For controls and groups with label_complete=false the label is only a role or tag descriptor, not observed name text;
 their presence is known but exact named focus may remain unavailable. Clarify rather than guessing a name from a masked value.
 Do not choose a hidden duplicate or a surrounding headline instead of the sentence.
 For descriptions do not write the description; choose observed element IDs only, and the service checks

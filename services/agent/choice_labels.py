@@ -36,7 +36,7 @@ _FALLBACK_NAMES = {
 
 def _observed_name(item: VisibleElement) -> str:
     """Return a short excerpt of usable observed text, excluding selectors and tag descriptors."""
-    if item.visibility not in ('visible', 'partial') or (item.kind == 'control' and not item.label_complete):
+    if item.visibility not in ('visible', 'partial') or (item.kind in ('control', 'group') and not item.label_complete):
         return ''
     name = ' '.join(item.label.split())
     if _CODE_LABEL.search(name) or (item.kind == 'group' and (

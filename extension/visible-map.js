@@ -9,6 +9,7 @@
   const protectedSelector = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])';
   const ignoredSelector = 'script,style,template,noscript,svg,textarea,select,[contenteditable]:not([contenteditable="false"])';
   const LIMIT = 2000;
+  const landmarkRoles = {dialog:'dialog',main:'main',nav:'navigation',header:'banner',footer:'contentinfo',form:'form',aside:'complementary'};
   const rect = ({x,y,width,height}) => ({x,y,width,height});
   const compact = value => String(value ?? '').replace(/\s+/g,' ').trim();
   const overlap = (a,b) => {
@@ -197,7 +198,7 @@
       }
       const visible=boxes.map(box=>overlap(box,clip)).filter(box=>box.width&&box.height);
       if(!visible.length)return null;
-      const role=domIndex.screenRole(element);
+      let role=domIndex.screenRole(element);
       const kind=element.matches(headingSelector)?'heading':element.matches(controlSelector)?'control'
         :element.matches(groupSelector)||boxless||inferredGroup||(fullPage&&element.matches(pageGroupSelector))?'group':element.localName==='img'?'media':'text';
       let label, labelComplete=true, painted=descendantPaint??visible;
@@ -207,7 +208,11 @@
         labelComplete=name.status==='named';
         // Image/icon-only controls may have a safe accessible name but no visible text.
       }else if(kind==='group'){
-        label=element.getAttribute('aria-label')||element.getAttribute('role')||element.localName;
+        // A group's own tag or role is only a descriptor: its name is complete only when the page gave it an aria-label.
+        const named=compact(element.getAttribute('aria-label'));
+        label=named||element.getAttribute('role')||element.localName;labelComplete=Boolean(named);
+        // A native landmark or dialog has no authored role; report the one it implies so a description can tell them apart.
+        role??=landmarkRoles[element.localName]??null;
       }else if(kind==='media')label=element.getAttribute('alt');
       else{const content=visibleText(element,clip,fullPage);label=content.text;labelComplete=content.complete;painted=content.painted;}
       if(!compact(label))return null;
