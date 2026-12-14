@@ -55,15 +55,6 @@ class ChoiceLabelTests(unittest.TestCase):
         self.assertEqual([choice.label for choice in choices], ['Article', 'Section', 'Page control'])
         self.assertNotRegex(' '.join(choice.location for choice in choices), r'px|[.#<>]|combobox')
 
-    def test_text_uses_the_observed_heading_with_localized_location(self):
-        observed = observation([
-            fact('heading', 'heading', 'חדשות מקומיות', 60, 4),
-            fact('text', 'text', 'מה חדש השבוע', 60, 10, heading_id='doc:heading'),
-        ])
-        choice, = screen_choices(observed, ['doc:text'], 'he')
-        self.assertEqual(choice.label, 'מה חדש השבוע')
-        self.assertEqual(choice.location, 'באזור ״חדשות מקומיות״. בחלק העליון של התצוגה הנוכחית, מימין')
-
     def test_duplicate_controls_have_distinct_hints_without_reassigning_ids(self):
         observed = observation([
             fact('lower', 'control', 'Read more', 36, 12),

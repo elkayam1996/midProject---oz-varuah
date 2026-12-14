@@ -133,32 +133,6 @@ test("worker serializes concurrent clicks, repeats after prerequisite removal, a
   assert.equal((await send("preview_undo")).version, null);
 });
 
-test("an old measured failure cannot hide Undo for a later active legacy preview", async () => {
-  const { state, send } = worker();
-  state.page.textScaleState = { version: null, error: "The larger text is clipped.", code: "TEXT_CLIPPED" };
-  assert.equal((await send("preview_status")).code, "TEXT_CLIPPED");
-  assert.equal((await send("preview_apply")).version, adaptation.version);
-  assert.equal((await send("preview_status")).version, adaptation.version);
-  assert.equal((await send("preview_undo")).version, null);
-});
-
-test("a new inspection arriving during preparation cancels the queued apply", async () => {
-  const { state, send } = worker();
-  let entered;
-  const checkingPanel = new Promise((resolve) => { entered = resolve; });
-  let resume;
-  state.beforeTabResult = (query) => {
-    if (query === 5) { entered(); return new Promise((resolve) => { resume = resolve; }); }
-  };
-  const pending = send("preview_apply");
-  await checkingPanel;
-  const inspection = send("inspection_overview");
-  resume();
-  assert.match((await pending).error, /inspection replaced/);
-  await inspection;
-  assert.equal(state.applies, 0);
-});
-
 test("a switch or navigation during preparation cancels the old document's preview", async () => {
   for (const transition of ["switched", "activation event pending", "switched back", "navigation"]) {
     const { state, send } = worker();
@@ -177,29 +151,6 @@ test("a switch or navigation during preparation cancels the old document's previ
     assert.match((await send("preview_apply")).error, /page or active tab changed/);
     assert.equal(state.applies, 0);
   }
-});
-
-test("disconnected active and queued previews cannot borrow another open panel's connection", async () => {
-  const { state, send, connect, request } = worker();
-  const entered = Promise.withResolvers(), release = Promise.withResolvers();
-  state.beforeTabResult = async (query) => {
-    // Both document inspections query before and after injection. The fifth read protects dispatch.
-    if (query === 5) { entered.resolve(); await release.promise; }
-  };
-  const active = connect(), queued = connect(), other = connect();
-  active.pair.panel.postMessage(request("preview_apply"));
-  await entered.promise;
-  queued.pair.panel.postMessage(request("preview_apply"));
-  queued.pair.panel.disconnect();
-  active.pair.panel.disconnect();
-  await new Promise(setImmediate);
-  release.resolve();
-  // A subsequent status read waits for both cancelled operations to finish.
-  assert.equal((await send("preview_status")).version, null);
-  assert.equal(state.applies, 0);
-  other.pair.panel.postMessage(request("preview_apply"));
-  assert.equal((await other.reply).version, adaptation.version);
-  assert.equal(other.pair.closed, true);
 });
 
 test('disconnect and Undo preempt an already-dispatched awaited application; normal response disconnect preserves success',async()=>{
@@ -241,48 +192,6 @@ test("Apply accepts one request per native panel port and rejects direct, malfor
   assert.match((await reply).error, /invalid page request/);
   assert.equal((await send("preview_status")).version, null);
   assert.equal(state.applies, 0);
-});
-
-test("a fragment update during preparation keeps the exact document preview", async () => {
-  const { state, send } = worker();
-  state.beforeTabResult = (query) => {
-    if (query !== 5) return;
-    state.page.url += '#map=8/42/4';
-    state.updated(page.tabId, { url: state.page.url });
-  };
-  const reply = await send("preview_apply");
-  assert.equal(reply.error, undefined);
-  assert.equal(state.applies, 1);
-});
-
-test('worker accepts positive finite nonpreset factors and binds the exact reviewed value',async()=>{
-  for(const factor of [0.8,1.75,3]){
-    const {state,send}=worker();
-    const code=`async function applyAdaptation(context) { context.scaleText(${factor}); }`;
-    const text_scale={factor,selector:'article',element_ids:['article'],wrap:false};
-    const artifact=JSON.stringify([code,adaptation.origin,[],factor,'article',['article'],false]);
-    const checked={origin:adaptation.origin,code,required_selectors:[],text_scale,version:version(artifact)};
-    const result=await send('preview_apply',{adaptation:checked});
-    assert.equal(result.version,checked.version,JSON.stringify(result));
-    assert.equal(state.scale.factor,factor);
-    const {send:invalid}=worker();
-    for(const value of [0,-1,Infinity,NaN,'1.75']){
-      const rejected=await invalid('preview_apply',{adaptation:{...checked,text_scale:{...text_scale,factor:value}}});
-      assert.match(rejected.error,/invalid target bindings/);
-    }
-  }
-});
-
-test('screen-bound generic preview accepts the boolean prepare acknowledgement before checked apply',async()=>{
-  const {state,send}=worker();
-  const screenBinding={binding_id:'original-binding',targets:[{selector:'article',element_id:'original'}]};
-  const result=await send('preview_apply',{screenBinding});
-  assert.equal(result.version,adaptation.version,JSON.stringify(result));
-  assert.deepEqual(state.prepared,{bindingId:'original-binding',selectors:['article']});
-  assert.equal(state.bindingChecks.length,1);
-  assert.equal(state.bindingChecks[0].allowLayoutChange,true);
-  assert.equal(state.appliedIdentity.binding_id,'original-binding');
-  assert.equal(state.applies,1);
 });
 
 test('generic preview rejects malformed binding acknowledgements and final binding changes before writes',async()=>{

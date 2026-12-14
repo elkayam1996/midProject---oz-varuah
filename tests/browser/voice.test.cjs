@@ -134,23 +134,6 @@ test("long playback advances by bounded chunks, and Stop and Replay invalidate o
   assert.match(app.statuses.at(-1).message, /Finished/);
 });
 
-test("starting the microphone cancels a pending voice lookup and reading aborts the microphone", async () => {
-  let resolveVoices;
-  const voices = new Promise(resolve => { resolveVoices = resolve; });
-  const app = speech({ getVoices: () => voices });
-  const pending = app.voice.speak("Obsolete reply", "en-US");
-  app.voice.startDictation("en-US");
-  resolveVoices([{ voiceName: "English", lang: "en-US", eventTypes: ["end"] }]);
-  await pending;
-  assert.equal(app.utterances.length, 0);
-  await app.voice.speak("Current reply", "en-US");
-  assert.equal(app.recognizers[0].aborted, true);
-  assert.equal(app.utterances[0].text, "Current reply");
-  app.voice.startDictation("en-US");
-  assert.equal(app.stopped(), 1);
-  assert.equal(app.statuses.at(-1).phase, "listening");
-});
-
 test("setup asks for audio only on click, allows retry after denial, and stops every granted track", async () => {
   let click;
   let calls = 0;

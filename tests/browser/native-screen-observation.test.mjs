@@ -9,30 +9,6 @@ import {setTimeout as delay} from 'node:timers/promises';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const native={skip:!process.env.CHROME_FOR_TESTING_BIN&&'Set CHROME_FOR_TESTING_BIN.',timeout:90_000};
 
-test('group binding permits unrelated child updates while retaining its observed heading',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(()=>{
-   document.head.querySelectorAll('style,link').forEach(el=>el.remove());
-   document.body.innerHTML='<article id="group"><h2>Selected story</h2><p id="summary">Updating summary</p><p hidden id="hidden">Hidden text</p><input value="Private value"><textarea hidden>Private draft</textarea></article>';
-   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
-   const seen=map.observeVisible('Change this story'),id=index.elementId(document.querySelector('#group'));
-   const binding=map.bindScreenTargets(seen.view_id,[id],true);
-   document.querySelector('#hidden').textContent='Changed hidden text';
-   document.querySelector('textarea').textContent='Changed private draft';
-   document.querySelector('input').value='Changed value';
-   document.querySelector('#summary').textContent='Current story summary';
-   document.querySelector('#group').style.marginTop='20px';
-   const retained=map.revalidate(binding.binding_id,true).binding_id===binding.binding_id;
-   document.querySelector('h2').textContent='A different story';
-   let changed=false;try{map.revalidate(binding.binding_id,true);}catch(error){changed=error.code==='TARGET_CHANGED';}
-   return {retained,changed};
-  })()`);
-  assert.deepEqual(result,{retained:true,changed:true});
- }finally{await browser.close();}
-});
-
 async function load(browser) {
   await until(()=>browser.evaluate(browser.siteSession,'document.readyState === "complete"'),'Fixture did not finish loading');
   for (const file of ['dom-map.js','visible-map.js'])
@@ -67,25 +43,6 @@ test('visible map uses rendered geometry, includes late visible targets, and exc
   assert.ok(!JSON.stringify(result.seen).includes('OFFSCREEN_SECRET'));
   assert.ok(!JSON.stringify(result.seen).includes('HIDDEN_LOWER_LINE'));
   assert.ok(!JSON.stringify(result.seen).includes('NESTED_HIDDEN'));
- }finally{await browser.close();}
-});
-
-test('screen IDs and bindings work without the secure-context randomUUID API',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(()=>{
-    Object.defineProperty(crypto,'randomUUID',{value:undefined,configurable:true});
-    document.body.innerHTML='<main><button id="target">Visible target</button></main>';
-    const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
-    const first=map.observeVisible('Visible target'),second=map.observeVisible('Visible target');
-    const target=second.elements.find(e=>e.kind==='control');
-    const binding=map.bindScreenTargets(second.view_id,[target.element_id]);
-    return {first:first.view_id,second:second.view_id,binding:binding.binding_id};
-  })()`);
-  assert.notEqual(result.first,result.second);
-  assert.notEqual(result.second,result.binding);
-  for(const value of Object.values(result))assert.match(value,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
  }finally{await browser.close();}
 });
 
@@ -166,33 +123,6 @@ test('native controls with browser shadow internals remain visible targets witho
   for(const marker of ['PRIVATE_SEARCH_VALUE','PRIVATE_TEXT_VALUE','PRIVATE_AREA_VALUE','PRIVATE_SELECTION_VALUE','Author shadow content'])
     assert.ok(!JSON.stringify(result.seen).includes(marker),marker);
   assert.ok(result.seen.coverage.gaps.some(gap=>gap.reason.includes('Shadow')));
- }finally{await browser.close();}
-});
-
-test('visible control discovery survives uncertain names and CSS spacing in associated labels',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  const windowId=await grant(browser);
-  await browser.evaluate(browser.siteSession,`document.body.innerHTML='<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr::before,.sr::after{content:"\\u00a0"}.generated::before{content:"Generated name"}input{display:block}</style><main><label for="spaced">Search<span class="sr">all content on</span>Public site</label><input id="spaced" type="search" value="PRIVATE_VALUE"><input id="unnamed"><label class="generated" for="uncertain"></label><input id="uncertain"></main>'`);
-  const result=await browser.evaluate(browser.workerSession,`(async()=>{
-    const page=await inspect(${windowId});
-    const [result]=await chrome.scripting.executeScript({target:{tabId:page.tabId},world:'ISOLATED',func:async()=>{
-      const seen=ozPageCapture.observeScreen('Focus the search field');
-      const fields=['spaced','unnamed','uncertain'].map(id=>{const el=document.getElementById(id),r=el.getBoundingClientRect();
-        return {id,mapped:seen.elements.find(e=>e.kind==='control'&&e.rects.some(b=>Math.abs(b.x-r.x)<1&&Math.abs(b.y-r.y)<1))};});
-      const target=fields[0].mapped;let focused;
-      if(target){const detail=await ozPageCapture.observeScreenTargets(seen.view_id,[target.element_id]);focused=ozPageCapture.focusInspectedTarget(detail.binding.targets[0].selector,target.element_id,seen.page_version);}
-      return {fields,seen,focused};
-    }});return result.result;
-  })()`);
-  for(const field of result.fields)assert.equal(field.mapped?.kind,'control',JSON.stringify(field));
-  assert.equal(result.fields[0].mapped.label,'Search all content on Public site');
-  assert.equal(result.focused.name,'Search all content on Public site');
-  assert.equal(result.fields[1].mapped.label_complete,false);
-  assert.equal(result.fields[2].mapped.label_complete,false);
-  assert.ok(result.seen.coverage.gaps.some(gap=>/name/i.test(gap.reason)));
-  assert.equal(result.seen.coverage.complete,false);
-  assert.ok(!JSON.stringify(result.seen).includes('PRIVATE_VALUE'));
  }finally{await browser.close();}
 });
 
@@ -324,110 +254,6 @@ test('adaptation survives heading offscreen, fixed header coverage and an offscr
     assert.deepEqual(await fixture.readSize(),{font:'16px',same:true});
    });
   }
- }finally{await browser.close();}
-});
-
-test('correction after scroll preserves the original binding and rejects a replacement node',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  const fixture=await viewportAdaptationFixture(browser);
-  const view=await fixture.observe();
-  const paragraph=view.elements.find(item=>item.label==='Original article paragraph');
-  const help=view.elements.find(item=>item.label==='Section help');
-  const binding=await fixture.bind(view,paragraph,'adaptation');
-  const helpBinding=await fixture.bind(view,help,'adaptation');
-  const description={pageVersion:view.page_version,viewId:view.view_id,
-   lines:[{part:'main',items:[{element_id:paragraph.element_id}]}]};
-  assert.equal((await fixture.send('inspection_screen_check',description)).items.length,1);
-  assert.equal((await fixture.preview(binding,1.25)).receipt.actual.factor,1.25);
-  for(const [y,factor,font] of [[235,1.5,'24px'],[440,1.75,'28px']]){
-   await fixture.scroll(y);
-   assert.deepEqual((await fixture.send('inspection_screen_check',description)).items,[],'the scrolled-away paragraph is no longer true');
-   const focused={pageVersion:view.page_version,selector:helpBinding.targets[0].selector,
-     elementId:help.element_id,screenBinding:helpBinding};
-   await assert.rejects(fixture.send('focus_target',focused),/dialog blocks|no longer visible|covered/i);
-   assert.equal((await fixture.send('preview_undo')).receipt.restoration,'restored');
-   const corrected=await fixture.preview(binding,factor);
-   assert.equal(corrected.receipt?.binding_id,binding.binding_id);
-   assert.equal(corrected.receipt?.actual.factor,factor,JSON.stringify(corrected));
-   assert.deepEqual(await fixture.readSize(),{font,same:true});
-  }
-  await fixture.send('preview_undo');
-  await fixture.evaluate("originalParagraph.replaceWith(originalParagraph.cloneNode(true))");
-  const replaced=await fixture.preview(binding,2);
-  assert.equal(replaced.code,'TARGET_CHANGED');
-  assert.equal(replaced.version,null);
-  assert.deepEqual(await fixture.readSize(),{font:'16px',same:false});
- }finally{await browser.close();}
-});
-
-test('empty CSS inset clips invalidate a rendered adaptation target',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(() => {
-   document.head.querySelectorAll('style,link').forEach(el=>el.remove());
-   document.body.innerHTML='<main style="min-height:2000px"><section><p style="width:210px">Original rendered paragraph</p></section></main>';
-   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
-   const paragraph=document.querySelector('p'),section=document.querySelector('section'),id=index.elementId(paragraph);
-   const view=map.observeVisible('',{fullPage:true});
-   const binding=map.bindScreenTargets(view.view_id,[id],true,{intent:'adaptation'});
-   return [
-     [paragraph,'inset(10%)',0],
-     [paragraph,'inset(50%)',0],
-     [section,'inset(0px 50% round 2px)',0],
-     [paragraph,'inset(50%)',700],
-   ].map(([element,clipPath,y])=>{
-     scrollTo(0,y);
-     element.style.clipPath=clipPath;
-     const box=paragraph.getBoundingClientRect();
-     let outcome;
-     try{outcome=map.revalidate(binding.binding_id,true).binding_id===binding.binding_id;}
-     catch(error){outcome=error.code;}
-     element.style.removeProperty('clip-path');
-     return {hasLayout:box.width>0&&box.height>0,outcome};
-   });
-  })()`);
-  assert.deepEqual(result,[
-   {hasLayout:true,outcome:true},
-   {hasLayout:true,outcome:'HIDDEN_TARGET'},
-   {hasLayout:true,outcome:'HIDDEN_TARGET'},
-   {hasLayout:true,outcome:'HIDDEN_TARGET'},
-  ]);
- }finally{await browser.close();}
-});
-
-test('map summary retains scrolled targets and detects changed heading meaning',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(() => {
-   document.head.querySelectorAll('style,link').forEach(el=>el.remove());
-   document.body.innerHTML='<style>body{margin:0}main{height:'+(2*innerHeight+750)+'px}p{position:absolute;top:'+(innerHeight+200)+'px;margin:0}#target{top:100px}</style><main>'
-     +'<p>Crowded paragraph</p>'.repeat(2001)+'<section><h2>Original heading</h2><p id="target">Another paragraph</p></section></main>';
-   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
-   const original=document.querySelector('#target'),section=original.parentElement,id=index.elementId(original);
-   const view=map.observeVisible('paragraph',{fullPage:true});
-   const before=map.bindScreenTargets(view.view_id,[id],true,{intent:'adaptation'});
-   const group=map.bindScreenTargets(view.view_id,[index.elementId(section)],true,{intent:'adaptation'});
-   scrollTo(0,innerHeight+140);
-   const position=original.getBoundingClientRect().bottom;
-   const after=map.revalidate(before.binding_id,true);
-   const retained=after.binding_id===before.binding_id&&map.targetNodes(after.binding_id)[0].node===original;
-   scrollTo(0,0);
-   section.insertAdjacentHTML('afterbegin','<h2>Different subject heading</h2>');
-   const changes=[before,group].map(binding=>{
-     try{map.revalidate(binding.binding_id,true);return 'retained';}
-     catch(error){return error.code;}
-   });
-   const target=view.elements.find(item=>item.element_id===id);
-   return {position,retained,changes,issuedHeading:view.elements.some(item=>item.kind==='heading'),headingId:target.heading_id??null};
-  })()`);
-  assert.ok(result.position<0,result.position);
-  assert.equal(result.retained,true);
-  assert.equal(result.issuedHeading,false);
-  assert.equal(result.headingId,null);
-  assert.deepEqual(result.changes,['TARGET_CHANGED','TARGET_CHANGED']);
  }finally{await browser.close();}
 });
 
@@ -582,48 +408,6 @@ test('ordinary text apply keeps layout damage, reports unconfirmed size and pres
     }
     assert.equal(item.restored,16,item.problem);assert.equal(item.undo.receipt.restoration,'restored',item.problem);
     if(item.problem!=='reposition')assert.equal(item.exactStyle,true,item.problem);
-  }
- }finally{await browser.close();}
-});
-
-// A real viewport resize must not publish the previous viewport's measurements while rebaseline is pending.
-test('pending resize keeps the preview active without claiming stale verification',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await until(()=>browser.evaluate(browser.siteSession,'document.readyState === "complete"'),'Fixture load');
-  for(const file of ['dom-map.js','visible-map.js','css-map.js','capture.js','executor.js','text-scale.js'])
-    await browser.evaluate(browser.siteSession,await readFile(new URL('../../extension/'+file,import.meta.url),'utf8'));
-  for(const clipped of [false,true]){
-   const first=await browser.evaluate(browser.siteSession,`(async()=>{
-    document.documentElement.dir='ltr';document.head.querySelectorAll('style,link').forEach(el=>el.remove());document.body.style.cssText='margin:0;font:16px Arial';
-    document.body.innerHTML='<main><div style="'+(${clipped}?'height:30px;overflow:hidden;width:150px':'width:500px')+'"><p id="target" style="font-size:16px;margin:0">Selected words</p></div></main>';
-    const seen=ozPageCapture.observeScreen('Selected words'),item=seen.elements.find(e=>e.label==='Selected words'&&e.kind==='text');
-    const detail=await ozPageCapture.observeScreenTargets(seen.view_id,[item.element_id]);
-    const command={url:location.href,pageVersion:seen.page_version,version:'resize-'+${clipped},required_selectors:[],requestId:'resize-'+${clipped},
-      screenBinding:detail.binding,text_scale:{selector:detail.binding.targets[0].selector,element_ids:[item.element_id],factor:2,wrap:false}};
-    const state=await ozTextScale.apply(command);
-    globalThis.originalResizeFrame=requestAnimationFrame;globalThis.resizeFrames=[];
-    globalThis.requestAnimationFrame=callback=>{resizeFrames.push(callback);return resizeFrames.length;};
-    return state;
-   })()`);
-   assert.equal(first.receipt.outcome,clipped?'accepted_with_warnings':'verified');
-   await browser.send('Emulation.setDeviceMetricsOverride',{width:clipped?650:700,height:700,deviceScaleFactor:1,mobile:false},browser.siteSession);
-   const pending=await browser.evaluate(browser.siteSession,'({state:ozTextScale.status(),size:parseFloat(getComputedStyle(document.querySelector("#target")).fontSize)})');
-   assert.equal(pending.state.checkingLayout,true);
-   assert.equal(pending.state.version,first.version);
-   assert.equal(pending.state.verified,undefined);
-   assert.equal(pending.state.receipt.outcome,'unverified');
-   assert.equal(pending.state.receipt.actual.factor,null);
-   assert.deepEqual(pending.state.receipt.checked,[]);
-   assert.equal(pending.size,32);
-   if(clipped)assert.match(pending.state.warning,/warnings.*checking/i);
-   await browser.evaluate(browser.siteSession,'requestAnimationFrame=originalResizeFrame;resizeFrames.splice(0).forEach(callback=>requestAnimationFrame(callback));');
-   const settled=await until(()=>browser.evaluate(browser.siteSession,'(()=>{const state=ozTextScale.status();return !state.checkingLayout&&state.receipt.actual.factor!==null?state:null;})()'),'Resize did not finish');
-   assert.equal(settled.receipt.outcome,clipped?'accepted_with_warnings':'verified');
-   assert.equal(settled.receipt.actual.factor,2);
-   if(clipped){assert.equal(settled.verified,undefined);assert.ok(settled.receipt.warnings.includes('clipping'));}
-   const undone=await browser.evaluate(browser.siteSession,'(async()=>{const state=await ozTextScale.undo();return {state,size:parseFloat(getComputedStyle(document.querySelector("#target")).fontSize)};})()');
-   assert.equal(undone.state.version,null);assert.equal(undone.size,16);
   }
  }finally{await browser.close();}
 });

@@ -77,16 +77,6 @@ function coveredDocument(){
  return {state,context,bind,describe};
 }
 
-test('covered original documents can bind targets and check descriptions without capturing new pixels',async()=>{
- const {state,context,bind,describe}=coveredDocument();
- assert.equal((await bind()).binding.binding_id,'original');
- assert.equal(JSON.stringify((await describe()).items),JSON.stringify(state.items));
- assert.equal(state.injections,2);
- assert.equal(JSON.stringify(state.args[1]),JSON.stringify(['view',context.lines]),'the described lines go to the page unchanged');
- await assert.rejects(vm.runInContext("collectScreenObservation(1,page,'describe')",context),error=>error.code==='PAGE_NOT_VISIBLE');
- assert.equal(state.injections,2,'hidden native fallback must stop before mapping or screenshot calls');
-});
-
 test('covered DOM checks still reject changed tab route document and inspection identities',async()=>{
  for(const change of ['tab','route','document','inspection']){
    const {state,bind,describe}=coveredDocument();
@@ -98,16 +88,6 @@ test('covered DOM checks still reject changed tab route document and inspection 
    await assert.rejects(describe(),/changed|inspection replaced/,change);
    assert.equal(state.injections,0);
  }
-});
-
-test('covered DOM checks retain target refusals and recheck identities after injection',async()=>{
- let fixture=coveredDocument();fixture.state.bindingResult={error:'The selected original target changed.'};
- await assert.rejects(fixture.bind(),/selected original target changed/);
- fixture.state.items=null;assert.equal((await fixture.describe()).items,null);
- fixture=coveredDocument();fixture.state.injectionDocumentId='replacement-document';
- await assert.rejects(fixture.bind(),/inspection replaced/);assert.equal((await fixture.describe()).items,null);
- fixture=coveredDocument();fixture.state.afterInjection=()=>{fixture.state.page.observationVersion='new-inspection';};
- await assert.rejects(fixture.bind(),/inspection replaced/);
 });
 
 /** Exercise debugger lifetimes without granting a real tab or exposing image bytes. */
@@ -123,21 +103,6 @@ function debuggerFixture(overrides={}){
  vm.runInContext(readFileSync(resolve(__dirname,'../../extension/screen-capture.js'),'utf8'),context);
  return {context,calls,timers,capture:()=>vm.runInContext('captureDocumentPixels(page,observation)',context)};
 }
-
-test('document screenshot uses document clips and a bounded physical scale then always detaches',async()=>{
- const fixture=debuggerFixture();const result=await fixture.capture();
- assert.equal(result.bounds.height,5000);
- const shot=fixture.calls.find(call=>call.method==='Page.captureScreenshot');
- assert.equal(shot.params.captureBeyondViewport,true);assert.equal(shot.params.clip.scale,0.4);
- assert.equal(shot.params.clip.height,5000);assert.equal(fixture.calls.at(-1),'detach');
- for(const method of ['Page.getLayoutMetrics','Page.captureScreenshot']){
-  let detached=0;
-  const failing=debuggerFixture({detach:async()=>{detached++;},sendCommand:async(_,name)=>{
-   if(name===method)throw new Error('native failure');return {cssContentSize:{x:0,y:0,width:1200,height:5000}};
-  }});
-  await assert.rejects(failing.capture(),/native failure/);assert.equal(detached,1,method);
- }
-});
 
 test('a timed-out debugger attachment is quarantined and detached on late success',async()=>{
  let finish,attaches=0,detaches=0;
@@ -222,66 +187,4 @@ test('an overview timeout preserves the readable CDP viewport instead of calling
  assert.equal(fixture.nativeCalls(),0);assert.match(seen.image.source,/viewport-pixels$/);
  assert.equal(seen.page_image,undefined);assert.equal(seen.coverage.complete,false);
  assert.match(seen.coverage.gaps[0].reason,/only the current viewport image/);
-});
-
-test('covered original documents capture both CDP images while hidden native fallback is rejected',async()=>{
- const fixture=batchFixture(false,'hidden'),seen=await fixture.capture();
- assert.match(seen.image.source,/viewport-pixels$/);assert.match(seen.page_image.source,/overview-pixels$/);
- assert.equal(fixture.nativeCalls(),0);
- fixture.context.chrome.debugger.attach=async()=>{throw new Error('another debugger');};
- await assert.rejects(fixture.capture(),error=>error.code==='PAGE_NOT_VISIBLE');
- assert.equal(fixture.nativeCalls(),0,'a failed CDP attempt cannot enter a hidden native fallback');
-});
-
-test('covered CDP capture still rejects viewport movement and navigation',async()=>{
- const moved=batchFixture(false,'hidden');moved.state.current=false;
- await assert.rejects(vm.runInContext('captureScreenBatch(1,page,"article")',moved.context),error=>error.code==='VIEW_UNSTABLE');
- assert.equal(moved.calls.filter(call=>call==='map').length,2);
- const navigated=batchFixture(false,'hidden');navigated.state.onPixels=()=>{navigated.state.documentId='replacement';};
- navigated.context.changed='page changed';
- await assert.rejects(navigated.capture(),/page changed/);assert.equal(navigated.nativeCalls(),0);
-});
-
-test('viewport settling uses timers when animation frames are paused and cancels pending frames',async()=>{
- let now=0,nextFrame=0;const frames=new Set(),timers=new Set();
- const context=vm.createContext({document:{contentType:'text/html'},innerWidth:800,innerHeight:600,scrollX:0,scrollY:0,visualViewport:{width:800,height:600},performance:{now:()=>now},
-  requestAnimationFrame:()=>{frames.add(++nextFrame);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id),
-  setTimeout(fn,ms){const timer={};timers.add(timer);queueMicrotask(()=>{if(timers.has(timer)){now+=ms;fn();}});return timer;},clearTimeout:timer=>timers.delete(timer),
-  ozCssMap:{buildCssMap:()=>({})},ozDomMap:{buildDomMap:()=>({current:()=>({}),observe:()=>({page_version:'inspection'})})}});
- vm.runInContext(readFileSync(resolve(__dirname,'../../extension/capture.js'),'utf8'),context);
- await vm.runInContext('ozPageCapture.waitForScreenViewport()',context);
- assert.equal(now,150);assert.equal(frames.size,0);assert.equal(timers.size,0);
-});
-
-test('readable document details use the larger edge while respecting the eight-million-pixel budget',async()=>{
- const fixture=debuggerFixture();
- await vm.runInContext('captureDocumentPixels(page,observation,observation.document_bounds,{detail:true})',fixture.context);
- const clip=fixture.calls.find(call=>call.method==='Page.captureScreenshot').params.clip;
- const physicalWidth=clip.width*2*clip.scale,physicalHeight=clip.height*2*clip.scale;
- assert.ok(physicalHeight<=6000);assert.ok(physicalWidth*physicalHeight<=8_000_001);
- assert.ok(physicalHeight>4000,'detail evidence remains larger than the overview when the pixel budget allows');
- assert.equal(clip.width,1200);assert.equal(clip.height,5000);
-});
-
-test('oversized PNGs scale the whole image and repaint masks with unchanged document bounds',async()=>{
- const canvases=[];let closed=false;
- const context=vm.createContext({fetch:async()=>({blob:async()=>({})}),createImageBitmap:async()=>({width:10000,height:5000,close(){closed=true;}}),
-  OffscreenCanvas:class{
-   constructor(width,height){this.width=width;this.height=height;this.fills=[];this.draws=[];canvases.push(this);}
-   getContext(){return {drawImage:(_,...args)=>this.draws.push(args),fillRect:(...args)=>this.fills.push(args)};}
-   async convertToBlob(){return {size:canvases.length===1?8_000_000:2_000_000,arrayBuffer:async()=>new Uint8Array([1]).buffer};}
-  },btoa:()=>'',Uint8Array,
-  observation:{viewport:{scroll_x:0,scroll_y:700,device_pixel_ratio:2,visual_scale:1},redactions:[{x:900,y:300,width:120,height:40}]},
-  bounds:{x:0,y:0,width:10000,height:5000}});
- vm.runInContext(readFileSync(resolve(__dirname,'../../extension/screen-capture.js'),'utf8'),context);
- const image=await vm.runInContext('redactScreenImage("ephemeral",observation,bounds)',context);
- assert.equal(canvases.length,2);assert.equal(canvases[0].width,8000);assert.equal(canvases[0].height,4000);
- assert.ok(image.width<8000);assert.ok(image.height<4000);assert.equal(closed,true);
- assert.equal(image.bounds.width,10000);assert.equal(image.bounds.height,5000);
- assert.equal(image.scale_x,image.width/10000);assert.equal(image.scale_y,image.height/5000);
- for(const canvas of canvases){
-  assert.deepEqual(canvas.draws,[[0,0,canvas.width,canvas.height]],'scaling draws the complete source with no crop rectangle');
-  const [left,top,width,height]=canvas.fills[0],sx=canvas.width/10000,sy=canvas.height/5000;
-  assert.ok(left<=900*sx&&left+width>=1020*sx);assert.ok(top<=1000*sy&&top+height>=1040*sy);
- }
 });

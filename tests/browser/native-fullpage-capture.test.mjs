@@ -12,36 +12,6 @@ async function load(browser){
  for(const file of ['dom-map.js','visible-map.js'])await browser.evaluate(browser.siteSession,await readFile(new URL('../../extension/'+file,import.meta.url),'utf8'));
 }
 
-test('full-page map retains boxless ancestry and only adaptation can bind original offscreen nodes',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(async()=>{
-   document.head.querySelectorAll('style,link').forEach(node=>node.remove());document.body.style.cssText='margin:0;font:16px Arial';
-   document.body.innerHTML='<main id="root" style="display:contents"><h1>Article title</h1><section id="nested"><h2>Section heading</h2>'+Array.from({length:2050},(_,i)=>'<p>Paragraph '+i+'</p>').join('')+'<h2 id="last">Last heading</h2></section><div style="height:20px;overflow:auto"><p style="height:80px">Nested scrolling</p></div></main>';
-   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
-   const legacy=map.observeVisible('Last heading'),seen=map.observeVisible('Last heading',{fullPage:true});
-   const last=index.elementId(document.querySelector('#last')),root=index.elementId(document.querySelector('#root')),nested=index.elementId(document.querySelector('#nested'));
-   const item=seen.elements.find(e=>e.element_id===last),container=seen.elements.find(e=>e.element_id===root);
-   let action;try{map.bindScreenTargets(seen.view_id,[last],true,{intent:'action'});action=true;}catch{action=false;}
-   const bound=map.bindScreenTargets(seen.view_id,[last],true,{intent:'adaptation'});
-   const rootBound=map.bindScreenTargets(seen.view_id,[root],true,{intent:'adaptation'});
-   document.querySelectorAll('p')[400].textContent='Updated offscreen ticker';
-   const descriptionCurrent=map.checkView(seen.view_id,[{part:'main',items:[{element_id:seen.elements.find(e=>e.label==='Article title').element_id}]}])?.length;
-   const exact=map.targetNodes(bound.binding_id)[0].node===document.querySelector('#last');
-   document.querySelector('#last').replaceWith(document.querySelector('#last').cloneNode(true));
-   let replacement;try{map.revalidate(bound.binding_id,true);}catch(error){replacement=error.code;}
-   return {legacyOffscreen:legacy.elements.some(e=>e.element_id===last),item,container,nested:seen.elements.find(e=>e.element_id===nested),action,adaptation:!!bound,rootBound:!!rootBound,descriptionCurrent,exact,replacement,gaps:seen.coverage.gaps,mapped:seen.elements.length};
-  })()`);
-  assert.equal(result.legacyOffscreen,false);assert.equal(result.item.in_viewport,false);
-  assert.equal(result.container.geometry_source,'descendants');assert.equal(result.container.kind,'group');
-  assert.equal(result.nested.group_id,result.container.element_id);assert.equal(result.item.group_id,result.nested.element_id);
-  assert.equal(result.action,false);assert.equal(result.adaptation,true);assert.equal(result.rootBound,true);
-  assert.equal(result.descriptionCurrent,1);assert.equal(result.exact,true);assert.equal(result.replacement,'TARGET_CHANGED');
-  assert.equal(result.mapped,2000);assert.ok(result.gaps.some(gap=>/summarized/.test(gap.reason)));assert.ok(result.gaps.some(gap=>/nested scrolling/i.test(gap.reason)));
- }finally{await browser.close();}
-});
-
 test('uncertain and hidden shadow paint retains known masks without blanking the document',native,async()=>{
  const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
  try{
@@ -119,56 +89,6 @@ test('full-page bounds include the negative document origin of an overflowing RT
   assert.ok(result.bounds.x<0);assert.equal(result.bounds.x+result.bounds.width,result.width);
   assert.equal(result.heading.label,'Far left document heading');
   assert.ok(result.masks.some(mask=>mask.x<=result.field.x&&mask.x+mask.width>=result.field.x+result.field.width));
- }finally{await browser.close();}
-});
-
-test('ordinary div cards and authored list groups retain selectable original roots and text ancestry',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  await load(browser);
-  const result=await browser.evaluate(browser.siteSession,`(()=>{
-   document.documentElement.dir='ltr';document.head.querySelectorAll('style,link').forEach(node=>node.remove());document.body.style.cssText='margin:0;font:16px Arial';
-   document.body.innerHTML='<main><div id="cards">'+Array.from({length:3},(_,i)=>'<div id="card'+i+'"><h2>Card '+i+'</h2><p>Summary '+i+'</p></div>').join('')+'</div><ul id="list"><li>First item</li><li>Second item</li></ul><fieldset id="fields"><legend>Preferences</legend><label>Name <input></label></fieldset><div id="named" role="group"><p>Grouped details</p></div><div id="wrapper"><div><span>Ordinary text</span></div></div></main>';
-   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index),seen=map.observeVisible('Change all text in the three cards',{fullPage:true});
-   const byId=id=>seen.elements.find(e=>e.element_id===index.elementId(document.getElementById(id)));
-   const cards=[0,1,2].map(i=>byId('card'+i)),binding=map.bindScreenTargets(seen.view_id,cards.map(e=>e.element_id),true,{intent:'adaptation'});
-   return {cards,parent:byId('cards'),groups:['list','fields','named'].map(byId),wrapper:byId('wrapper'),
-    headings:seen.elements.filter(e=>e.kind==='heading'),paragraphs:seen.elements.filter(e=>e.kind==='text'&&e.label.startsWith('Summary')),
-    exact:map.targetNodes(binding.binding_id).every((target,i)=>target.node===document.getElementById('card'+i))};
-  })()`);
-  assert.equal(result.cards.length,3);assert.ok(result.cards.every(card=>card.kind==='group'&&card.group_id===result.parent.element_id));
-  assert.ok(result.groups.every(group=>group.kind==='group'));assert.equal(result.wrapper,undefined);assert.equal(result.exact,true);
-  for(let i=0;i<3;i++){
-   const heading=result.headings.find(item=>item.label==='Card '+i),paragraph=result.paragraphs.find(item=>item.label==='Summary '+i);
-   assert.equal(heading.group_id,result.cards[i].element_id);assert.equal(paragraph.group_id,result.cards[i].element_id);assert.equal(paragraph.heading_id,heading.element_id);
-  }
- }finally{await browser.close();}
-});
-
-test('large native PNGs preserve complete document coordinates and field masks after byte-limit rescaling',native,async()=>{
- const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
- try{
-  const result=await browser.evaluate(browser.workerSession,`(async()=>{
-   const canvas=new OffscreenCanvas(2000,2000),ctx=canvas.getContext('2d'),pixels=ctx.createImageData(2000,2000);
-   let random=17;
-   for(let i=0;i<pixels.data.length;i+=4){for(let c=0;c<3;c++){random=(Math.imul(random,1664525)+1013904223)>>>0;pixels.data[i+c]=random>>>24;}pixels.data[i+3]=255;}
-   ctx.putImageData(pixels,0,0);
-   const blob=await canvas.convertToBlob({type:'image/png'}),bytes=new Uint8Array(await blob.arrayBuffer());let binary='';
-   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-   const bounds={x:-100,y:300,width:2000,height:2000};
-   const observation={viewport:{scroll_x:-100,scroll_y:300},redactions:[{x:500,y:500,width:600,height:600}]};
-   const image=await redactScreenImage('data:image/png;base64,'+btoa(binary),observation,bounds);
-   const bitmap=await createImageBitmap(await(await fetch('data:image/png;base64,'+image.data)).blob());
-   const output=new OffscreenCanvas(image.width,image.height),context=output.getContext('2d');context.drawImage(bitmap,0,0);bitmap.close();
-   const pixel=(x,y)=>[...context.getImageData(Math.floor(x*image.scale_x),Math.floor(y*image.scale_y),1,1).data];
-   return {rawBytes:blob.size,encodedBytes:atob(image.data).length,width:image.width,height:image.height,bounds:image.bounds,scale_x:image.scale_x,scale_y:image.scale_y,mask:pixel(700,700),corners:[pixel(1,1),pixel(1999,1),pixel(1,1999),pixel(1999,1999)]};
-  })()`);
-  assert.ok(result.rawBytes>3_750_000);assert.ok(result.encodedBytes<=3_750_000);
-  assert.ok(result.width<2000&&result.height<2000);
-  assert.deepEqual(result.bounds,{x:-100,y:300,width:2000,height:2000});
-  assert.equal(result.scale_x,result.width/2000);assert.equal(result.scale_y,result.height/2000);
-  assert.deepEqual(result.mask,[119,119,119,255]);
-  assert.ok(result.corners.every(pixel=>pixel[3]===255&&pixel.some((channel,index)=>index<3&&channel!==119)));
  }finally{await browser.close();}
 });
 

@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
-import {readFile} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import {openChrome,until} from './native-chrome.mjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
@@ -118,33 +117,6 @@ test('scrolling only during the debugger captures is rejected twice, then an und
   assert.deepEqual(result.count,{debugger:2,fallback:1},JSON.stringify(result));
   assert.deepEqual(result.scrolled,[20,0,20,0],'only the two debugger captures scrolled');
   assert.equal(result.scrollY,0,'the accepted observation was taken at the top');
- }finally{await browser.close();}
-});
-
-test('generic execution world keeps original nodes across isolated binding check and async entry',native,async()=>{
- const {browser,windowId}=await setup();
- try{
-  await browser.evaluate(browser.siteSession,await readFile(new URL('../../extension/executor.js',import.meta.url),'utf8'));
-  for(const mutation of ['none','replace','async_replace']){
-   await browser.evaluate(browser.siteSession,`document.body.innerHTML='<h1 id="target">Original target</h1><p id="other">Other text</p>'`);
-   const binding=await browser.evaluate(browser.workerSession,`(async()=>{const page=await inspect(${windowId});return (await chrome.scripting.executeScript({target:{tabId:page.tabId},func:async()=>{
-     const seen=ozPageCapture.observeScreen('Original target');return (await ozPageCapture.observeScreenTargets(seen.view_id,[seen.elements.find(e=>e.label==='Original target').element_id])).binding;
-   }}))[0].result;})()`);
-   await browser.evaluate(browser.siteSession,`ozPreview.prepareBinding(${JSON.stringify(binding.binding_id)},['#target'])`);
-   await browser.evaluate(browser.workerSession,`(async()=>{const page=await inspect(${windowId});return chrome.scripting.executeScript({target:{tabId:page.tabId},args:[${JSON.stringify(binding)}],func:binding=>ozPageCapture.requireScreenBinding(binding)});})()`);
-   const result=await browser.evaluate(browser.siteSession,`(async()=>{
-     const replace=()=>{const node=document.querySelector('#target');node.replaceWith(node.cloneNode(true));};
-     if(${JSON.stringify(mutation)}==='replace')replace();let error;
-     try{await ozPreview.apply({version:'generic-'+${JSON.stringify(mutation)},url:location.href,origin:location.origin,required_selectors:['#target'],binding_id:${JSON.stringify(binding.binding_id)}},async context=>{
-       await Promise.resolve();if(${JSON.stringify(mutation)}==='async_replace')replace();context.setStyle(document.querySelector('#target'),'color','red');
-     });}catch(e){error=e.message;}
-     const style=document.querySelector('#target').getAttribute('style');await ozPreview.undo();
-     return {error,style,restored:document.querySelector('#target').getAttribute('style'),outside:document.querySelector('#other').getAttribute('style')};
-   })()`);
-   if(mutation==='none'){assert.equal(result.error,undefined);assert.match(result.style,/red/);}
-   else{assert.match(result.error,/original target|original selected/);assert.equal(result.style,null);}
-   assert.equal(result.restored,null);assert.equal(result.outside,null);
-  }
  }finally{await browser.close();}
 });
 

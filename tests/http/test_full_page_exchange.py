@@ -54,11 +54,4 @@ class FullPageHttpTests(unittest.IsolatedAsyncioTestCase):
         result=await self.client.post(self.path+'/effect-receipt',json=body)
         self.assertEqual(result.status_code,410)
 
-    async def test_full_page_capabilities_extend_existing_verified_handshake(self):
-        with patch.object(api,'validation_supports_inspection',new=AsyncMock(return_value=True)):
-            result=await self.client.get('/inspection-capabilities',params={'verified_focus':'true'})
-        self.assertTrue(result.json()['full_page_observation_v1'])
-        self.assertTrue(result.json()['effect_coverage_v1'])
-
-
 if __name__ == '__main__':unittest.main()

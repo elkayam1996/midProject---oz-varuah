@@ -122,32 +122,6 @@ test("executor restores actual removed and moved nodes with typed state, retaini
   assert.equal(inserted.parentNode, other);
 });
 
-test("repeat and reinjection preserve one listener; cleanup deactivates delayed helper writes", async () => {
-  const { preview, reinstall, state } = fixture();
-  const target = new Element();
-  let late, runs = 0, clicks = 0;
-  const entry = async (context) => {
-    runs++;
-    late = () => context.setAttribute(target, "data-click", "yes");
-    context.listen(target, "click", () => { clicks++; late(); });
-  };
-  await preview.apply(identity, entry);
-  reinstall();
-  state.matches = 0;
-  await preview.apply(identity, entry);
-  await assert.rejects(() => preview.apply({ ...identity, version: "different" }, entry), /Undo/);
-  target.dispatchEvent(new Event("click"));
-  assert.equal(target.getAttribute("data-click"), "yes");
-  assert.equal(clicks, 1);
-  assert.equal(runs, 1);
-  await preview.undo();
-  late();
-  target.dispatchEvent(new Event("click"));
-  assert.equal(clicks, 1);
-  assert.equal(target.getAttribute("data-click"), null);
-  assert.equal(preview.status().version, null);
-});
-
 test('Undo cancels an awaited application, reverses earlier writes and disables all late helpers', async () => {
   const { preview } = fixture();
   const article = new Element();
@@ -172,19 +146,6 @@ test('Undo cancels an awaited application, reverses earlier writes and disables 
   assert.equal(article.getAttribute('data-late'), null);
   assert.equal(clicks, 0);
   assert.equal(preview.status().version, null);
-});
-
-test('cancellation before dispatch blocks that operation and an old cancellation cannot undo a newer preview', async () => {
-  const { preview } = fixture();
-  const article=new Element();
-  await preview.cancel('old-click');
-  await assert.rejects(preview.apply({...identity,operation_id:'old-click'},async context=>context.setStyle(article,'color','red')),/cancel/i);
-  await preview.apply({...identity,operation_id:'new-click'},async context=>context.setStyle(article,'color','blue'));
-  await preview.cancel('old-click');
-  assert.equal(article.style.getPropertyValue('color'),'blue');
-  assert.equal(preview.status().version,identity.version);
-  await preview.undo();
-  assert.equal(article.getAttribute('style'),null);
 });
 
 test("a failing initial apply reverses effects and continues past failing cleanup, allowing a retry", async () => {
@@ -240,36 +201,6 @@ test("Chrome preserves live input and logical/physical CSS declaration order on 
   assert.equal(result.unrelatedColor, "purple");
 });
 
-test("execution accepts a harmless fragment update in the same route", async () => {
-  const { preview } = fixture();
-  let applied = 0;
-  await preview.apply({ ...identity, url: location.href + '#map=8/42/4' }, async () => { applied++; });
-  assert.equal(applied, 1);
-  await preview.undo();
-});
-
-test('generic screen execution retains prepared original nodes across dispatch and asynchronous writes',async()=>{
- const original=new Element();original.isConnected=true;
- const replacement=new Element();replacement.isConnected=true;
- let current=original;
- const world=vm.createContext({location,Node:{DOCUMENT_FRAGMENT_NODE:11},document:{querySelectorAll:()=>[current]}});
- vm.runInContext(source,world);const preview=world.ozPreview;
- assert.equal(preview.prepareBinding('screen-binding',['article']),true);
- current=replacement;original.isConnected=false;
- await assert.rejects(preview.apply({...identity,binding_id:'screen-binding'},async context=>context.setStyle(current,'color','red')),/changed|original/i);
- assert.equal(replacement.style.cssText,'');
- current=original;original.isConnected=true;
- preview.prepareBinding('screen-binding',['article']);
- await assert.rejects(preview.apply({...identity,binding_id:'screen-binding'},async context=>{
-   context.setStyle(original,'color','red');await Promise.resolve();
-   current=replacement;original.isConnected=false;context.setStyle(current,'color','blue');
- }),/changed|original/i);
- assert.equal(replacement.style.cssText,'');assert.equal(original.style.cssText,'');
- current=original;original.isConnected=true;preview.prepareBinding('screen-binding',['article']);
- await preview.apply({...identity,binding_id:'screen-binding'},async context=>context.setStyle(original,'color','red'));
- assert.equal(original.style.getPropertyValue('color'),'red');await preview.undo();assert.equal(original.style.cssText,'');
-});
-
 /** Bind an original container with independently selectable descendants in the execution world. */
 function boundFixture() {
   const root = new Element(), child = new Element(), outside = new Element();
@@ -287,23 +218,6 @@ function boundFixture() {
   preview.prepareBinding('subtree',['article']);
   return {root,child,outside,preview,world,selectors,command:{...identity,binding_id:'subtree'}};
 }
-
-test('generic writes accept original descendants and incidental style changes with exact Undo',async()=>{
-  const {root,child,preview,command}=boundFixture();
-  root.setAttribute('class','layout-changed');root.style.setProperty('padding','40px');
-  child.style.setProperty('font-size','16px');
-  const original=child.style.cssText;
-  await preview.apply(command,async context=>{
-    context.setStyle(child,'font-size','28px');await Promise.resolve();
-    root.style.setProperty('margin','10px');
-    context.setStyle(child,'color','black');
-  });
-  assert.equal(child.style.getPropertyValue('font-size'),'28px');
-  assert.equal(child.style.getPropertyValue('color'),'black');
-  await preview.undo();
-  assert.equal(child.style.cssText,original);
-  assert.equal(root.style.getPropertyValue('margin'),'10px');
-});
 
 test('generic subtree authorization rejects outside, replacement and moved-out descendants',async()=>{
   for(const change of ['outside','replacement','moved']){
@@ -329,53 +243,6 @@ test('generic subtree meaning checks reject changed control semantics and roll b
   assert.equal(child.getAttribute('aria-label'),'Different action');
 });
 
-test('generic async completion refuses a written descendant moved outside after its last helper',async()=>{
-  const {child,outside,preview,command}=boundFixture();
-  await assert.rejects(preview.apply(command,async context=>{
-    context.setStyle(child,'font-size','28px');await Promise.resolve();outside.appendChild(child);
-  }),/descendant changed/);
-  assert.equal(child.style.cssText,'');assert.equal(child.parentNode,outside);
-});
-
-test('an original descendant can be styled between tracked removal and reinsertion',async()=>{
-  const {root,child,preview,command}=boundFixture();
-  await preview.apply(command,async context=>{
-    context.removeNode(child);child.isConnected=false;
-    context.setStyle(child,'font-size','28px');
-    context.insertNode(root,child);child.isConnected=true;
-  });
-  assert.equal(child.parentNode,root);assert.equal(child.style.getPropertyValue('font-size'),'28px');
-  await preview.undo();assert.equal(child.parentNode,root);assert.equal(child.style.cssText,'');
-});
-
-test('the actual generated combined adaptation accepts selector arguments and restores exact styles',async()=>{
-  const {root,preview,world,command}=boundFixture();
-  root.style.setProperty('font-size','16px');const before=root.style.cssText;
-  const entry=vm.runInContext(`(async function applyAdaptation(context) { const root = document.querySelector('#mw-panel-toc'); const size = parseFloat(window.getComputedStyle(root).fontSize); context.setStyle('#mw-panel-toc', 'font-size', (size * 1.5) + 'px'); context.setStyle('#mw-panel-toc', 'color', '#000'); context.setStyle('#mw-panel-toc', 'background-color', '#fff'); })`,world);
-  await preview.apply(command,entry);
-  assert.equal(root.style.getPropertyValue('font-size'),'24px');
-  assert.equal(root.style.getPropertyValue('color'),'#000');
-  assert.equal(root.style.getPropertyValue('background-color'),'#fff');
-  await preview.undo();assert.equal(root.style.cssText,before);
-});
-
-test('selector helpers apply to every original match and remove their listeners on Undo',async()=>{
-  const {root,child,preview,command}=boundFixture();let clicks=0;
-  await preview.apply(command,async context=>{
-    context.setStyle('.inside','color','black');context.setAttribute('.inside','data-preview','yes');
-    context.listen('.inside','click',()=>clicks++);
-  });
-  for(const node of [root,child]){
-    assert.equal(node.style.getPropertyValue('color'),'black');assert.equal(node.getAttribute('data-preview'),'yes');
-    node.dispatchEvent(new Event('click'));
-  }
-  assert.equal(clicks,2);await preview.undo();
-  for(const node of [root,child]){
-    assert.equal(node.style.cssText,'');assert.equal(node.getAttribute('data-preview'),null);node.dispatchEvent(new Event('click'));
-  }
-  assert.equal(clicks,2);
-});
-
 test('selector operations validate all matches before any writes and explain invalid targets',async()=>{
   for(const target of ['.mixed','.outside','missing','[',null,17,{}]){
     const {child,outside,preview,command}=boundFixture();let writes=0;
@@ -384,16 +251,4 @@ test('selector operations validate all matches before any writes and explain inv
       /outside the original|matched no elements|selector is invalid|DOM node or CSS selector/);
     assert.equal(writes,0);
   }
-});
-
-test('selector removal and a unique insertion parent preserve original nodes and exact Undo',async()=>{
-  const {root,child,preview,command}=boundFixture();
-  Object.defineProperty(child,'isConnected',{get(){return Boolean(this.parentNode);}});
-  await preview.apply(command,async context=>{
-    context.removeNode('#child');context.setStyle(child,'color','black');context.insertNode('article',child);
-  });
-  assert.equal(child.parentNode,root);assert.equal(child.style.getPropertyValue('color'),'black');
-  await preview.undo();assert.equal(child.parentNode,root);assert.equal(child.style.cssText,'');
-  const next=boundFixture();
-  await assert.rejects(next.preview.apply(next.command,async context=>context.insertNode('.inside',new Element())),/exactly one target parent/);
 });

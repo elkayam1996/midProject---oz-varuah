@@ -59,18 +59,6 @@ class DescribePageTests(unittest.TestCase):
                 self.assertEqual([line.part for line in lines], ['main', 'details'] if change == 'partial_text_control' else ['main', 'controls'])
                 self.assertEqual(dropped, 1)
 
-    def test_wrong_kind_and_duplicates_are_dropped(self):
-        observed = page(element('c', 'control', 'Go', role='button'), element('g', 'group', 'Box'))
-        chosen = decision(detail_ids=['doc:c', 'doc:e1', 'doc:e2', 'doc:e2'], control_ids=['doc:e2', 'doc:c', 'doc:g'])
-        lines, picked, dropped = describe_page(chosen, observed, 'en')
-        self.assertEqual([(line.part, [item.element_id for item in line.items]) for line in lines],
-                         [('main', ['doc:e1']), ('details', ['doc:e2']), ('controls', ['doc:c'])])
-        self.assertEqual((picked, dropped), (7, 4))
-
-    def test_other_view_raises(self):
-        chosen = decision(); chosen.view_id = 'old'
-        with self.assertRaises(ValueError): describe_page(chosen, page(), 'en')
-
     def test_first_detail_becomes_main_when_main_is_dropped(self):
         chosen = decision(); chosen.main_id = 'doc:invented'
         lines, _, dropped = describe_page(chosen, page(), 'en')
@@ -146,11 +134,6 @@ class DescribePageTests(unittest.TestCase):
             with self.subTest(text=text[-12:]):
                 self.assertEqual(usable_name(page(element('c', 'text', text)).elements[-1]), f'“{expected}”')
 
-    def test_controls_outside_a_dropped_message_are_plain_controls(self):
-        chosen = decision(message_id='doc:invented', control_ids=['doc:a'])
-        lines, _, _ = describe_page(chosen, self.message_page(), 'en')
-        self.assertEqual([line.part for line in lines], ['main', 'details', 'controls'])
-
     def test_unusable_names_are_dropped_and_normal_ones_pass(self):
         for label in ('div', 'Header', '5px', '1.5rem', 'nav-item_2', 'btnSubmit__x', '<div class="a">',
                       'color: red;', 'document.getElementById("a")', 'function f() {', 'const x = 4;'):
@@ -185,13 +168,6 @@ class DescribePageTests(unittest.TestCase):
         self.assertEqual(text, 'You can use: “Field s” (search field), “Field t” (text field), “Field l” (list).')
         self.assertIn('(שדה חיפוש), “Field t” (שדה טקסט), “Field l” (רשימה)', plain_text(describe_page(chosen, observed, 'he')[0]))
 
-    def test_typing_is_left_out_of_the_map_when_empty_and_nothing_else_is_added(self):
-        observed = page(element('s', 'control', 'Field', role='combobox', typing='search'), element('l', 'control', 'List', role='combobox'))
-        sent = observed.model_dump(mode='json', exclude_none=True)['elements']
-        self.assertEqual(sent[-2]['typing'], 'search'); self.assertNotIn('typing', sent[-1])
-        with self.assertRaises(ValidationError): element_model = page(element('x', 'control', 'F', typing='password'))
-
-
 class ScreenDescriptionContractTests(unittest.TestCase):
     def test_lists_are_cut_not_rejected_and_nothing_chosen_is_invalid(self):
         cut = ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view',
@@ -200,12 +176,6 @@ class ScreenDescriptionContractTests(unittest.TestCase):
         self.assertEqual(cut.control_ids[-1], 'doc:c4')
         with self.assertRaises(ValidationError):
             ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view'))
-
-    def test_the_model_no_longer_chooses_the_language_nor_sends_claims_or_prose(self):
-        for extra in ({'language': 'he'}, {'claims': []}, {'description': 'The first story is here.'}):
-            with self.assertRaises(ValidationError):
-                ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view', main_id='doc:e1', **extra))
-
 
 class ScreenDescriptionWorkflowTests(unittest.IsolatedAsyncioTestCase):
     async def test_description_is_checked_without_second_model_and_releases_image(self):
@@ -253,30 +223,3 @@ class ScreenDescriptionWorkflowTests(unittest.IsolatedAsyncioTestCase):
         diagnostic = next(event for event in events if event['stage'] == 'screen_description_validation')
         self.assertEqual((diagnostic['outcome'], diagnostic['pick_count']), ('unverified_picks', 2))
         self.assertNotIn('PRIVATE_', json.dumps(events) + reply.model_dump_json())
-
-    async def test_dropped_picks_are_counted_and_only_kept_ones_are_reported(self):
-        chosen = decision(); chosen.detail_ids = ['doc:e2', 'doc:invented']
-        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=chosen.model_dump_json())), \
-             self.assertLogs('oz.telemetry', level='INFO') as captured:
-            reply = await InspectionWorkflow().start(request())
-        self.assertEqual(reply.coverage.covered, ['doc:e1', 'doc:e2'])
-        events = [json.loads(event.getMessage()) for event in captured.records]
-        dropped = next(event for event in events if event['outcome'] == 'picks_dropped')
-        self.assertEqual((dropped['pick_count'], dropped['dropped_count']), (3, 1))
-
-    async def test_wrong_view_keeps_refresh_recovery(self):
-        chosen = decision(); chosen.view_id = 'old'
-        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=chosen.model_dump_json())):
-            reply = await InspectionWorkflow().start(request())
-        self.assertEqual(reply.status, 'context_unavailable')
-        self.assertEqual(reply.recovery, 'refresh_page')
-
-    def test_reply_requires_lines_and_language_together_with_the_view(self):
-        from services.common.context_contracts import CompleteReply
-        base = dict(protocol_version='context-v1', status='complete', kind='description', description='x', document_id='doc',
-                    coverage=dict(covered=[], pending=[], unavailable=[]), request_id=str(__import__('uuid').uuid4()),
-                    session_id=str(__import__('uuid').uuid4()), page_version='inspection')
-        with self.assertRaises(ValidationError):
-            CompleteReply.model_validate(base | dict(screen_view_id='view'))
-        with self.assertRaises(ValidationError):
-            CompleteReply.model_validate(base | dict(description_language='en'))

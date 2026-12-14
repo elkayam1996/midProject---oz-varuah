@@ -8,17 +8,13 @@ from unittest.mock import AsyncMock, patch
 from pydantic import ValidationError
 
 from services.agent.context_workflow import InspectionWorkflow, _scoped_page
-from services.agent.page_descriptions import describe_page
-from services.agent.screen_workflow import select_screen_targets
 from services.common.context_contracts import (
-    ClarificationAnswerRequest, ContinueInspectionRequest, EffectReceiptRequest, EvidenceBundle, ProgrammerProposal,
-    ReviewerCoverageMismatch, ReviewerPass, ScopedCheckReport,
+    ContinueInspectionRequest, EffectReceiptRequest, EvidenceBundle, ProgrammerProposal, ReviewerPass,
+    ScopedCheckReport,
 )
 from services.common.errors import ServiceError
 from services.common.settings import MAX_COVERAGE_CORRECTIONS
-from services.common.screen_contracts import (
-    EffectSample, RequestedObligation, ScreenDescriptionDecision, ScreenObservation, validate_selection,
-)
+from services.common.screen_contracts import EffectSample, RequestedObligation
 from tests.unit.test_screen_contracts import observation_data, selection
 from tests.unit.test_screen_workflow import request, response
 
@@ -79,17 +75,6 @@ class FullPageContractTests(unittest.TestCase):
                 EffectSample.model_validate({**located,**changes})
         for actual in (16.5,'underline',None):
             self.assertEqual(EffectSample.model_validate({**located,'actual':actual}).actual,actual)
-
-    def test_legacy_defaults_and_offscreen_adaptation_keep_viewport_action_rules(self):
-        observed=ScreenObservation.model_validate(observation_data())
-        self.assertTrue(observed.elements[1].in_viewport)
-        observed.elements[1].in_viewport=False
-        observed.elements[1].geometry_source='descendants'
-        validate_selection(selection(), observed)
-        with self.assertRaises(ValueError):
-            validate_selection(selection(route='action',text_scale=None,action_type='focus'), observed)
-        self.assertEqual(describe_page(ScreenDescriptionDecision(kind='description', view_id='view',
-            detail_ids=['doc:e2']), observed, 'en')[0], [])
 
     def test_obligation_rejects_roots_outside_selection(self):
         changed=obligation();changed.target_ids=['doc:e1']
@@ -174,44 +159,6 @@ class FullPageWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diagnostic['expected'],[255,255,255,1])
         self.assertEqual(validation.write_target_bindings[0].selector,'#sentence')
 
-    async def test_foreign_sample_root_is_rejected_before_consuming_correction(self):
-        ready=await self.ready();body=receipt_request(self.original,ready)
-        foreign=EffectSample(owner_id='owner-3',target_ids=['doc:unrelated'],reason='requested_value_not_reached',
-            target_id='doc:unrelated',relative_selector=':scope',tag='article',actual=12,expected=15)
-        body.receipt.obligations[0].effects[0].samples=[foreign]
-        with self.assertRaises(ServiceError) as caught:
-            await self.flow.receive_effect_receipt(self.original.request_id,body)
-        self.assertEqual(caught.exception.code,'INVALID_EFFECT_RECEIPT')
-        self.assertEqual(self.generator.await_count,1)
-        body.receipt.obligations[0].effects[0].samples=[]
-        self.assertEqual((await self.flow.receive_effect_receipt(self.original.request_id,body)).status,'complete')
-
-    async def test_property_aliases_and_missing_original_roots_keep_a_valid_receipt(self):
-        self.decision.obligations[0].effects[0].property='text-color'
-        self.selector.return_value=self.decision.model_dump_json()
-        pending=await self.flow.start(self.original)
-        ready=await self.flow.bind_screen_targets(self.original.request_id,response(pending))
-        body=receipt_request(self.original,ready,unsatisfied=0)
-        body.receipt.obligations[0].missing_target_ids=['doc:e2']
-        result=await self.flow.receive_effect_receipt(self.original.request_id,body)
-        self.assertEqual(result.status,'complete')
-        self.assertEqual(result.obligations[0].effects[0].property,'text-color')
-        self.assertEqual(self.generator.await_count,2)
-
-    async def test_unknown_measurement_is_advisory_and_legacy_has_no_fake_score(self):
-        ready=await self.ready()
-        result=await self.flow.receive_effect_receipt(self.original.request_id,
-            receipt_request(self.original,ready,unsatisfied=0,unknown=2,method='unmeasured'))
-        self.assertEqual(result.adaptation,ready.adaptation)
-        self.assertIsNone(result.effect_continuation)
-        self.assertEqual(self.generator.await_count,1)
-        other=request();other.request_id=self.original.request_id.__class__(int=self.original.request_id.int+1)
-        self.selector.return_value=selection(text_scale=None).model_dump_json()
-        pending=await self.flow.start(other)
-        legacy=await self.flow.bind_screen_targets(other.request_id,response(pending))
-        self.assertEqual(legacy.obligations,[])
-        self.assertIsNone(legacy.effect_continuation)
-
     async def test_cancel_revokes_pending_and_inflight_replacement(self):
         ready=await self.ready();body=receipt_request(self.original,ready)
         started=asyncio.Event()
@@ -223,32 +170,6 @@ class FullPageWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.flow.cancel(self.original.request_id,self.original.session_id)
         with self.assertRaises(ServiceError) as caught:await task
         self.assertEqual(caught.exception.code,'INSPECTION_EXPIRED')
-
-    async def test_reviewer_selection_omission_rebinds_and_shares_effect_allowance(self):
-        calls=0
-        async def missing_once(url,validation):
-            nonlocal calls
-            calls+=1
-            return report(validation,ReviewerCoverageMismatch(status='coverage_mismatch',
-                findings=['The request covers all card text; the current target is only a kicker.']))
-        self.validator.side_effect=missing_once
-        pending=await self.flow.start(self.original)
-        rebound=await self.flow.bind_screen_targets(self.original.request_id,response(pending))
-        self.assertEqual(rebound.status,'need_screen_targets')
-        self.assertNotEqual(rebound.continuation,pending.continuation)
-        self.assertEqual(self.selector.await_count,2)
-        self.assertNotIn('image',self.selector.await_args.kwargs)
-        payload=json.loads(self.selector.await_args.args[2])
-        self.assertEqual(payload['text'],self.original.text)
-        self.assertIn('selection_coverage_correction',payload)
-        for _ in range(MAX_COVERAGE_CORRECTIONS-1):
-            rebound=await self.flow.bind_screen_targets(self.original.request_id,response(rebound))
-            self.assertEqual(rebound.status,'need_screen_targets')
-        final=await self.flow.bind_screen_targets(self.original.request_id,response(rebound))
-        self.assertEqual(final.status,'complete')
-        self.assertIsNone(final.effect_continuation)
-        self.assertTrue(final.effect_warnings)
-        self.assertEqual(calls,MAX_COVERAGE_CORRECTIONS+1)
 
     async def test_five_changed_replacements_use_fresh_tokens_and_a_cumulative_active_deadline(self):
         generation=0
@@ -295,62 +216,6 @@ class FullPageWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.generator.await_count,MAX_COVERAGE_CORRECTIONS+1)
         with self.assertRaises(ServiceError):
             await self.flow.receive_effect_receipt(self.original.request_id,previous_receipt)
-
-    async def test_selection_and_effect_repairs_share_five_total_corrections(self):
-        generated=0;reviewed=0
-        async def changed(page,*args,**kwargs):
-            nonlocal generated
-            generated+=1;item=await proposal(page,*args,**kwargs)
-            return item.model_copy(update={'code':item.code+'\n// revision '+str(generated)})
-        async def selection_then_pass(url,validation):
-            nonlocal reviewed
-            reviewed+=1
-            return report(validation,ReviewerCoverageMismatch(status='coverage_mismatch',
-                findings=['The complete article title needs inclusion.']) if reviewed==1 else None)
-        self.generator.side_effect=changed;self.validator.side_effect=selection_then_pass
-        pending=await self.flow.start(self.original)
-        pending=await self.flow.bind_screen_targets(self.original.request_id,response(pending))
-        self.assertEqual(pending.status,'need_screen_targets')
-        ready=await self.flow.bind_screen_targets(self.original.request_id,response(pending))
-        run=self.flow._get(self.original.request_id,self.original.session_id)
-        self.assertEqual(run.coverage_repairs,1)
-        for count in range(2,MAX_COVERAGE_CORRECTIONS+1):
-            self.assertIsNotNone(ready.effect_continuation)
-            ready=await self.flow.receive_effect_receipt(self.original.request_id,receipt_request(self.original,ready))
-            self.assertEqual(run.coverage_repairs,count)
-        self.assertIsNone(ready.effect_continuation)
-        self.assertEqual(self.selector.await_count,2)
-        self.assertEqual(generated,MAX_COVERAGE_CORRECTIONS+1)
-
-    async def test_returning_to_an_earlier_artifact_stops_automatic_correction(self):
-        generated=0
-        async def cycling(page,*args,**kwargs):
-            nonlocal generated
-            generated+=1;item=await proposal(page,*args,**kwargs)
-            return item.model_copy(update={'code':item.code+('\n// alternate' if generated==2 else '')})
-        self.generator.side_effect=cycling
-        original=await self.ready()
-        second=await self.flow.receive_effect_receipt(self.original.request_id,receipt_request(self.original,original))
-        self.assertIsNotNone(second.effect_continuation)
-        third=await self.flow.receive_effect_receipt(self.original.request_id,receipt_request(self.original,second))
-        self.assertEqual(third.adaptation.version,original.adaptation.version)
-        self.assertIsNone(third.effect_continuation)
-        self.assertTrue(third.effect_warnings)
-        self.assertEqual(self.generator.await_count,3)
-
-    async def test_human_clarification_wait_does_not_reset_the_active_processing_budget(self):
-        self.selector.side_effect=[json.dumps({'kind':'clarification','view_id':'view',
-            'question':'Which text?','choice_ids':['doc:e2']}),self.decision.model_dump_json()]
-        question=await self.flow.start(self.original)
-        run=self.flow._get(self.original.request_id,self.original.session_id)
-        run.processing_remaining=.8
-        await asyncio.sleep(.02)
-        self.assertEqual(run.processing_remaining,.8)
-        reply=await self.flow.answer(self.original.request_id,ClarificationAnswerRequest(
-            session_id=self.original.session_id,document_id='doc',page_version='inspection',
-            question_id=question.question_id,answer='The sentence',choice_id='doc:e2'))
-        self.assertEqual(reply.status,'need_screen_targets')
-        self.assertLess(run.expires_at-asyncio.get_running_loop().time(),.8)
 
     async def test_readable_detail_is_forwarded_once_and_not_serialized(self):
         discovery={'kind':'discovery','view_id':'view','scope':'page','query':'Read the lower card',

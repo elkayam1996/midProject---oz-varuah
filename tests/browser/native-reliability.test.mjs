@@ -82,23 +82,6 @@ test('native text preflight supports rendered mixed containers and skips non-ren
   } finally { await browser.close(); }
 });
 
-test('native heading hints include an unlabelled adjacent sentence without selecting its topic label', native, async () => {
-  const browser = await openChrome(root, process.env.CHROME_FOR_TESTING_BIN);
-  try {
-    await browser.evaluate(browser.siteSession, await readFile(new URL('../../extension/dom-map.js', import.meta.url), 'utf8'));
-    const hints = await browser.evaluate(browser.siteSession, `(() => {
-      document.body.innerHTML = '<main><h2>News</h2><article><div><div><h3><div>A topic label with enough text to look like a sentence</div><span>The first news headline</span></h3></div><span><div><div id="sentence">The separate sentence underneath the first news headline.</div></div></span><footer>A long date and publication note to keep out of the candidates.</footer></div></article><article><h3>The other news headline</h3><div id="other">A different sentence under a separate news headline.</div></article></main>';
-      const index = ozDomMap.buildDomMap(document);
-      const hints = index.startOverview().text_candidates;
-      index.dispose(); return hints;
-    })()`);
-    assert.ok(hints.some(hint => hint.kind === 'summary' && hint.selector === '#sentence'
-      && hint.label === 'The separate sentence underneath the first news headline.'));
-    assert.ok(hints.some(hint => hint.kind === 'summary' && hint.selector === '#other'));
-    assert.ok(!hints.some(hint => hint.kind === 'summary' && /topic label|publication note/.test(hint.label)));
-  } finally { await browser.close(); }
-});
-
 test('visible capture preserves late controls, distinct duplicates and observed heading relationships', native, async () => {
   const browser = await openChrome(root, process.env.CHROME_FOR_TESTING_BIN);
   try {

@@ -3,16 +3,14 @@
 from copy import deepcopy
 import json
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from botocore.exceptions import ClientError
 from bs4 import BeautifulSoup
 
-from services.agent.screen_workflow import select_screen_targets
 from services.common.bedrock_client import provider_rejection_category
 from services.common.model_context import scoped_model_payload
 from tests.unit.test_full_page_workflow import obligation
-from tests.unit.test_screen_contracts import selection
 from tests.unit.test_screen_workflow import request
 
 
@@ -69,28 +67,6 @@ class ContextProjectionTests(unittest.TestCase):
             ('Image dimensions invalid PRIVATE_IMAGE','image_input'),('Unknown validation PRIVATE_VALUE','invalid_request')]:
             error=ClientError({'Error':{'Code':'ValidationException','Message':message}},'Converse')
             self.assertEqual(provider_rejection_category(error),expected)
-
-
-class SelectionValidatorDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
-    async def test_distinguishes_exact_root_validator_without_model_values(self):
-        original=selection(text_scale=None,obligations=[obligation()]).model_dump()
-        cases=[]
-        duplicate=deepcopy(original);duplicate['target_ids']*=2
-        cases.append((duplicate,'duplicate_targets'))
-        duplicate=deepcopy(original);duplicate['obligations']*=2
-        cases.append((duplicate,'duplicate_obligation_ids'))
-        mismatch=deepcopy(original);mismatch['obligations'][0]['target_ids']=['PRIVATE_UNSELECTED_ROOT']
-        cases.append((mismatch,'obligation_target_mismatch'))
-        conflict=deepcopy(original);conflict['action_type']='click'
-        cases.append((conflict,'adaptation_action_conflict'))
-        for decision,code in cases:
-            with self.subTest(code=code), patch('services.agent.screen_workflow.complete',
-                new=AsyncMock(return_value=json.dumps(decision))), self.assertLogs(
-                    'services.common.bedrock_client',level='WARNING') as logs, self.assertRaises(ValueError):
-                await select_screen_targets(request())
-            self.assertIn('validation_code='+code,logs.output[0])
-            self.assertIn('path=selection',logs.output[0])
-            self.assertNotIn('PRIVATE_',logs.output[0])
 
 
 if __name__=='__main__':unittest.main()

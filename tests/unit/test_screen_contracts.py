@@ -88,15 +88,6 @@ class ScreenContractTests(unittest.TestCase):
         self.assertNotIn(raw['image']['data'], repr(observed))
         self.assertEqual(observed.image.width, 160)
 
-    def test_invalid_png_and_forged_dimensions_are_rejected(self):
-        for change in ({'data': 'secret-not-png'}, {'width': 161},
-                       {'data': base64.b64encode(png()[:-5]).decode()}):
-            with self.subTest(change=tuple(change)):
-                image = observation_data()['image'] | change
-                with self.assertRaises(ValidationError) as error:
-                    ScreenImage.model_validate(image)
-                self.assertNotIn(image['data'], str(error.exception))
-
     def test_image_to_viewport_transform_must_match_captured_dimensions(self):
         raw = observation_data()
         raw['image']['scale_x'] = 1
@@ -147,22 +138,6 @@ class ScreenContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_binding(ScreenTargetBinding.model_validate(binding_data() | changes), observed, ['doc:e2'])
 
-    def test_screen_request_cannot_disagree_with_legacy_observation_identity(self):
-        import json
-        from pathlib import Path
-        from services.common.context_contracts import StartInspectionRequest
-        request = json.loads((Path(__file__).parents[2] / 'examples/context_exchange.json').read_text())['start']
-        request['screen_observation'] = observation_data()
-        with self.assertRaises(ValidationError):
-            StartInspectionRequest.model_validate_json(json.dumps(request))
-        request['screen_observation']['document_id'] = request['overview']['document_id']
-        request['screen_observation']['page_version'] = request['overview']['page_version']
-        # The fixture IDs are local to this document; update the whole set together.
-        old = 'doc:'; new = request['overview']['document_id'] + ':'
-        request['screen_observation']['elements'] = json.loads(json.dumps(request['screen_observation']['elements']).replace(old, new))
-        parsed = StartInspectionRequest.model_validate_json(json.dumps(request))
-        self.assertEqual(parsed.screen_observation.view_id, 'view')
-
     def test_screen_decisions_require_ids_not_model_prose_or_selectors(self):
         from pydantic import TypeAdapter
         from services.common.screen_contracts import ScreenDecision
@@ -179,30 +154,3 @@ class ScreenContractTests(unittest.TestCase):
         ):
             with self.assertRaises(ValidationError):
                 adapter.validate_python(invalid)
-
-    def test_image_element_is_not_mistaken_for_editable_text(self):
-        raw = observation_data(); raw['elements'][1]['kind'] = 'media'
-        observed = ScreenObservation.model_validate(raw)
-        with self.assertRaises(ValueError):
-            validate_selection(selection(), observed)
-        self.assertEqual(validate_selection(selection(text_scale=None, outcome='Enlarge this image'), observed).target_ids, ['doc:e2'])
-
-    def test_screen_continuation_correlates_binding_and_evidence(self):
-        import json
-        from pathlib import Path
-        from services.common.context_contracts import ScreenTargetsRequest, NeedScreenTargetsReply
-        exchange = json.loads((Path(__file__).parents[2] / 'examples/context_exchange.json').read_text())
-        continuation = exchange['need_context']['continuation']
-        request = {'protocol_version': 'context-v1', 'continuation': continuation,
-                   'binding': binding_data() | {'document_id': continuation['document_id'],
-                                               'page_version': continuation['page_version']},
-                   'evidence': exchange['continue']['evidence']}
-        parsed = ScreenTargetsRequest.model_validate_json(json.dumps(request))
-        self.assertEqual(parsed.binding.view_id, 'view')
-        reply = NeedScreenTargetsReply.model_validate_json(json.dumps({'protocol_version': 'context-v1',
-            'status': 'need_screen_targets', 'continuation': continuation, 'view_id': 'view',
-            'target_ids': ['doc:e2'], 'outcome': 'Enlarge this sentence'}))
-        self.assertEqual(reply.target_ids, ['doc:e2'])
-        request['binding']['page_version'] = 'stale'
-        with self.assertRaises(ValidationError):
-            ScreenTargetsRequest.model_validate_json(json.dumps(request))

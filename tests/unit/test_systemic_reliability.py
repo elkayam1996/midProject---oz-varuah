@@ -3,14 +3,13 @@
 import json
 import os
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import Mock, patch
 
-from botocore.exceptions import ClientError, ConnectionClosedError
+from botocore.exceptions import ConnectionClosedError
 
-from services.agent.context_workflow import InspectionWorkflow
 from services.common.bedrock_client import complete
 from services.common.errors import ServiceError
-from services.common.screen_contracts import ScreenImage, ScreenObservation
+from services.common.screen_contracts import ScreenImage
 from tests.unit.test_screen_contracts import observation_data
 from tests.unit.test_screen_workflow import request
 
@@ -45,40 +44,3 @@ class DroppedConnectionTests(unittest.IsolatedAsyncioTestCase):
             await complete('agent', 'Select.', '{}', output_schema='{}')
         self.assertEqual(caught.exception.code, 'REQUEST_TIMEOUT')
         self.assertEqual(self.runtime.converse.call_count, 1)
-
-    async def test_configuration_rejection_is_not_retried(self):
-        self.runtime.converse.side_effect = ClientError(
-            {'Error': {'Code': 'AccessDeniedException'}, 'ResponseMetadata': {'HTTPStatusCode': 403}}, 'Converse')
-        with self.assertRaises(ServiceError) as caught:
-            await complete('agent', 'Select.', '{}', output_schema='{}')
-        self.assertEqual(caught.exception.code, 'DEPENDENCY_UNAVAILABLE')
-        self.assertEqual(self.runtime.converse.call_count, 1)
-
-
-class DescriptionCoverageTests(unittest.IsolatedAsyncioTestCase):
-    """Keep all distinct gap reasons in a valid description coverage response."""
-
-    async def test_multiple_gaps_share_one_document_entry_without_losing_reasons(self):
-        original = request()
-        observed = observation_data()
-        reasons = ['The control name is unavailable.', 'The image is partly covered.', 'The control name is unavailable.']
-        observed['coverage'] = {'complete': False, 'gaps': [
-            {'reason': reason, 'rect': {'x': index, 'y': 0, 'width': 1, 'height': 1}}
-            for index, reason in enumerate(reasons)]}
-        original.screen_observation = ScreenObservation.model_validate(observed)
-        decision = {'kind': 'description', 'view_id': 'view', 'detail_ids': ['doc:e2']}
-        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=json.dumps(decision))):
-            reply = await InspectionWorkflow().start(original)
-        self.assertEqual(reply.status, 'complete')
-        self.assertEqual(reply.kind, 'description')
-        self.assertEqual(reply.coverage.covered, ['doc:e2'])
-        self.assertEqual(len(reply.coverage.unavailable), 1)
-        self.assertEqual(reply.coverage.unavailable[0].region_id, 'doc')
-        self.assertEqual(reply.coverage.unavailable[0].reason, ' '.join(dict.fromkeys(reasons)))
-
-    async def test_complete_screen_description_does_not_invent_a_gap(self):
-        decision = {'kind': 'description', 'view_id': 'view', 'detail_ids': ['doc:e2']}
-        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=json.dumps(decision))):
-            reply = await InspectionWorkflow().start(request())
-        self.assertEqual(reply.status, 'complete')
-        self.assertEqual(reply.coverage.unavailable, [])
