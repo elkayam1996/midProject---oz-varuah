@@ -1,0 +1,190 @@
+// Shows where one found element is: scrolls to it, dims the rest of the page, outlines it and shows its name. Runs in Chrome's isolated world. It never clicks, focuses or types.
+(() => {
+  if (globalThis.ozSpotlight) return;
+  let shown; // the highlight on the page now: {host, listeners, receipt, frame}
+
+  /** Input: none. Work: remove the overlay, its listeners and its frame check, if any. Output: {shown: false}. */
+  function clear() {
+    cancelAnimationFrame(shown?.frame);
+    shown?.listeners.abort();
+    shown?.host.remove();
+    shown = undefined;
+    return { shown: false };
+  }
+
+  /** Input: none. Work: read the highlight on the page now. Output: its receipt, or {shown: false}. */
+  function status() {
+    return shown ? { ...shown.receipt } : { shown: false };
+  }
+
+  /** Input: none. Work: read the window's size without its scrollbars. Output: {width, height}. */
+  function windowSize() {
+    const root = document.scrollingElement;
+    return { width: root?.clientWidth || innerWidth, height: root?.clientHeight || innerHeight };
+  }
+
+  /**
+   * Input: the found element.
+   * Work: read the rectangle it is drawn in. An element with display: contents has no box of its own, so its
+   * content is measured instead.
+   * Output: a DOMRect in window pixels.
+   */
+  function drawnRect(node) {
+    if (getComputedStyle(node).display !== 'contents') return node.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect();
+  }
+
+  /**
+   * Input: the found element and the window's height.
+   * Work: see whether it, or a box around it, holds its place in the window while the page scrolls: a fixed box, or a
+   * sticky box that is now at its sticking distance. A fixed box inside a transformed one scrolls with the page, and
+   * Chrome gives it an offsetParent.
+   * Output: true when the element is pinned to the window.
+   */
+  function pinned(node, windowHeight) {
+    for (let element = node; element; element = element.parentElement) {
+      const { position, top, bottom } = getComputedStyle(element);
+      if (position === 'fixed' && !element.offsetParent) return true;
+      if (position !== 'sticky') continue;
+      const rect = element.getBoundingClientRect();
+      if (Math.abs(rect.top - parseFloat(top)) < 1 || Math.abs(windowHeight - rect.bottom - parseFloat(bottom)) < 1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Input: an element. Work: read where it is drawn in the window. Output: {x, y, width, height}. */
+  function boxOf(element) {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+
+  /** Input: a tag, a class name and optional text. Work: make one element. Output: the element. */
+  function make(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  /** Input: a fraction of a length and three names. Work: pick the third the fraction is in. Output: that name. */
+  function third(fraction, names) {
+    return names[fraction < 1 / 3 ? 0 : fraction < 2 / 3 ? 1 : 2];
+  }
+
+  /**
+   * Input: {bindingId, label, kind}: the binding of the one found element, its name, and optionally a short word for
+   * what it is.
+   * Work: replace any earlier highlight, scroll the element into the window, and draw the outline and the name card
+   * over the page until Escape, a press on the page, or the element's removal. The highlight stays on the element
+   * when the page moves it.
+   * Output: the receipt {shown, element_id, scrolled, covered, enlarged, position, ring, card, label}; throws
+   * TARGET_CHANGED when the binding no longer names one element.
+   */
+  function show({ bindingId, label, kind }) {
+    clear();
+    const targets = globalThis.ozPageCapture.screenTargetNodes(bindingId);
+    if (targets.length !== 1) {
+      throw Object.assign(new Error('The highlighted item changed. Send the request again.'), { code: 'TARGET_CHANGED' });
+    }
+    const [{ element_id, node }] = targets;
+    const style = globalThis.ozHelpStyle;
+
+    const before = drawnRect(node), size = windowSize();
+    const scrolled = before.left < 0 || before.top < 0 || before.right > size.width || before.bottom > size.height;
+    // Scrolling to an element with no box does nothing, so its first child is brought into view instead.
+    const anchor = getComputedStyle(node).display === 'contents' ? node.firstElementChild ?? node.parentElement : node;
+    if (scrolled) anchor.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const at = drawnRect(node);
+    const centre = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+    // Where it is in the whole page, or in the window for an element that stays put there.
+    const down = pinned(node, size.height) ? centre.y / size.height
+      : (centre.y + scrollY) / Math.max(document.documentElement.scrollHeight, innerHeight);
+    const position = {
+      vertical: third(down, ['top', 'middle', 'bottom']),
+      horizontal: third(centre.x / size.width, ['left', 'center', 'right']),
+    };
+
+    const host = document.createElement('div');
+    host.setAttribute('data-oz-spotlight', '');
+    host.popover = 'manual';
+    const ring = make('div', 'oz-ring'), card = make('div', 'oz-card');
+    const name = label.length > 120 ? `${label.slice(0, 120)}…` : label;
+    card.dir = 'auto';
+    card.append(make('p', 'oz-name', name), ...(kind ? [make('p', 'oz-kind', kind)] : []));
+    const layer = make('div', 'oz');
+    layer.append(ring, card);
+    host.attachShadow({ mode: 'closed' }).append(make('style', '', style.css(style.defaults)), layer);
+    document.documentElement.append(host);
+    host.showPopover(); // the top layer, so the highlight is drawn above an open modal dialog
+    // A page may set CSS zoom on its root, which would multiply every position written below. The element's
+    // rectangle is already in window pixels, so the highlight cancels that zoom and draws in window pixels too.
+    layer.style.zoom = String(1 / host.currentCSSZoom);
+
+    const hit = document.elementFromPoint(centre.x, centre.y);
+    const covered = Boolean(hit && !node.contains(hit) && !hit.contains(node));
+    const listeners = new AbortController();
+    const receipt = { shown: true, element_id, scrolled, covered, enlarged: false, position, label: name };
+    shown = { host, listeners, receipt };
+    let drawn; // the element's rectangle that the highlight was last placed around
+
+    /**
+     * Input: none; reads the element's current rectangle.
+     * Work: put the outline around the element and the card below it, or above it when there is no room below,
+     * with the pointer at the element's centre. Removes the highlight if the element left the document.
+     * Output: none; updates the receipt's ring and card.
+     */
+    function place() {
+      if (!node.isConnected) { clear(); return; }
+      const target = drawnRect(node), view = windowSize();
+      drawn = target;
+      const { grow, cardGap, windowGap, pointerInset, pointerHalf, pointerEnd } = style.metrics(style.defaults.step);
+      const x = target.x - grow, y = target.y - grow;
+      const width = target.width + grow * 2, height = target.height + grow * 2;
+      Object.assign(ring.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+      // Measured from the window's corner, so that the card's last position does not narrow it.
+      Object.assign(card.style, { left: '0px', top: '0px' });
+      const c = card.getBoundingClientRect();
+      const left = Math.max(windowGap, Math.min(x, view.width - c.width - windowGap));
+      const roomBelow = view.height - windowGap - (y + height + cardGap), roomAbove = y - cardGap - windowGap;
+      let side = roomBelow >= c.height ? 'below' : 'above';
+      let top = side === 'below' ? y + height + cardGap : y - cardGap - c.height;
+      // An element on screen with no room on either side: the whole card stays in the window, over the element's edge.
+      if (side === 'above' && roomAbove < c.height && target.bottom > 0 && target.top < view.height) {
+        side = '';
+        top = roomAbove > roomBelow ? windowGap : view.height - windowGap - c.height;
+      }
+      card.className = `oz-card ${side}`;
+      Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
+      card.style.setProperty('--oz-pointer',
+        `${Math.max(pointerInset, Math.min(x + width / 2 - left - pointerHalf, c.width - pointerEnd))}px`);
+      Object.assign(receipt, { ring: boxOf(ring), card: boxOf(card) });
+    }
+
+    /**
+     * Input: none.
+     * Work: once per frame, place the highlight again if the element moved or changed size without a scroll or
+     * resize (content loading late, a moving banner), or remove it if the element left the document.
+     * Output: none; asks for the next frame while the highlight is showing.
+     */
+    function follow() {
+      const now = node.isConnected && drawnRect(node);
+      if (!now || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
+      if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
+    }
+
+    const { signal } = listeners;
+    addEventListener('scroll', place, { capture: true, passive: true, signal });
+    addEventListener('resize', place, { signal });
+    addEventListener('keydown', event => { if (event.key === 'Escape') clear(); }, { capture: true, signal });
+    addEventListener('pointerdown', clear, { capture: true, passive: true, signal });
+    place();
+    follow();
+    return status();
+  }
+
+  globalThis.ozSpotlight = { show, clear, status };
+})();

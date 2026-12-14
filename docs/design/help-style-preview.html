@@ -205,13 +205,13 @@ for (const scene of document.querySelectorAll('.scene[data-name], .scene:has(> t
     card.style.top = (base.height - c.height) / 2 + 'px';
     continue;
   }
-  const { cardGap } = metrics(step);
-  const below = y + h + cardGap + c.height <= base.height - 8;
+  const { cardGap, windowGap, pointerInset, pointerHalf, pointerEnd } = metrics(step);
+  const below = y + h + cardGap + c.height <= base.height - windowGap;
   card.classList.add(below ? 'below' : 'above');
-  const left = Math.max(8, Math.min(x, base.width - c.width - 8));
+  const left = Math.max(windowGap, Math.min(x, base.width - c.width - windowGap));
   card.style.left = left + 'px';
   card.style.top = (below ? y + h + cardGap : y - cardGap - c.height) + 'px';
-  card.style.setProperty('--oz-pointer', Math.max(16, Math.min(x + w / 2 - left - 7, c.width - 34)) + 'px');
+  card.style.setProperty('--oz-pointer', Math.max(pointerInset, Math.min(x + w / 2 - left - pointerHalf, c.width - pointerEnd)) + 'px');
 }
 </script>
 </body>

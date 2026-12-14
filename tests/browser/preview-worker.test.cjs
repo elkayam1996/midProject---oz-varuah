@@ -13,7 +13,7 @@ const adaptation = { version: version(code), origin: "https://example.org", code
 
 /** Load the complete worker against a selectable Chrome tab and an isolated test user-script world. */
 function worker() {
-  const state = { page: { ...page }, matches: 1, applies: 0, version: null, tabQueries: 0, bindingChecks: [] };
+  const state = { page: { ...page }, matches: 1, applies: 0, version: null, tabQueries: 0, bindingChecks: [], injected: [] };
   const on = { addListener() {} };
   const userWorld = { ozPreview: {
     status: () => ({ version: state.version }),
@@ -52,9 +52,9 @@ function worker() {
     runtime: { id: "test", onInstalled: on, onStartup: on, onMessage: { addListener(fn) { listener = fn; } },
       onConnect: { addListener(fn) { onConnect = fn; } },
       getURL: (path) => "chrome-extension://test/" + path },
-    scripting: { async executeScript({ target, args, files, func }) {
+    scripting: { async executeScript({ target, args = [], files, func }) {
       const documentId = state.page.chromeDocumentId;
-      if (files) return [{ documentId, result: { ...state.page } }];
+      if (files) { state.injected.push(...files); return [{ documentId, result: { ...state.page } }]; }
       assert.deepEqual([...target.documentIds], [documentId]);
       if (args[0] === null) throw new Error("Fixture stopped after the new inspection superseded apply.");
       const world = { args, location: { href: state.page.url },
@@ -64,7 +64,9 @@ function worker() {
           if (state.bindingError) throw new Error(state.bindingError);
           return binding;
         } },
-        ozTextScale: { apply: options => { state.scale=options.text_scale;state.version=options.version;return {version:state.version}; } } };
+        ozTextScale: { apply: options => { state.scale=options.text_scale;state.version=options.version;return {version:state.version}; } },
+        ozSpotlight: { show: options => { state.spotlight = options; return state.receipt ?? { shown: true, element_id: "document:help" }; },
+          clear: () => { state.spotlightClears = (state.spotlightClears ?? 0) + 1; return { shown: false }; } } };
       return [{ documentId, result: vm.runInNewContext(`(${func.toString()})(...args)`, world) }];
     } },
     userScripts: { async execute({ world, target, js }) {
@@ -75,7 +77,8 @@ function worker() {
       return [{ documentId: page.chromeDocumentId, result: await vm.runInNewContext(js.find(item=>item.code).code, userWorld) }];
     } },
   };
-  loadWorker({ chrome, TextEncoder, URL, crypto: webcrypto });
+  // The timers let a page capture, which this fake cannot complete, fail with a handled error.
+  loadWorker({ chrome, TextEncoder, URL, crypto: webcrypto, setTimeout, clearTimeout });
   // Chrome's native side panel reports its extension id and URL without a documentId.
   const sender = { id: "test", url: "chrome-extension://test/panel.html" };
   const request = (type, fields = {}) => ({ type, windowId: 1, page, pageVersion: page.observationVersion,
@@ -204,4 +207,34 @@ test('generic preview rejects malformed binding acknowledgements and final bindi
   const {state,send}=worker();state.bindingError='The original target changed.';
   assert.match((await send('preview_apply',{screenBinding})).error,/original target changed/);
   assert.equal(state.applies,0);
+});
+
+test("locate_target checks the binding, loads the packaged spotlight and returns its receipt", async () => {
+  const { state, send } = worker();
+  const screenBinding = { document_id: "document", page_version: page.observationVersion, view_id: "view",
+    binding_id: "binding", targets: [{ element_id: "document:help", selector: "#help", owner_region_id: "article" }] };
+  const receipt = await send("locate_target", { screenBinding, label: "Help", kind: "Link" });
+  assert.equal(receipt.shown, true);
+  assert.ok(state.injected.includes("help-style.js") && state.injected.includes("spotlight.js"));
+  assert.deepEqual(state.bindingChecks.at(-1), { binding: screenBinding, allowLayoutChange: true });
+  assert.equal(state.spotlight.bindingId, "binding");
+  assert.equal(state.spotlight.label, "Help");
+  assert.equal(state.spotlight.kind, "Link");
+  state.bindingError = "The selected screen binding changed. Refresh the request.";
+  assert.match((await send("locate_target", { screenBinding, label: "Help" })).error, /binding changed/);
+});
+
+test("clear_locate removes the highlight, and a new page capture removes it first", async () => {
+  const { state, send } = worker();
+  assert.equal((await send("clear_locate")).shown, false);
+  assert.equal(state.spotlightClears, 1);
+  await send("inspection_screen", { query: "Where is help?" });
+  assert.equal(state.spotlightClears, 2);
+});
+
+test("a locate request for an older page observation is refused", async () => {
+  const { state, send } = worker();
+  const reply = await send("locate_target", { pageVersion: "inspection:3", screenBinding: {}, label: "Help" });
+  assert.match(reply.error, /newer inspection replaced/i);
+  assert.equal(state.spotlight, undefined);
 });

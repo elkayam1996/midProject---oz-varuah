@@ -473,15 +473,20 @@
       return {current:active.viewportRevision===viewportRevision&&JSON.stringify(viewport())===JSON.stringify(active.viewport),redactions};
     }
 
-    /** Bind original rendered nodes, requiring viewport exposure for direct interaction. */
+    /** Inputs: the described view ID, element IDs, whether layout may have changed, and {intent}.
+     *  Work: check that each original node is still the same thing and can be used for that intent. Direct
+     *  interaction requires it to be visible in the window. An adaptation or a locate target may be anywhere on the
+     *  page; a locate target may also be covered, but not blocked by an open dialog.
+     *  Output: the binding {document_id, page_version, view_id, binding_id, targets}; throws if a target fails. */
     function bindScreenTargets(viewId,targetIds,allowLayoutChange=false,options={}) {
       const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
       if(!active||viewId!==active.result.view_id||domIndex.observe().page_version!==active.result.page_version
         ||!Array.isArray(targetIds)||!targetIds.length||new Set(targetIds).size!==targetIds.length)
         fail('TARGET_CHANGED','The screen observation changed. Refresh the request.');
-      const adaptation=options.intent==='adaptation';
-      const compareLayout=!adaptation&&!allowLayoutChange;
-      const current=scan(active.query,active.fullPage,adaptation?new Set(targetIds):null);
+      const adaptation=options.intent==='adaptation',locate=options.intent==='locate';
+      const anywhere=adaptation||locate;
+      const compareLayout=!anywhere&&!allowLayoutChange;
+      const current=scan(active.query,active.fullPage,anywhere?new Set(targetIds):null);
       if(compareLayout&&JSON.stringify(current.viewport)!==JSON.stringify(active.viewport))fail('TARGET_CHANGED','The viewport changed. Refresh the request.');
       const targets=targetIds.map(id=>{
         const before=active.records.get(id),now=current.records.get(id);
@@ -492,6 +497,9 @@
             .find(el=>el.getClientRects().length&&!el.contains(before.element));
           if(dialog&&(!now||!['visible','partial'].includes(now.fact.visibility)||before.element.closest('[inert]')))
             fail('BLOCKING_DIALOG','A dialog blocks the selected target. Close it yourself, then refresh the request.');
+        }
+        // The spotlight scrolls to a located target and reports a covered one, so neither is refused here.
+        if(!anywhere){
           if(now&&!now.fact.in_viewport)fail('HIDDEN_TARGET','The selected target is no longer visible. Refresh the request.');
           if(now&&!['visible','partial'].includes(now.fact.visibility))
             fail('TARGET_CHANGED','The selected visible target is covered. Refresh the request.');

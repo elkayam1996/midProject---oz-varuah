@@ -48,7 +48,9 @@ function queuePageWork(message, panelConnected) {
     requireCurrentTurn();operation.page=page;operation.scale=scale;return operation.id;
   };
   const next = queue.tail.catch(() => {}).then(() => {
-    if (type === "inspection_screen") return collectScreenRequest(windowId, page, message.query)
+    // A highlight must never be part of the next page picture.
+    if (type === "inspection_screen") return clearSpotlight(page).catch(() => {})
+      .then(() => collectScreenRequest(windowId, page, message.query))
       .then(result => { requireCurrentTurn(false); return result; });
     if (type === "inspection_screen_targets") return collectScreenTargets(windowId, page, message.pageVersion, message.viewId, message.targetIds, message.obligations || [], message.intent || null)
       .then(result => { requireCurrentTurn(false); return result; });
@@ -60,6 +62,7 @@ function queuePageWork(message, panelConnected) {
     if (["focus_target", "describe_focus_target", "read_target", "text_target_summary"].includes(type)) {
       return handlePageTarget(message, requireCurrentTurn);
     }
+    if (["locate_target", "clear_locate"].includes(type)) return handleLocate(message, requireCurrentTurn);
     return handlePreview(message, requireCurrentTurn);
   });
   queue.tail = next;
@@ -139,6 +142,48 @@ async function handlePageTarget(message, requireCurrentTurn) {
     documentId: page.documentId, url: page.url, pageVersion, message: messageText, error: !moved,
   } }).catch(console.error);
   return { ...result, pageHasFocus: moved };
+}
+
+/** Show or remove the packaged spotlight in the original document. Returns the page's receipt.
+ *  Inputs: a locate_target or clear_locate message and the queue's current-turn check.
+ *  Work: confirm the original document (and, to show, the same observation), load the spotlight and run it on the
+ *  bound element. Output: the receipt, or {shown: false}; throws the page's error message. */
+async function handleLocate(message, requireCurrentTurn) {
+  const { type, windowId, page: expected, pageVersion, screenBinding, label, kind } = message;
+  requireCurrentTurn();
+  const page = await inspect(windowId);
+  if (!page.chromeDocumentId || !samePage(page, expected)) throw new Error(changed);
+  if (type === "clear_locate") return clearSpotlight(page);
+  if (page.observationVersion !== pageVersion) throw new Error(inspectionReplaced);
+  const target = { tabId: page.tabId, documentIds: [page.chromeDocumentId] };
+  await chrome.scripting.executeScript({ target, world: "ISOLATED", files: ["help-style.js", "spotlight.js"] });
+  requireCurrentTurn();
+  const [injection] = await chrome.scripting.executeScript({
+    target, world: "ISOLATED", args: [screenBinding, label, kind ?? null],
+    func: (binding, label, kind) => {
+      try {
+        globalThis.ozPageCapture.requireScreenBinding(binding, true);
+        return globalThis.ozSpotlight.show({ bindingId: binding.binding_id, label, kind });
+      } catch (error) {
+        return { error: error.message };
+      }
+    },
+  });
+  if (injection?.documentId !== page.chromeDocumentId) throw new Error(changed);
+  if (injection.result?.error) throw new Error(injection.result.error);
+  if (!injection.result) throw new Error("Chrome could not finish the page request.");
+  return injection.result;
+}
+
+/** Remove any spotlight in one document. Returns {shown: false}; rejects if the document cannot be reached.
+ *  Input: the page. Work: call the spotlight's clear() there, if it was ever loaded. */
+async function clearSpotlight(page) {
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: "ISOLATED",
+    func: () => globalThis.ozSpotlight?.clear() ?? { shown: false },
+  });
+  if (injection?.documentId !== page.chromeDocumentId) throw new Error(changed);
+  return injection.result;
 }
 
 /** Run a fixed operation in one Chrome document and return only its plain result. */

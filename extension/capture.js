@@ -65,18 +65,24 @@
     const observed=screen.observeVisible(query,options);screenInspectionVersion=observed.page_version;return observed;
   }
 
-  /** Bind the original observed nodes before collecting their implementation evidence. */
+  /** Inputs: view ID, element IDs, the change's obligations and the intent.
+   *  Work: bind the original observed nodes, then collect their implementation evidence. A locate request changes
+   *  nothing, so it only resolves each target.
+   *  Output: {binding, regions, evidence, effect_inventory?}. */
   async function observeScreenTargets(viewId, targetIds, obligations=[], intent=null) {
     const binding = screen.bindScreenTargets(viewId, targetIds, true, {intent});
+    const locate = intent === "locate";
     const requests = binding.targets.flatMap(target => [
       { operation: "resolve_target", selector: target.selector },
-      { operation: "lookup_relationships", element_id: target.element_id, include_accessible_name: true },
-      { operation: "inspect_styles", element_id: target.element_id, include_layout: true,
-        properties: ["font-size", "line-height", "overflow", "position", "display", "width", "height", "max-height"] },
+      ...(locate ? [] : [
+        { operation: "lookup_relationships", element_id: target.element_id, include_accessible_name: true },
+        { operation: "inspect_styles", element_id: target.element_id, include_layout: true,
+          properties: ["font-size", "line-height", "overflow", "position", "display", "width", "height", "max-height"] },
+      ]),
     ]);
-    if (binding.targets.length > 1) requests.unshift({ operation: "resolve_target",
+    if (!locate && binding.targets.length > 1) requests.unshift({ operation: "resolve_target",
       selector: binding.targets.map(target => target.selector).join(", ") });
-    for (const region_id of new Set(binding.targets.map(target => target.owner_region_id)))
+    if (!locate) for (const region_id of new Set(binding.targets.map(target => target.owner_region_id)))
       requests.push({ operation: "inspect_html", region_id });
     const results = await Promise.all(requests.map(async request => {
       try {
@@ -94,7 +100,7 @@
     }));
     screen.revalidate(binding.binding_id, true);
     const regions = index.screenRegions(binding.targets.map(target => target.owner_region_id));
-    const inventory=obligations.length&&globalThis.ozEffectCoverage?.inventory({targets:screen.targetNodes(binding.binding_id),obligations});
+    const inventory=!locate&&obligations.length&&globalThis.ozEffectCoverage?.inventory({targets:screen.targetNodes(binding.binding_id),obligations});
     return { binding, regions, evidence: { ...index.observe(), results },
       ...(inventory?{effect_inventory:globalThis.ozEffectCoverage.summarize(inventory)}:{}) };
   }
@@ -121,7 +127,8 @@
     screenDetailContext: viewId => screen?.detailContext(viewId),
     beginScreenCapture: viewId => screen?.beginPixelCapture(viewId),
     endScreenCapture: viewId => screen?.endPixelCapture(viewId),
-    revalidateScreenTargets: bindingId => screen?.revalidate(bindingId), current, overview, inspect, stylesheetSources, identity, observeInspection,
+    revalidateScreenTargets: bindingId => screen?.revalidate(bindingId),
+    screenTargetNodes: bindingId => screen.targetNodes(bindingId), current, overview, inspect, stylesheetSources, identity, observeInspection,
     bindTextScaleTargets: index.bindTextScaleTargets, describeInspectedFocusTarget: index.describeInspectedFocusTarget,
     focusInspectedTarget: index.focusInspectedTarget, verifyInspectedFocusTarget: index.verifyInspectedFocusTarget,
     readInspectedText: index.readInspectedText };

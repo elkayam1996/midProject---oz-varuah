@@ -71,7 +71,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const { type, windowId, page, pageVersion, requests } = message;
   let work;
   if (type === "inspect") work = inspect(windowId);
-  else if (["inspection_overview", "inspection_screen", "inspection_screen_targets", "inspection_screen_detail", "inspection_screen_check", "preview_undo", "preview_status", "text_target_summary", "describe_focus_target"].includes(type)) {
+  else if (["inspection_overview", "inspection_screen", "inspection_screen_targets", "inspection_screen_detail", "inspection_screen_check", "preview_undo", "preview_status", "text_target_summary", "describe_focus_target",
+    "locate_target", "clear_locate"].includes(type)) {
     work = queuePageWork(message);
   }
   else if (type === "inspection_detail" && typeof pageVersion === "string"

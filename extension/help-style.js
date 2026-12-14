@@ -21,12 +21,15 @@
 
   /**
    * Input: a size step name.
-   * Work: compute the room the helper's pieces need around an item at that size.
-   * Output: {grow, cardGap} in pixels. grow covers the outline, its dark edge and 4px of clear space;
-   * cardGap is the distance between the outline box and the card.
+   * Work: compute the room and the distances used to place the helper's pieces around an item at that size.
+   * Output: pixel numbers. grow covers the outline, its dark edge and 4px of clear space; cardGap is the distance
+   * between the outline box and the card; windowGap is the card's smallest distance from the window edge;
+   * pointerInset is the pointer's smallest distance from the card's left corner, pointerEnd keeps it that far from
+   * the right side (its own width, the borders and the same inset), and pointerHalf is half the pointer's width.
    */
   function metrics(step) {
-    return { grow: 4 * pick(steps, step, "size step") + 6, cardGap: 16 };
+    return { grow: 4 * pick(steps, step, "size step") + 6, cardGap: 16, windowGap: 8,
+      pointerInset: 16, pointerHalf: 7, pointerEnd: 34 };
   }
 
   /**
@@ -41,7 +44,11 @@
       ? "color: var(--oz-text); text-decoration: underline 3px; text-underline-offset: 4px;"
       : "color: var(--oz-accent);";
     // In .oz-ring the last shadow dims the rest of the page. .oz-card::before is the pointer joining the card to the item.
+    // The :host rules leave the element holding the shadow root with no box of its own, whatever the page's rules for
+    // div, div::before, div::after or ::backdrop say: an empty, unpainted element that can sit in Chrome's top layer.
     return `:host { all: initial !important; }
+:host::before, :host::after { content: none !important; }
+:host::backdrop { display: none !important; }
 .oz { --oz-surface: ${colours.surface}; --oz-text: ${colours.text}; --oz-accent: ${colours.accent}; --oz-keyline: ${colours.keyline}; --oz-dim: ${colours.dim}; --oz-step: ${pick(steps, step, "size step")};
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", sans-serif; }
 .oz-ring { position: fixed; box-sizing: border-box; pointer-events: none;
@@ -55,7 +62,7 @@
   background: var(--oz-surface); border: 2px solid var(--oz-accent); transform: rotate(45deg); }
 .oz-card.below::before { content: ""; top: -9px; border-right: 0; border-bottom: 0; }
 .oz-card.above::before { content: ""; bottom: -9px; border-left: 0; border-top: 0; }
-.oz-name { margin: 0; font-size: calc(28px * var(--oz-step)); line-height: 1.22; font-weight: 700; letter-spacing: .005em; }
+.oz-name { margin: 0; font-size: calc(28px * var(--oz-step)); line-height: 1.22; font-weight: 700; letter-spacing: .005em; overflow-wrap: anywhere; }
 .oz-kind { margin: calc(4px * var(--oz-step)) 0 0; font-size: calc(19px * var(--oz-step)); line-height: 1.3; font-weight: 600; ${kind} }
 `;
   }
