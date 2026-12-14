@@ -445,6 +445,6 @@ git commit -m "Record the real-site check for stay and remember and update the r
 
 - **The page watcher and "What just happened?".** Stage 2 builds them on this stage's conversation record, in the shape fixed in the design (section 2.4).
 - **Steps** (stage 3) **and remembering between visits** (stage 5). The record's `steps` and `current`, and saving to lasting storage, come with those stages.
-- **Rules for sensitive sites.** They need their own design session before stage 3.
+- **Rules for sensitive sites.** They need their own design session before stage 2.
 - **A list of earlier answers in the panel, and any new look.** The user decided to show only the latest answer and the task line, and to redesign the panel later.
 - **A keyboard shortcut for opening the helper.** Not needed for this stage after the user chose the `tabs` permission.

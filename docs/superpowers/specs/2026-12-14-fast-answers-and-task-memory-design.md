@@ -50,7 +50,7 @@ Limits of the trial: one run per question; it timed the model call only, not the
 - Remembering between visits on different days. That is stage 5. This design only fixes the shape of what will be remembered.
 - Building the page watcher and the "What just happened?" output. That is stage 2. This design says what the watcher reports, so the memory has a place for it.
 - Steps and "Walk me through it" (stage 3).
-- Rules for banking, health and government sites. They need their own design session before stage 3. This design prepares one place in the code where they will apply.
+- Rules for banking, health and government sites. They need their own design session before stage 2. This design prepares one place in the code where they will apply.
 - Content inside frames and web components. It stays invisible to the helper. It is listed in the roadmap as its own item.
 - Removing the `debugger` and `userScripts` permissions, hosting the service, and deleting the old planning path.
 - A new look for the panel. The user said on 14 December 2026 that the panel's buttons and layout will be redesigned later into one coherent design. Until then, new controls are added plainly, with the existing classes and no layout work.
@@ -59,6 +59,7 @@ Limits of the trial: one run per question; it timed the model call only, not the
 
 - The helper reads or changes a page while its panel is closed.
 - Anything is sent to the AI without a request from the user.
+  (This holds in stages 1b and 1c. Stage 2 widens it in one way, described in section 2.4.)
 - "Find again" highlights a different item from the one it was asked for. It must say it cannot find the item instead of guessing.
 - A name shown or spoken to the user comes from the model instead of the page.
 - The helper clicks, types or moves keyboard focus.
@@ -197,7 +198,18 @@ So that the record and the page script are ready for it, the shape is fixed here
 - **What it hands to the panel:** a change entry: what the user used (as a lasting description, never a typed value), whether it is the same page or a new one, and the texts it found, each with the item it belongs to.
 - **Texts go through the same privacy rules as the page map.**
 
-How this is shown and said, and when the AI is asked to sum it up, is decided in stage 2's own plan.
+**When the AI may be asked without a new request.** Chosen on 14 December 2026; the user left the choice to the planner. Only while a task is running: from the user's first request until "Start new request", closing the tab or closing the browser. During a task the watcher's change entry may be sent to the AI to be summed up. Outside a task nothing is sent unless the user asks. These limits hold in every case:
+
+- Nothing happens while the panel is closed, and only on sites the user allowed.
+- Only after the user's own click or form send. Never on a timer, and never because the page changed by itself.
+- Only the texts that changed. Never a picture, never anything the user typed, and private fields stay hidden.
+- When a message can be shown as written, the AI is not asked.
+- The panel shows that the helper is following the task, with one button that stops it.
+- The text shown before the first send says that the helper also sends what changed after the user's clicks during a task.
+
+Two other options were considered and not chosen: a switch per site ("Tell me what happens after I click"), which adds a setting the person must understand; and sending whenever the panel is open on an allowed site, which sends the most. Because texts after a click can be private, the sensitive-site design is needed before stage 2.
+
+How a change is shown and said is decided in stage 2's own plan.
 
 ### What changes in the code
 

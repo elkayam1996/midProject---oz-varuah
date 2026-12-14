@@ -37,8 +37,8 @@ Memory today: the helper forgets everything when the page changes, and needs a t
 | 1b | Fast answers | Planned in detail, not started |
 | – | Try it with real people | Recommended, after stage 1b |
 | 1c | Stay and remember | Planned in detail, not started |
+| – | Design safety for sensitive sites | Needed before stage 2 |
 | 2 | "What just happened?" | Outlined below |
-| – | Design safety for sensitive sites | Needed before stage 3 |
 | 3 | "Walk me through it." | Outlined below |
 | 4 | "Make this work for my eyes." | Outlined below |
 | 5 | "Same way every time." | Outlined below |
@@ -108,6 +108,10 @@ Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a 
 - **Done when,** on 5 real sites: a conversation of three questions across two pages needs no toolbar click; a follow-up that depends on the earlier answer is right on at least 4 sites; "Show it again" after a reload highlights the same item in at least 8 of 10 tries and never a different one; "Continue here" appears on a new site and declining leaves the page untouched.
 - **Plan:** [2026-12-14-stay-and-remember.md](superpowers/plans/2026-12-14-stay-and-remember.md).
 
+### Design safety for sensitive sites
+
+The product document says the helper must be safe on banking, health and government sites, and that this is not designed yet. Stages 1 to 1c keep today's protections: the user allows each site once, private fields are hidden before anything is sent, the helper sends only when the user asks, and it does not click or type. Stage 2 is the first stage where the helper sends to the AI by itself, and stages 3 and 5 read more and remember more. So before stage 2 we need a short design session on this. No code.
+
 ### Stage 2. "What just happened?"
 
 - **Goal:** after the user clicks something, the helper says what changed.
@@ -118,12 +122,16 @@ Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a 
   2. A short summary. When there is exactly one clear message, it is shown as written, with no AI call. Otherwise one Agent call turns the changes into one or two sentences, and may only use text that is really on the page.
   3. Panel output: shown and spoken automatically, with a switch to turn the speaking off.
 - **Solved before this stage:** the extension used to lose access to a tab when the page moved to a different site. Stage 1c lets the user allow each site once and continue on a new site with one button.
-- **To decide before this stage is planned:** stages 1b and 1c keep the rule that nothing is sent to the AI without a request from the user. The summary in point 2 would be sent after a click on the page, with no request. There are two ways to keep the rule. Either the AI is asked only while a conversation is running, and the sharing text says so. Or the AI is asked only when the user presses a button, and only a message that needs no AI is shown by itself. This is also the first stage where the helper reads a page by itself after a click, so the sensitive-site design may be needed before this stage and not only before stage 3.
+- **When the helper may ask the AI by itself (chosen on 14 December 2026):** only while a task is running. A task runs from the user's first request until "Start new request", closing the tab or closing the browser. During a task, the summary in point 2 may be sent without a new request. Outside a task, nothing is sent unless the user asks.
+- **Limits that hold in every case:**
+  1. Nothing happens while the panel is closed, and only on sites the user allowed.
+  2. It sends only after the user's own click or form send. Never on a timer, and never because the page changed by itself.
+  3. It sends only the texts that changed. Never a picture, never anything the user typed, and private fields stay hidden.
+  4. When a message can be shown as written, the AI is not asked.
+  5. The panel shows that the helper is following the task, with one button that stops it.
+  6. The text shown before the first send says that the helper also sends what changed after the user's clicks during a task.
+- **Needs:** the sensitive-site design above. Texts after a click can be private, for example a transfer confirmation.
 - **Done when:** on 5 real forms it names the missing field after a failed send, and reads the confirmation after a successful one.
-
-### Design safety for sensitive sites
-
-The product document says the helper must be safe on banking, health and government sites, and that this is not designed yet. Stage 1 keeps today's protections: the user allows each site once, private fields are hidden before anything is sent, and the helper does not click or type. Stages 3 and 5 read more and remember more, so before stage 3 we need a short design session on this. No code.
 
 ### Stage 3. "Walk me through it."
 
@@ -187,6 +195,7 @@ Smaller points from the same review:
 - **Speed target for "Where is it?".** 14 December 2026: half of the requests are highlighted within 3 seconds. Stage 1b builds and measures it.
 - **Permission across sites.** 14 December 2026: Chrome asks once per site. The helper may see the address of every tab (Chrome's `tabs` permission), so it can offer "Continue here" on a new site.
 - **Conversation.** 14 December 2026: the helper remembers the conversation of a tab until "Start new request", closing the tab or closing the browser. The panel shows only the latest answer and one line naming the task.
+- **When the helper may ask the AI by itself.** 14 December 2026: you asked me to choose. I chose: only while a task is running, with the limits listed in stage 2. The other options were a switch per site, and always while the panel is open. This moves the sensitive-site design to before stage 2.
 - **The panel's look.** 14 December 2026: the panel's buttons and layout will be redesigned later into one coherent design. Until then, stages add controls plainly and do no layout work.
 
 ## Decisions I need from you
@@ -195,4 +204,3 @@ Smaller points from the same review:
 2. **First user.** Proposed: an older person whose sight is getting worse. Still not confirmed. It affects the wording and the default sizes.
 3. **Try-out with real people.** Yes or no, and when. I recommend after stage 1b.
 4. **The two recommended changes above** (the two Chrome permissions, and frames). Whether and when to design them.
-5. **When "What just happened?" may ask the AI by itself.** See "To decide before this stage is planned" in stage 2. Needed before stage 2 is planned.

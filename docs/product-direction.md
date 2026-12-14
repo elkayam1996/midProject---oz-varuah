@@ -42,6 +42,7 @@ On the real page. Everything else dims, and the next step is enlarged where it a
 - **The helper remembers the conversation.** Within one task it keeps what was asked, what it answered and what it found, across clicks, pages and sites. A follow-up such as "and where do I pick the day?" works on the next page. It forgets when the user presses "Start new request", closes the tab or closes the browser. Asking another question does not make it forget. Remembering between visits is feature 5.
 - **Site access is asked once per site.** After that the helper stays on that site while its panel is open. It may see the address of every tab, so it can offer "Continue here" when a task moves to another site.
 - **Speed target.** Half of the "Where is it?" requests are highlighted within 3 seconds.
+- **When the helper may ask the AI by itself.** Only while a task is running: from the user's first request until "Start new request", closing the tab or closing the browser. Then it may send what changed after the user's own click, and only the texts that changed. Outside a task it sends only when the user asks. The limits are in the [roadmap](roadmap.md), stage 2. The user left this choice to the planner.
 - **The panel's look** will be redesigned later into one coherent design.
 
 The design is [fast answers and task memory](superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md). The build order is in the [roadmap](roadmap.md), stages 1b and 1c.
@@ -51,7 +52,7 @@ The design is [fast answers and task memory](superpowers/specs/2026-12-14-fast-a
 - **First user.** Proposed: an older person whose sight is getting worse. Not confirmed.
 - **Build order.** Proposed: 1 "Where is it?", 2 "What just happened?", 3 "Walk me through it", 4 "Make this work for my eyes", 5 "Same way every time". Not confirmed.
 - **Speed.** A "Where is it?" answer took 5 to 14 seconds in the stage 1 demo. The agreed target is 3 seconds for half of the requests; stage 1b builds it and it is not measured yet.
-- **Sensitive sites.** How the helper stays safe there is not designed yet.
+- **Sensitive sites.** How the helper stays safe there is not designed yet. It is needed before stage 2.
 - **User evidence.** No one with poor eyesight has tried this idea yet.
 
 ## Background
