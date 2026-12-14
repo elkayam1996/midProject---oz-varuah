@@ -118,5 +118,5 @@ CHROME_BIN='/path/to/chrome' node --test tests/browser/*.test.cjs
 Run the actual toolbar and side panel with Hebrew news fixtures and scripted model replies using the Chrome for Testing executable. This command opens a disposable profile and uses the real local API contracts without Bedrock.
 
 ```sh
-CHROME_FOR_TESTING_BIN='/path/to/chrome-for-testing' node --test --test-concurrency=1 tests/browser/native-reliability.test.mjs tests/browser/native-text-scale.test.mjs tests/browser/native-screen-observation.test.mjs tests/browser/native-review-regressions.test.mjs
+CHROME_FOR_TESTING_BIN='/path/to/chrome-for-testing' node --test --test-concurrency=1 tests/browser/native-reliability.test.mjs tests/browser/native-screen-observation.test.mjs tests/browser/native-review-regressions.test.mjs
 ```
