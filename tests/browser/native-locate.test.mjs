@@ -1,4 +1,5 @@
-// Actual Chrome checks of the "where is it" highlight: which targets can be bound, and what the spotlight draws.
+// Actual Chrome checks of the "where is it" highlight: which targets can be bound, what the spotlight draws, and how it
+// makes the item bigger.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -124,4 +125,65 @@ test('a long Hebrew name stays inside the window and beside the target',native,a
     const apart = c.x + c.width <= r.x || c.x >= r.x + r.width || c.y + c.height <= r.y || c.y >= r.y + r.height;
     return { cardInside: inside(c), apart, length: state.label.length, vertical: state.position.vertical };`);
   assert.deepEqual(result, { cardInside: true, apart: true, length: 121, vertical: 'bottom' });
+});
+
+test('a small control is enlarged without editing its markup, takes a press on its new edge once, and returns',native,async()=>{
+  const result=await inPage(`
+    document.body.innerHTML = '<p style="margin:200px">Text <button id="b" style="width:80px;height:24px;padding:0">Book</button> more</p>';
+    const button = document.querySelector('#b'), watch = new MutationObserver(() => {});
+    watch.observe(button, { attributes: true, childList: true, subtree: true });
+    const show = () => ozSpotlight.show({ bindingId: bind('#b').binding_id, label: 'Book' });
+    const before = box(button).width, receipt = show(), gain = Math.round(box(button).width / before * 10) / 10;
+    ozSpotlight.clear();
+    const first = { enlarged: receipt.enlarged, gain, edits: watch.takeRecords().length, style: button.getAttribute('style'),
+      widthAfter: box(button).width };
+    globalThis.clicks = 0; button.addEventListener('click', () => globalThis.clicks++);
+    show();
+    const grown = box(button);
+    return { ...first, edge: { x: grown.x + 2, y: grown.y + grown.height / 2 } };`, async (browser, value) => {
+    const { edge, ...first } = value; // a point the button covers only while it is bigger
+    for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent',
+      { type, ...edge, button: 'left', clickCount: 1 }, browser.siteSession);
+    await until(() => browser.evaluate(browser.siteSession, '!document.querySelector("[data-oz-spotlight]")'), 'still shown');
+    return { ...first, clicks: await browser.evaluate(browser.siteSession, 'globalThis.clicks') };
+  });
+  assert.deepEqual(result, { enlarged: true, gain: 1.6, edits: 0, style: 'width:80px;height:24px;padding:0', widthAfter: 80,
+    clicks: 1 });
+});
+
+test('the enlargement is skipped when a parent cuts it off or the item is large, and never covers a neighbour',native,async()=>{
+  const result=await inPage(`
+    const at = (left, top, width) => 'style="position:absolute;margin:0;padding:0;box-sizing:border-box;left:' + left
+      + 'px;top:' + top + 'px;width:' + width + 'px;height:30px"';
+    document.body.innerHTML = '<div style="overflow:hidden;width:90px;height:28px;margin:200px">'
+      + '<button id="c" style="width:90px;height:28px;padding:0;border:0">Clip</button></div>'
+      + '<section id="big" style="width:90vw;height:70vh">Big section</section>'
+      // A button with another button 20 pixels to its right and a field's label 20 pixels to its left.
+      + '<button id="yes" ' + at(400, 100, 100) + '>Accept</button><button id="no" ' + at(520, 100, 100) + '>Reject</button>'
+      + '<label id="name" for="field" ' + at(280, 100, 100) + '>Name</label><input id="field" ' + at(280, 400, 100) + '>';
+    const show = id => ozSpotlight.show({ bindingId: bind(id).binding_id, label: id });
+    const clipped = show('#c'), clippedWidth = box(document.querySelector('#c')).width, big = show('#big');
+    const [yes, no, name] = ['#yes', '#no', '#name'].map(id => document.querySelector(id));
+    const clear = () => { const a = box(yes); return [no, name].every(other => { const b = box(other);
+      return a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1; }); };
+    show('#yes');
+    const between = { width: Math.round(box(yes).width), clear: clear() };
+    no.style.left = '502px'; name.style.left = '298px'; // the page moves them up against it
+    for (let wait = 0; wait < 100 && box(yes).width > 101; wait++) await new Promise(done => setTimeout(done, 50));
+    return { clipped: [clipped.shown, clipped.enlarged], clippedWidth, big: [big.shown, big.enlarged], between,
+      squeezed: { width: box(yes).width, clear: clear(), shown: ozSpotlight.status().shown } };`);
+  assert.deepEqual(result, { clipped: [true, false], clippedWidth: 90, big: [true, false], between: { width: 140, clear: true },
+    squeezed: { width: 100, clear: true, shown: true } });
+});
+
+test('a link inside a line of text reports enlargement only when it measurably grew',native,async()=>{
+  const result=await inPage(`
+    document.body.innerHTML = '<p style="margin:200px">Go to <a id="l" href="#x">Book an appointment</a> now</p>';
+    const link = document.querySelector('#l'), before = box(link).width;
+    const receipt = ozSpotlight.show({ bindingId: bind('#l').binding_id, label: 'Book' });
+    const during = box(link).width;
+    ozSpotlight.clear();
+    return { honest: receipt.enlarged === during > before * 1.5, restored: box(link).width === before,
+      style: link.getAttribute('style') };`);
+  assert.deepEqual(result, { honest: true, restored: true, style: null });
 });

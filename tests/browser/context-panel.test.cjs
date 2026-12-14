@@ -735,6 +735,12 @@ test("a request that could not be done gets one plain line, never internal reaso
   await waitFor(() => app.fields.status.textContent === "I couldn't do that. Try again.");
   assert.equal(app.fields.result.hidden, true);
   assert.equal(app.fields['retry-task'].hidden, false);
+  // A sentence the service wrote for the person is shown in place of "Try again."; the internal reason still is not.
+  const hinted = await panel({ respond: ({ payload }) => ({ ...identity(payload), protocol_version,
+    status: 'context_unavailable', kind: 'adaptation', coverage,
+    missing: ['The selector matches surrounding page content.'], hint: 'Try naming something on the screen.' }) });
+  hinted.edit('Enlarge the article body'); hinted.send();
+  await waitFor(() => hinted.fields.status.textContent === "I couldn't do that. Try naming something on the screen.");
 });
 
 test("a verified focus action is enabled independently of text-reading eligibility", async () => {

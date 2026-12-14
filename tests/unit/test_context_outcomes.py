@@ -207,18 +207,14 @@ class ScopedOutcomeTests(unittest.IsolatedAsyncioTestCase):
     async def test_fifth_failed_proposal_ends_the_round(self):
         """Return the configured attempt-limit error after five rejected code proposals."""
         self.programmer_outputs = [proposal(code) for code in (CODE, CORRECTION, CODE, CORRECTION, CODE)]
-        ref = "8ff9ee28-fe25-4459-8381-4fc5d4bf47a3:e5:region"
-        reason = f"Keep article controls reachable in area-1 at {ref}.\nInternal details."
-        revision = {"status": "needs_revision", "findings": [reason, "Another finding."]}
+        revision = {"status": "needs_revision", "findings": ["Keep article controls reachable.", "Another finding."]}
         self.reviewer_outputs = [revision] * 5
         with self.assertRaises(ServiceError) as raised:
             await self.begin()
         self.assertEqual((raised.exception.status_code, raised.exception.code), (422, "ATTEMPT_LIMIT"))
-        self.assertIn("Keep article controls reachable", raised.exception.message)
-        for details in (ref, "area-1", "Internal details.", "Another finding."):
-            self.assertNotIn(details, raised.exception.message)
+        # A checker's findings are internal text, and this message is shown to the person, so none of them is in it.
+        self.assertEqual(raised.exception.message, "The Agent could not produce a checked adaptation after 5 attempts.")
         self.assertEqual([call["attempt"] for call in self.exchanges], [1, 2, 3, 4, 5])
-        self.assertIn('after 5 attempts', raised.exception.message)
         self.assertEqual(self.programmer_calls[1]["findings"], revision["findings"])
         self.assertEqual(self.programmer_calls[1]["latest_proposal"]["code"], CODE)
 

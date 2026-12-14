@@ -49,6 +49,12 @@ from services.common.settings import MAX_ATTEMPTS, MAX_COVERAGE_CORRECTIONS, REQ
 from services.common.telemetry import record, request_trace
 
 MAX_INSPECTION_EXCHANGES = 64
+# What the person can do when a request of one kind could not be done. Sentences for the person, in English only.
+_HINTS = {
+    "action": "Try naming the control or telling me where on the page you expect to find it.",
+    "adaptation": "Tell me where the text appears or quote its first few words.",
+    "description": "Try asking about a specific section or control on the page.",
+}
 
 Planner = Callable[[StartInspectionRequest], Awaitable[ScopeOutcome]]
 scope_outcome = TypeAdapter(ScopeOutcome)
@@ -535,10 +541,11 @@ def _homepage_choice(request: StartInspectionRequest) -> Literal["lead", "body"]
 
 
 def _no_clarification_progress(request: StartInspectionRequest, reason: str, kind: ResultKind = "adaptation") -> dict:
-    """End a clarification with an actionable reason when this document cannot resolve it."""
+    """End a clarification when this document cannot resolve it. The reason is a sentence for the person, so it is also
+    the reply's hint."""
     return {"reply": ContextUnavailableReply(
         **_identity(request), protocol_version=request.protocol_version, status="context_unavailable",
-        kind=kind, coverage=request.overview.coverage, missing=[reason],
+        kind=kind, coverage=request.overview.coverage, missing=[reason], hint=reason,
     )}
 
 
@@ -1373,7 +1380,8 @@ def assess_context(state: ContextState) -> dict:
         if gap is None and plan.text_scale is not None and not state.get("screen_binding"):
             if result.evidence.target_summaries is None:
                 reason = "The extension did not supply the required text summaries. Reload it and send again."
-                return {**updates, "coverage": coverage, "queue": [], **_unavailable({**current, "coverage": coverage}, [reason])}
+                return {**updates, "coverage": coverage, "queue": [], **_unavailable({**current, "coverage": coverage}, [reason],
+                    hint="Reload the extension and send the request again.")}
             gap = _measured_scope_gap(request, lookup.selector, result.evidence, current["regions"])
         if gap is not None:
             if plan.text_scale is not None and "refined_evidence_count" not in state:
@@ -1682,8 +1690,9 @@ def _request_signature(operation: InspectionRequest) -> str:
     return _operation_key(operation)
 
 
-def _unavailable(state: ContextState, missing: Iterable[str]) -> dict:
-    """Return a correlated terminal explanation without starting another generation attempt."""
+def _unavailable(state: ContextState, missing: Iterable[str], hint: str | None = None) -> dict:
+    """Return a correlated terminal explanation without starting another generation attempt. The reasons in `missing`
+    are for diagnosis; the person gets `hint`, or else the general one for this kind of request."""
     request = state["request"]
     refresh = request.verified_focus and state.get("needs_fresh_inspection", False)
     return {"next_generation": END, "reply": ContextUnavailableReply(
@@ -1692,6 +1701,7 @@ def _unavailable(state: ContextState, missing: Iterable[str]) -> dict:
         missing=(["The page changed while it was being checked. Try again to use the current page."] if refresh
                  else list(dict.fromkeys(missing))),
         recovery="refresh_page" if refresh else None,
+        hint=None if refresh else hint or _HINTS[state["plan"].kind],
     )}
 
 
@@ -1920,17 +1930,14 @@ def assess_role_context(state: ContextState) -> dict:
 
 
 def _correction(attempt: int, findings: list[str]) -> dict:
-    """Start a code correction or terminate at the configured generation-attempt budget."""
+    """Start a code correction or terminate at the configured generation-attempt budget.
+
+    Input: the attempts used and the checkers' findings. Output: the state update for another attempt. When none is
+    left it raises a fixed sentence: findings are internal text, so none of them is put in a message a person reads.
+    """
     if attempt >= MAX_ATTEMPTS:
-        first_line = next(iter(findings[0].strip().splitlines()), "") if findings else ""
-        reason = re.sub(
-            r"\b(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?::[\w-]+)*|[0-9a-f]{64}|(?:area )?area-\d+)\b",
-            "the page target", first_line, flags=re.IGNORECASE,
-        )
-        if len(reason) > 200:
-            reason = f"{reason[:197].rsplit(' ', 1)[0]}..."
         raise ServiceError(
-            422, "ATTEMPT_LIMIT", f"The Agent could not produce a checked adaptation after {MAX_ATTEMPTS} attempts. {reason}".strip(),
+            422, "ATTEMPT_LIMIT", f"The Agent could not produce a checked adaptation after {MAX_ATTEMPTS} attempts.",
             "Send the request again to try a new adaptation.",
         )
     return {"attempt": attempt, "findings": findings, "next_generation": "generate_scoped"}
@@ -2314,13 +2321,13 @@ class InspectionWorkflow:
         observed = request.screen_observation or map_observation(run.screen_map)
         identity = _identity(request)
         empty = Coverage(covered=[], pending=[], unavailable=[])
-        def unavailable(reason, *, kind="adaptation", recovery=None):
-            """Input: the reason for diagnostics, the result kind and the recovery. Work: end this selection. Nothing
-            here sees the live page, so none of these is a page change; "not_found" is only for something that was
-            searched for and is not there. Output: the final state."""
+        def unavailable(reason, *, kind="adaptation", recovery=None, hint=None):
+            """Input: the reason for diagnostics, the result kind, the recovery and a sentence for the person. Work:
+            end this selection. Nothing here sees the live page, so none of these is a page change; "not_found" is only
+            for something that was searched for and is not there. Output: the final state."""
             return {"request": request, "reply": ContextUnavailableReply(**identity,
                 protocol_version=request.protocol_version, status="context_unavailable", kind=kind,
-                coverage=empty, missing=[reason], recovery=recovery)}
+                coverage=empty, missing=[reason], recovery=recovery, hint=hint)}
         try:
             options = {}
             if request.screen_observation is None: options['screen_map'] = run.screen_map
@@ -2343,7 +2350,8 @@ class InspectionWorkflow:
         if isinstance(decision, ScreenClarification):
             if any(turn.question.strip().casefold() == decision.question.strip().casefold()
                    for turn in request.clarifications):
-                return unavailable("The same question was repeated without resolving the target. Describe the target differently or choose an offered item.")
+                return unavailable("The same question was repeated without resolving the target. Describe the target differently or choose an offered item.",
+                                   hint="Try describing it in another way, or say where on the page you see it.")
             language = 'he' if re.search(r'[א-ת]', decision.question + request.text) else 'en'
             return {"request": request, "reply": NeedsClarificationReply(**identity,
                 protocol_version=request.protocol_version, status="needs_clarification", question=decision.question,
@@ -2372,7 +2380,8 @@ class InspectionWorkflow:
             operations = [op for op in operations if json.dumps(op.model_dump(mode="json",exclude_none=True),sort_keys=True) not in used][:4]
             if not operations and decision.area is None:
                 return unavailable("No additional read-only evidence is available for that area. Name an item on the current screen.",
-                                   recovery="not_found" if decision.to_find else None)
+                                   recovery="not_found" if decision.to_find else None,
+                                   hint=None if decision.to_find else "Try naming something you can see on the screen now.")
             run.screen_decision = decision
             run.screen_discovery = True
             return {"request": request, "reply": NeedContextReply(protocol_version=request.protocol_version,
@@ -2386,7 +2395,8 @@ class InspectionWorkflow:
             lines, picked, dropped = [], 0, 0
         if not lines:
             record("screen_description_validation", monotonic(), "unverified_picks", pick_count=picked)
-            return unavailable("The requested relationship could not be verified on this screen.", kind="description")
+            return unavailable("The requested relationship could not be verified on this screen.", kind="description",
+                               hint=_HINTS["description"])
         if dropped:
             record("screen_description_validation", monotonic(), "picks_dropped", pick_count=picked, dropped_count=dropped)
         # Coverage has one state per document; several visible gaps retain their distinct reasons together.

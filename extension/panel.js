@@ -275,6 +275,7 @@ function validateReply(run, reply) {
       valid = validShape(reply, { ...common, kind: (value) => kinds.includes(value), coverage: validCoverage,
         missing: (value) => listOf(textValue)(value) && value.length > 0 }, {
         recovery: (value) => run.verifiedFocus && ["refresh_page", "not_found"].includes(value),
+        hint: textValue,
       });
       break;
     case "complete": {
@@ -1214,11 +1215,15 @@ function display(reply, run) {
       return { error: true, retry: true, message: "The page details changed while I was checking them.",
         result: { heading: "Page details changed", text: "Select Try again to check the current page with the same request." } };
     }
-    // Nothing on the page changed. Say one plain line in the request's language; the reply's reasons are for diagnosis.
-    const [english, hebrew] = reply.recovery === "not_found"
-      ? ["I couldn't find it on this page.", "לא מצאתי את זה בדף הזה."]
-      : ["I couldn't do that. Try again.", "לא הצלחתי לעשות את זה. אפשר לנסות שוב."];
-    return { error: true, retry: true, message: /[א-ת]/.test(run.prompt) ? hebrew : english };
+    // Nothing on the page changed. Say what happened in the request's language, then what the service wrote for the
+    // person (reply.hint). A hint in the other language is left out: nothing here translates. The reply's reasons
+    // (reply.missing) are for diagnosis and are never shown.
+    const hebrew = /[א-ת]/.test(run.prompt), notFound = reply.recovery === "not_found";
+    const [missed, failed, again] = hebrew ? ["לא מצאתי את זה בדף הזה.", "לא הצלחתי לעשות את זה.", "אפשר לנסות שוב."]
+      : ["I couldn't find it on this page.", "I couldn't do that.", "Try again."];
+    const hint = reply.hint && /[א-ת]/.test(reply.hint) === hebrew ? reply.hint : "";
+    return { error: true, retry: true,
+      message: [notFound ? missed : failed, hint || (notFound ? "" : again)].filter(Boolean).join(" ") };
   }
   const coverage = reply.coverage.pending.length || reply.coverage.unavailable.length
     ? "Some page details remain pending or unavailable." : "";

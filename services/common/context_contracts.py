@@ -1138,6 +1138,8 @@ class ContextUnavailableReply(InspectionIdentity):
     missing: Annotated[list[NonEmptyText], Field(min_length=1)]
     # refresh_page: the page really changed during the check. not_found: something was searched for and is not there.
     recovery: Literal["refresh_page", "not_found"] | None = Field(default=None, exclude_if=lambda recovery: recovery is None)
+    # A sentence written for the person about what they can do next. The panel shows it; `missing` is only for diagnosis.
+    hint: NonEmptyText | None = Field(default=None, exclude_if=lambda hint: hint is None)
 
 
 InspectionReply = Annotated[
