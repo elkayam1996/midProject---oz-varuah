@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status: approved on 14 December 2026.** Nothing in a stage is built until you approve it.
+**Status: approved on 14 December 2026.** Nothing in a stage is built until you approve it. Stages 1b and 1c were added the same day, after a review of the architecture, and approved by you.
 
 The product is described in [product-direction.md](product-direction.md). This file says in what order we build it, what each stage reuses, what each stage adds, and what code we remove.
 
@@ -24,15 +24,19 @@ What each feature still needs:
 | 4. "Make this work for my eyes." | Page changes on request, checked, with undo. No eyesight profile. | Describe your eyesight once. One button per page. Contrast checks. Words where only color carries meaning. |
 | 5. "Same way every time." | Nothing is remembered between visits. | Remember each site and task. Re-check when the site changes. |
 
-Speed today: in the last recorded run on real sites, half of the requests answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). The "four minutes" in the product document is only the cut-off after which a request is cancelled.
+Speed today: in the last recorded run on real sites, half of the requests answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). Four minutes is only the cut-off after which a request is cancelled. In the stage 1 demo of 14 December, a "Where is it?" answer took 5.3 to 14.5 seconds. A trial the same day showed that sending a short text list instead of pictures brings the AI call from 4 to 12 seconds down to about 1.3. Stage 1b builds that.
+
+Memory today: the helper forgets everything when the page changes, and needs a toolbar click on every new tab or site. Stage 1c changes that.
 
 ## The stages
 
 | Stage | What | State |
 |---|---|---|
 | 0 | Remove the old unused code path | Done, 14 December 2026 |
-| 1 | "Where is it?" | Planned in detail, not started |
-| – | Try it with real people | Recommended |
+| 1 | "Where is it?" | In progress since 14 December 2026 |
+| 1b | Fast answers | Planned in detail, not started |
+| – | Try it with real people | Recommended, after stage 1b |
+| 1c | Stay and remember | Planned in detail, not started |
 | 2 | "What just happened?" | Outlined below |
 | – | Design safety for sensitive sites | Needed before stage 3 |
 | 3 | "Walk me through it." | Outlined below |
@@ -53,7 +57,7 @@ Result on 7 public sites, two runs each: 14 of 14 runs give a description, in 6 
 
 **Tests:** 265 of them were deleted on 14 December 2026, because they covered the old planning path, repeated other tests or checked inner details. The rest all pass: unit 90, HTTP 14, browser 90 and 1 skipped, real Chrome 49. Two real-Chrome tests fail now and then when the window is covered or slow. From now on a feature counts as working only after it works on several real sites.
 
-The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/plans/2026-12-14-where-is-it.md). Each later stage gets its own detailed plan when we reach it, because each one depends on what we learn from the stage before.
+The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/plans/2026-12-14-where-is-it.md). Stages 1b and 1c share one design, [fast answers and task memory](superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md), and have one detailed plan each: [fast answers](superpowers/plans/2026-12-14-fast-answers.md) and [stay and remember](superpowers/plans/2026-12-14-stay-and-remember.md). Each later stage gets its own detailed plan when we reach it, because each one depends on what we learn from the stage before.
 
 ### Stage 0. Remove the old unused code path
 
@@ -73,20 +77,48 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **Rules it keeps:** it never clicks, types or moves the keyboard. It only shows. The highlight has no animation and no flashing.
 - **Done when:** on 10 requests across 5 real sites it highlights the right thing at least 8 times, and we have measured how long it takes.
 
+### Stage 1b. Fast answers
+
+- **Goal:** a "Where is it?" request is highlighted within about 3 seconds instead of 5 to 14.
+- **What the user sees:** the same answer and the same highlight as in stage 1, much sooner, and no debugger bar from Chrome.
+- **How:** the extension first sends the AI only a short list of the names of the things on the page, with no picture. If the AI answers that the item is not in the list, or that the request is not a find request, the helper does what it does today, with pictures.
+- **What we reuse:** the page scan, and stage 1's confirmation of the exact element, highlight and panel text.
+- **What we build:** the short list in the page, one small route in the Agent service that keeps nothing afterwards, and the panel step that tries it first.
+- **Rules it keeps:** the name shown to the user comes from the page, never from the AI. Nothing is highlighted unless Chrome confirms the exact element.
+- **First step:** measure how long the short list takes to build on the 7 real sites, and check that requests which are not find requests are recognised. If either fails, stop and report.
+- **Done when:** on 10 requests across 5 real sites the right item is highlighted at least 8 times and never a wrong one, half of the requests are highlighted within 3 seconds, and no debugger bar appears on the fast path.
+- **Plan:** [2026-12-14-fast-answers.md](superpowers/plans/2026-12-14-fast-answers.md).
+
 ### Try it with real people (recommended)
 
-Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. This is your decision.
+Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, because a person then waits about 3 seconds for an answer instead of 5 to 14. This is your decision.
+
+### Stage 1c. Stay and remember
+
+- **Goal:** the helper stays with the user across clicks, pages and sites, and remembers the conversation.
+- **What the user sees:**
+  1. The first time on a site, Chrome asks once to allow the helper there. After that no toolbar click is needed on that site.
+  2. A follow-up such as "and where do I pick the day?" or "no, the other one" works after a click and on the next page.
+  3. "Show it again" highlights the last found item again, also after the page reloaded.
+  4. When the task moves to another site, the panel names it and offers "Continue here".
+  5. "Stop helping on this site" removes the access. "Start new request" ends the conversation.
+- **What we build:** the per-site access; a conversation record per tab, kept in the browser, whose last 6 entries go with every request; a lasting description of a found item and fixed code that finds it again; the three buttons and one line naming the task.
+- **Rules it keeps:** nothing of the helper runs while its panel is closed. Nothing is sent to the AI without a request from the user. "Show it again" never picks between two items that both match. The record holds words only: no picture and nothing the user typed into a page. The Agent service keeps nothing between requests.
+- **Chrome permission:** the helper gets Chrome's `tabs` permission, so it can see which site a tab moved to and offer "Continue here". Chrome then warns at install that the extension can read the browsing history. The helper sees addresses and titles only, never page content, and uses them only for "Continue here" and for naming the pages of the conversation.
+- **Done when,** on 5 real sites: a conversation of three questions across two pages needs no toolbar click; a follow-up that depends on the earlier answer is right on at least 4 sites; "Show it again" after a reload highlights the same item in at least 8 of 10 tries and never a different one; "Continue here" appears on a new site and declining leaves the page untouched.
+- **Plan:** [2026-12-14-stay-and-remember.md](superpowers/plans/2026-12-14-stay-and-remember.md).
 
 ### Stage 2. "What just happened?"
 
 - **Goal:** after the user clicks something, the helper says what changed.
 - **What the user sees:** they press "Send" on a form. The panel shows and says "The phone number is missing", or "Your appointment is booked for Thursday 9:20".
-- **What we reuse:** the page map and its rules for hiding private fields, and the voice output.
+- **What we reuse:** the page map and its rules for hiding private fields, the voice output, and stage 1c's conversation record, where each change becomes one entry. What the watcher reports is already fixed in section 2.4 of the [design](superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md).
 - **What we build:**
   1. A page watcher. After a real click or form submit by the user, it collects what changed for a short time: new messages, error text next to fields, opened dialogs, a new page address or title.
   2. A short summary. When there is exactly one clear message, it is shown as written, with no AI call. Otherwise one Agent call turns the changes into one or two sentences, and may only use text that is really on the page.
   3. Panel output: shown and spoken automatically, with a switch to turn the speaking off.
-- **Open problem:** today the extension loses access to a tab when the page moves to a different site (for example to a payment page). To follow a task across pages, the user must allow the helper on that site once. This needs your decision before stage 2 starts.
+- **Solved before this stage:** the extension used to lose access to a tab when the page moved to a different site. Stage 1c lets the user allow each site once and continue on a new site with one button.
+- **To decide before this stage is planned:** stages 1b and 1c keep the rule that nothing is sent to the AI without a request from the user. The summary in point 2 would be sent after a click on the page, with no request. There are two ways to keep the rule. Either the AI is asked only while a conversation is running, and the sharing text says so. Or the AI is asked only when the user presses a button, and only a message that needs no AI is shown by itself. This is also the first stage where the helper reads a page by itself after a click, so the sensitive-site design may be needed before this stage and not only before stage 3.
 - **Done when:** on 5 real forms it names the missing field after a failed send, and reads the confirmation after a successful one.
 
 ### Design safety for sensitive sites
@@ -97,7 +129,7 @@ The product document says the helper must be safe on banking, health and governm
 
 - **Goal:** guide a task one step at a time, and check everything before it is sent.
 - **What the user sees:** "Step 2 of 3: pick a day", with that field highlighted. When they have done it, the next step appears. Before the last button, a summary of what will be sent and a list of anything missing.
-- **What we reuse:** the highlight from stage 1 shows each step. The watcher from stage 2 notices when a step is done.
+- **What we reuse:** the highlight from stage 1 shows each step. The watcher from stage 2 notices when a step is done. Stage 1c's conversation record holds the steps, and its "find again" code finds each step's item when its turn comes.
 - **What we build:** an Agent call that turns the request into a list of steps for the current page; a step runner in the panel; a check of required and invalid fields before sending, done by fixed code, not by AI. The user always presses the buttons.
 - **What we delete:** the old "click" answer type, which names a button but never did anything.
 - **Done when:** a three-step booking on a real site works from start to finish.
@@ -116,9 +148,9 @@ The product document says the helper must be safe on banking, health and governm
 
 - **Goal:** the helper remembers each site and each task.
 - **What the user sees:** on the next visit the page is already adjusted. "Book my eye doctor" takes two steps. If the site changed, the helper says so and adjusts.
-- **What we reuse:** the checked page change from stage 4, the steps from stage 3.
+- **What we reuse:** the checked page change from stage 4, the steps from stage 3, and stage 1c's lasting item descriptions and "find again" code.
 - **What we build:** memory per site on the user's computer; a re-check before anything remembered is used again; a fresh request when the re-check fails; a "Forget this site" button and a list of remembered sites.
-- **Needs:** the per-site permission from stage 2, and the sensitive-site design.
+- **Needs:** the per-site permission from stage 1c, and the sensitive-site design.
 - **Done when:** a second visit to 3 real sites needs fewer steps than the first, and a changed page is noticed.
 
 ### Stage 6. Second cleanup
@@ -134,14 +166,33 @@ The service still contains an older way to plan a request from the page code alo
 | Text-only enlargement path and reading view | "Not a zoom tool"; may be covered by stage 4 | Decide in stage 4 |
 | Older planning path and panel fallback switches | The extension no longer uses them | Stage 6 |
 
+## Recommended by the architecture review, not decided
+
+The review of 14 December 2026 found four changes the architecture needs. Two became stages 1b and 1c. The other two are recorded here so they are not lost; neither has a design or your decision yet.
+
+| What | Why | When it is needed |
+|---|---|---|
+| Stop depending on two Chrome permissions. `debugger` is used for every picture and shows a debugging bar. `userScripts` is needed for every general page change, and the user must switch it on in Chrome's settings. The proposal: the Programmer writes a described change (style rules and a short fixed list of operations) that the extension's own code applies. | An older person with poor eyesight will not switch on a developer setting, and both permissions are hard to justify on banking sites and in Chrome Web Store review. | Before stage 4 |
+| Make content inside frames and web components visible to the helper. Today it is masked and not listed. | Booking widgets, payment forms and cookie messages are often built that way. | Before stage 3 |
+
+Smaller points from the same review:
+
+- The Agent service keeps its work in one process's memory, and the extension only talks to `127.0.0.1`. Fine for now; needed before anyone installs the helper themselves.
+- `services/agent/context_workflow.py` is about 2,500 lines, mostly for page changes and the older planning path. New features get their own small modules, as stage 1b does.
+- For finding and for step-by-step help, "checked" means today that the element exists, not that it is the right one. That needs a decision before stage 3.
+
 ## Decided
 
 - **The look of on-page help.** Approved on 14 December 2026: [help-style-preview.html](design/help-style-preview.html).
+- **Speed target for "Where is it?".** 14 December 2026: half of the requests are highlighted within 3 seconds. Stage 1b builds and measures it.
+- **Permission across sites.** 14 December 2026: Chrome asks once per site. The helper may see the address of every tab (Chrome's `tabs` permission), so it can offer "Continue here" on a new site.
+- **Conversation.** 14 December 2026: the helper remembers the conversation of a tab until "Start new request", closing the tab or closing the browser. The panel shows only the latest answer and one line naming the task.
+- **The panel's look.** 14 December 2026: the panel's buttons and layout will be redesigned later into one coherent design. Until then, stages add controls plainly and do no layout work.
 
 ## Decisions I need from you
 
 1. **Build order.** The roadmap uses the order proposed in the product document. Is it right?
 2. **First user.** Proposed: an older person whose sight is getting worse. Still not confirmed. It affects the wording and the default sizes.
-3. **Try-out after stage 1.** Yes or no.
-4. **Speed target for "Where is it?".** My proposal: half of the requests highlight within 6 seconds. We measure in stage 1 and decide then whether a speed-up task is needed.
-5. **Permission across sites.** Needed before stage 2.
+3. **Try-out with real people.** Yes or no, and when. I recommend after stage 1b.
+4. **The two recommended changes above** (the two Chrome permissions, and frames). Whether and when to design them.
+5. **When "What just happened?" may ask the AI by itself.** See "To decide before this stage is planned" in stage 2. Needed before stage 2 is planned.

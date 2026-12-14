@@ -37,11 +37,20 @@ On the real page. Everything else dims, and the next step is enlarged where it a
 - Not a robot that does the task for the user.
 - Not an accessibility menu for one website.
 
+## Decided after the architecture review (14 December 2026)
+
+- **The helper remembers the conversation.** Within one task it keeps what was asked, what it answered and what it found, across clicks, pages and sites. A follow-up such as "and where do I pick the day?" works on the next page. It forgets when the user presses "Start new request", closes the tab or closes the browser. Asking another question does not make it forget. Remembering between visits is feature 5.
+- **Site access is asked once per site.** After that the helper stays on that site while its panel is open. It may see the address of every tab, so it can offer "Continue here" when a task moves to another site.
+- **Speed target.** Half of the "Where is it?" requests are highlighted within 3 seconds.
+- **The panel's look** will be redesigned later into one coherent design.
+
+The design is [fast answers and task memory](superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md). The build order is in the [roadmap](roadmap.md), stages 1b and 1c.
+
 ## Still open
 
 - **First user.** Proposed: an older person whose sight is getting worse. Not confirmed.
 - **Build order.** Proposed: 1 "Where is it?", 2 "What just happened?", 3 "Walk me through it", 4 "Make this work for my eyes", 5 "Same way every time". Not confirmed.
-- **Speed.** A request may take up to four minutes today. "Where is it?" needs an answer within seconds.
+- **Speed.** A "Where is it?" answer took 5 to 14 seconds in the stage 1 demo. The agreed target is 3 seconds for half of the requests; stage 1b builds it and it is not measured yet.
 - **Sensitive sites.** How the helper stays safe there is not designed yet.
 - **User evidence.** No one with poor eyesight has tried this idea yet.
 
