@@ -2,64 +2,27 @@
 <!--
   Purpose: shows the help style, the one look for everything the helper draws on a web page.
   The user approved this look on 14 December 2026.
-  For now this page carries its own copy of the style values (the first block of the style element below).
-  Task 3 of docs/superpowers/plans/2026-12-14-where-is-it.md replaces that copy with the real values
-  from extension/help-style.js, without changing how the page looks.
+  The values are not copied here: every sample that shows help draws it in its own shadow root, styled by
+  extension/help-style.js, so this page and the extension cannot drift apart. Edit the look in that file.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Help style preview</title>
-<style>
-  /* ---------- The help style: one set of values for everything the helper draws on a page ---------- */
-  .oz {
-    --oz-surface: #101214;      /* card background: near-black, not pure black */
-    --oz-text: #f4f1ea;         /* card text: warm off-white, to limit glare and halos */
-    --oz-accent: #ffd43b;       /* the one accent colour */
-    --oz-keyline: #101214;      /* dark edge on both sides of the ring */
-    --oz-dim: rgba(9, 12, 18, .74);
-    --oz-step: 1;               /* size step: 1, 1.25 or 1.5 */
-    --oz-ring: calc(4px * var(--oz-step));
-    --oz-name: calc(28px * var(--oz-step));
-    --oz-kind: calc(19px * var(--oz-step));
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", sans-serif;
-  }
-  .oz.set-soft  { --oz-surface: #15181b; --oz-text: #d9d4c8; --oz-accent: #d9b43a; --oz-dim: rgba(9, 12, 18, .84); }
-  .oz.set-light { --oz-surface: #f4f1ea; --oz-text: #101214; --oz-accent: #ffd43b; }
-  .oz.step-large   { --oz-step: 1.25; }
-  .oz.step-largest { --oz-step: 1.5; }
-
-  .oz-ring {
-    position: absolute; box-sizing: border-box; pointer-events: none;
-    border: var(--oz-ring) solid var(--oz-accent); border-radius: calc(8px + var(--oz-ring));
-    box-shadow: 0 0 0 2px var(--oz-keyline), inset 0 0 0 2px var(--oz-keyline), 0 0 0 3000px var(--oz-dim);
-  }
-  .oz-card {
-    position: absolute; box-sizing: border-box; max-width: min(460px, 92%);
-    padding: calc(12px * var(--oz-step)) calc(18px * var(--oz-step)) calc(14px * var(--oz-step));
-    background: var(--oz-surface); color: var(--oz-text);
-    border: 2px solid var(--oz-accent); border-radius: 14px;
-    box-shadow: 0 0 0 2px var(--oz-keyline), 0 10px 28px rgba(0, 0, 0, .45);
-  }
-  .oz-card::before {            /* small pointer that joins the card to the outlined item */
-    content: none; position: absolute; left: var(--notch, 28px); width: 14px; height: 14px;
-    background: var(--oz-surface); border: 2px solid var(--oz-accent); transform: rotate(45deg);
-  }
-  .oz-card.below::before { content: ""; top: -9px; border-right: 0; border-bottom: 0; }
-  .oz-card.above::before { content: ""; bottom: -9px; border-left: 0; border-top: 0; }
-  .oz-name { margin: 0; font-size: var(--oz-name); line-height: 1.22; font-weight: 700; letter-spacing: .005em; }
-  .oz-kind { margin: calc(4px * var(--oz-step)) 0 0; font-size: var(--oz-kind); line-height: 1.3; font-weight: 600; color: var(--oz-accent); }
-  .oz.set-light .oz-kind { color: #101214; text-decoration: underline; text-decoration-color: #101214; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+<style id="later-stages">
+  /* Illustrations for stages 2 to 4. They are not part of help-style.js. The script copies them into the
+     shadow roots of the section 4 cards; .oz-tag applies to the seat sample directly. */
   .oz-tag {                     /* a word added where only colour carried the meaning */
     display: inline-block; padding: 2px 9px 3px; border-radius: 8px; font: 700 15px/1.25 system-ui, sans-serif;
     background: var(--oz-surface); color: var(--oz-text); border: 2px solid var(--oz-accent);
   }
-  .oz-eyebrow { margin: 0 0 calc(4px * var(--oz-step)); font-size: var(--oz-kind); font-weight: 600; color: var(--oz-accent); }
+  .oz-eyebrow { margin: 0 0 calc(4px * var(--oz-step)); font-size: calc(19px * var(--oz-step)); line-height: 1.5; font-weight: 600; color: var(--oz-accent); }
   .oz-steps { display: flex; gap: 8px; margin-top: calc(10px * var(--oz-step)); }
   .oz-steps i { width: 34px; height: 10px; border-radius: 5px; border: 2px solid var(--oz-accent); box-sizing: border-box; }
   .oz-steps i.done { background: var(--oz-accent); }
   .oz-steps i.now { background: var(--oz-accent); width: 58px; }
-
+</style>
+<style>
   /* ---------- The preview board itself (not part of the style) ---------- */
   body { margin: 0; padding: 36px 40px 60px; background: #e9e6df; color: #1b1d20; font: 17px/1.5 system-ui, sans-serif; }
   h1 { font-size: 30px; margin: 0 0 4px; }
@@ -70,7 +33,7 @@
   figure { margin: 0; }
   figcaption { margin-top: 8px; font-size: 16px; color: #3a3d42; }
   figcaption b { color: #1b1d20; }
-  .scene { position: relative; overflow: hidden; width: 680px; height: 420px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .scene { position: relative; overflow: hidden; width: 680px; height: 420px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.18); transform: translateZ(0); }
   .grid3 .scene { width: 444px; height: 300px; }
   .target { position: relative; }
 
@@ -114,8 +77,7 @@
   .seatgrid { display: grid; grid-template-columns: repeat(4, 92px); gap: 12px; }
   .seat { height: 58px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #fff; font-weight: 700; font-size: 13px; }
   .seat.t { background: #d9534f; } .seat.f { background: #4caf50; }
-  .plain { background: #23262b; height: 100%; display: flex; align-items: center; justify-content: center; }
-  .plain .oz-card { position: static; }
+  .plain { background: #23262b; height: 100%; }
   .swatches { display: flex; gap: 10px; margin-top: 8px; font-size: 14px; align-items: center; }
   .swatches span { width: 30px; height: 30px; border-radius: 6px; border: 1px solid #0003; display: inline-block; }
 </style>
@@ -136,7 +98,7 @@
     <figcaption><b>Before.</b> A typical page: small grey text, a small button.</figcaption>
   </figure>
   <figure>
-    <div class="scene oz" data-name="Book appointment" data-kind="Button"><div class="clinic">
+    <div class="scene" data-name="Book appointment" data-kind="Button"><div class="clinic">
       <header><span class="logo">Northside Eye Clinic</span><nav><a>Services</a><a>Doctors</a><a>Contact</a></nav></header>
       <main><h3>Care for your eyes</h3><p>Routine checks, cataract assessment and glaucoma follow-up, close to home.</p>
         <div class="row"><span class="btn">Opening hours</span><span class="btn primary target">Book appointment</span><span class="btn">Find us</span></div>
@@ -144,14 +106,14 @@
     <figcaption><b>After, on a light page.</b> "Where do I book an appointment?"</figcaption>
   </figure>
   <figure>
-    <div class="scene oz" data-name="Search this site" data-kind="Text field"><div class="night">
+    <div class="scene" data-name="Search this site" data-kind="Text field"><div class="night">
       <header><span class="logo">CITYLINE</span><span>Routes</span><span>Tickets</span><span>Help</span></header>
       <main><h3>Plan your trip</h3><div>Live times for buses, trams and trains.</div>
         <div style="margin:22px 0 0 150px"><input class="target" value="Search" readonly></div><div class="tiles"><div></div><div></div><div></div></div></main></div></div>
     <figcaption><b>After, on a dark page.</b> The dark edges of the outline keep it visible here too.</figcaption>
   </figure>
   <figure>
-    <div class="scene oz" data-name="Sign in" data-kind="Link"><div class="shop">
+    <div class="scene" data-name="Sign in" data-kind="Link"><div class="shop">
       <header><span class="logo">BRIGHT</span><a>New</a><a>Sale</a><a class="target">Sign in</a></header>
       <h3>Summer colours are here</h3><span class="cta">Shop now</span></div></div>
     <figcaption><b>After, on a busy colourful page.</b> The dimming removes the noise around the item.</figcaption>
@@ -161,21 +123,21 @@
 <h2>2. Three sizes, from the eyesight profile</h2>
 <p class="note">Stage 1 ships the first size. Stage 4 lets the user's profile pick the size, and how much the item is enlarged.</p>
 <div class="grid3">
-  <figure><div class="scene oz"><div class="plain"><div class="oz-card"><p class="oz-name">Book appointment</p><p class="oz-kind">Button</p></div></div></div><figcaption><b>Standard.</b> Name 28px.</figcaption></figure>
-  <figure><div class="scene oz step-large"><div class="plain"><div class="oz-card"><p class="oz-name">Book appointment</p><p class="oz-kind">Button</p></div></div></div><figcaption><b>Large.</b> Name 35px.</figcaption></figure>
-  <figure><div class="scene oz step-largest"><div class="plain"><div class="oz-card"><p class="oz-name">Book appointment</p><p class="oz-kind">Button</p></div></div></div><figcaption><b>Largest.</b> Name 42px.</figcaption></figure>
+  <figure><div class="scene" data-name="Book appointment" data-kind="Button"><div class="plain"></div></div><figcaption><b>Standard.</b> Name 28px.</figcaption></figure>
+  <figure><div class="scene" data-step="large" data-name="Book appointment" data-kind="Button"><div class="plain"></div></div><figcaption><b>Large.</b> Name 35px.</figcaption></figure>
+  <figure><div class="scene" data-step="largest" data-name="Book appointment" data-kind="Button"><div class="plain"></div></div><figcaption><b>Largest.</b> Name 42px.</figcaption></figure>
 </div>
 
 <h2>3. Three colour sets, from the eyesight profile</h2>
 <p class="note">Different eyes need different things. Each set keeps strong light-against-dark contrast and never depends on telling colours apart.</p>
 <div class="grid3">
-  <figure><div class="scene oz" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
+  <figure><div class="scene" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
     <div class="row" style="margin-top:34px"><span class="btn primary target">Book appointment</span><span class="btn">Find us</span></div></main></div></div>
     <figcaption><b>Yellow (default).</b> Strongest. Good for weak contrast vision.</figcaption></figure>
-  <figure><div class="scene oz set-soft" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
+  <figure><div class="scene" data-set="soft" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
     <div class="row" style="margin-top:34px"><span class="btn primary target">Book appointment</span><span class="btn">Find us</span></div></main></div></div>
     <figcaption><b>Soft.</b> Darker dimming, less bright. For eyes that glare hurts.</figcaption></figure>
-  <figure><div class="scene oz set-light" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
+  <figure><div class="scene" data-set="light" data-name="Book appointment" data-kind="Button"><div class="clinic"><main style="padding-top:22px"><h3>Care for your eyes</h3>
     <div class="row" style="margin-top:34px"><span class="btn primary target">Book appointment</span><span class="btn">Find us</span></div></main></div></div>
     <figcaption><b>Light card.</b> Dark text on a light card, for people who read that better.</figcaption></figure>
 </div>
@@ -183,45 +145,73 @@
 <h2>4. The same style in later stages</h2>
 <p class="note">These pieces are not built in stage 1. They show that one style covers them.</p>
 <div class="grid3">
-  <figure><div class="scene oz"><div class="plain"><div class="oz-card"><p class="oz-eyebrow">Step 2 of 3</p><p class="oz-name">Pick a day</p><div class="oz-steps"><i class="done"></i><i class="now"></i><i></i></div></div></div></div>
+  <figure><div class="scene"><div class="plain"></div><template><p class="oz-eyebrow">Step 2 of 3</p><p class="oz-name">Pick a day</p><div class="oz-steps"><i class="done"></i><i class="now"></i><i></i></div></template></div>
     <figcaption><b>Stage 3, "Walk me through it".</b> The step card.</figcaption></figure>
-  <figure><div class="scene oz"><div class="plain"><div class="oz-card"><p class="oz-eyebrow">Not sent yet</p><p class="oz-name">The phone number is missing</p></div></div></div>
+  <figure><div class="scene"><div class="plain"></div><template><p class="oz-eyebrow">Not sent yet</p><p class="oz-name">The phone number is missing</p></template></div>
     <figcaption><b>Stage 2, "What just happened?".</b> The message card.</figcaption></figure>
-  <figure><div class="scene oz"><div class="seats"><h3>Choose a seat</h3><div class="seatgrid">
+  <figure><div class="scene"><div class="seats"><h3>Choose a seat</h3><div class="seatgrid">
       <div class="seat t">12A<span class="oz-tag">Taken</span></div><div class="seat f">12B<span class="oz-tag">Free</span></div><div class="seat f">12C<span class="oz-tag">Free</span></div><div class="seat t">12D<span class="oz-tag">Taken</span></div>
       <div class="seat f">13A<span class="oz-tag">Free</span></div><div class="seat t">13B<span class="oz-tag">Taken</span></div><div class="seat t">13C<span class="oz-tag">Taken</span></div><div class="seat f">13D<span class="oz-tag">Free</span></div></div></div></div>
     <figcaption><b>Stage 4, words where only colour carried meaning.</b></figcaption></figure>
 </div>
 
+<script src="../../extension/help-style.js"></script>
 <script>
-// Place the outline and the card from the target's real position, the way the extension will.
-for (const scene of document.querySelectorAll('.scene[data-name]')) {
-  const target = scene.querySelector('.target');
+const { css, metrics, sets, defaults } = ozHelpStyle;
+
+// The word tags on the seats sit in the sample page itself, outside any shadow root, so they get their colours here.
+for (const [name, value] of Object.entries(sets[defaults.set])) {
+  document.querySelector('.seats').style.setProperty('--oz-' + name, value);
+}
+
+// Every sample that shows help gets its own shadow root. The outline and the card are placed from the
+// target's real position, the way the extension will. A sample without a target shows only a centred card.
+for (const scene of document.querySelectorAll('.scene[data-name], .scene:has(> template)')) {
+  const { set = defaults.set, step = defaults.step, name, kind } = scene.dataset;
+  const illustration = scene.querySelector(':scope > template');
+  const root = scene.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${css({ set, step })}</style><div class="oz"></div>`;
+  if (illustration) root.append(document.getElementById('later-stages').cloneNode(true));
+  const layer = root.querySelector('.oz');
   const base = scene.getBoundingClientRect();
-  const first = target.getBoundingClientRect();
-  // Enlarge in place, from the side that keeps the item inside the scene.
-  const originX = first.left - base.left < 120 ? 'left' : base.right - first.right < 120 ? 'right' : 'center';
-  target.style.transformOrigin = originX + ' center';
-  target.style.transform = 'scale(1.6)';
-  target.style.zIndex = 1;
-  const r = target.getBoundingClientRect();
-  const gap = 10; // 4px ring + 2px dark edge + 4px clear space
-  const ring = Object.assign(document.createElement('div'), { className: 'oz-ring' });
-  const x = r.left - base.left - gap, y = r.top - base.top - gap, w = r.width + gap * 2, h = r.height + gap * 2;
-  Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-  scene.append(ring);
-  const card = Object.assign(document.createElement('div'), { className: 'oz-card' });
-  card.innerHTML = '<p class="oz-name"></p><p class="oz-kind"></p>';
-  card.querySelector('.oz-name').textContent = scene.dataset.name;
-  card.querySelector('.oz-kind').textContent = scene.dataset.kind;
-  scene.append(card);
+  const target = scene.querySelector('.target');
+  let x, y, w, h; // the outline box, relative to the sample
+  if (target) {
+    const first = target.getBoundingClientRect();
+    // Enlarge in place, from the side that keeps the item inside the scene.
+    const originX = first.left - base.left < 120 ? 'left' : base.right - first.right < 120 ? 'right' : 'center';
+    target.style.transformOrigin = originX + ' center';
+    target.style.transform = `scale(${defaults.enlarge})`;
+    target.style.zIndex = 1;
+    const r = target.getBoundingClientRect();
+    const { grow } = metrics(step);
+    x = r.left - base.left - grow, y = r.top - base.top - grow, w = r.width + grow * 2, h = r.height + grow * 2;
+    const ring = layer.appendChild(Object.assign(document.createElement('div'), { className: 'oz-ring' }));
+    Object.assign(ring.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  }
+  const card = layer.appendChild(Object.assign(document.createElement('div'), { className: 'oz-card' }));
+  if (illustration) {
+    card.append(illustration.content.cloneNode(true));
+  } else {
+    card.innerHTML = '<p class="oz-name"></p><p class="oz-kind"></p>';
+    card.querySelector('.oz-name').textContent = name;
+    card.querySelector('.oz-kind').textContent = kind;
+  }
+  // The sample box stands in for the screen here, so the style's limit of 92% of the screen width applies to the box.
+  if (card.offsetWidth > base.width * 0.92) card.style.maxWidth = '92%';
   const c = card.getBoundingClientRect();
-  const below = y + h + 16 + c.height <= base.height - 8;
+  if (!target) {
+    card.style.left = (base.width - c.width) / 2 + 'px';
+    card.style.top = (base.height - c.height) / 2 + 'px';
+    continue;
+  }
+  const { cardGap } = metrics(step);
+  const below = y + h + cardGap + c.height <= base.height - 8;
   card.classList.add(below ? 'below' : 'above');
   const left = Math.max(8, Math.min(x, base.width - c.width - 8));
   card.style.left = left + 'px';
-  card.style.top = (below ? y + h + 16 : y - 16 - c.height) + 'px';
-  card.style.setProperty('--notch', Math.max(16, Math.min(x + w / 2 - left - 7, c.width - 34)) + 'px');
+  card.style.top = (below ? y + h + cardGap : y - cardGap - c.height) + 'px';
+  card.style.setProperty('--oz-pointer', Math.max(16, Math.min(x + w / 2 - left - 7, c.width - 34)) + 'px');
 }
 </script>
 </body>
