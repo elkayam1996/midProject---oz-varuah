@@ -385,8 +385,15 @@ class ScreenDiscovery(Contract):
     area: ScreenRect | None = None
 
 
+class ScreenNotFound(Contract):
+    """Say that nothing on the observed page is, or leads to, what the user asks to find."""
+
+    kind: Literal['not_found']
+    view_id: NonEmptyText
+
+
 ScreenDecision = Annotated[
-    ScreenSelection | ScreenDescriptionDecision | ScreenClarification | ScreenDiscovery,
+    ScreenSelection | ScreenDescriptionDecision | ScreenClarification | ScreenDiscovery | ScreenNotFound,
     Field(discriminator='kind'),
 ]
 

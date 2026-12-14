@@ -88,6 +88,12 @@ def _cut(text, limit):
     return head.rstrip() + '…'
 
 
+def used_role(item):
+    """Input: an observed item. Work: a combobox is a search or text field if the user types into it (the map's
+    typing value), otherwise a list; any other role stays. Output: the role that says how the item is used."""
+    return {'search': 'searchbox', 'text': 'textbox'}.get(item.typing, 'listbox') if item.role == 'combobox' else item.role
+
+
 def plain_name(item):
     """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
     measurement, an identifier-like token or code, or a control's or group's incomplete label; cut a long
@@ -165,10 +171,8 @@ def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObserv
     others = [item for item in controls if item not in in_message]
 
     def word(item):
-        """Input: a control. Work: pick its kind word; a combobox is a search or text field if the user types
-        into it (the map's typing value), otherwise a list. Output: the word in the request's language."""
-        role = {'search': 'searchbox', 'text': 'textbox'}.get(item.typing, 'listbox') if item.role == 'combobox' else item.role
-        return words.get(role or '', words['other'])
+        """Input: a control. Work: pick its kind word by how it is used. Output: the word in the request's language."""
+        return words.get(used_role(item) or '', words['other'])
 
     def entry(item, with_word=False):
         return DescriptionItem(element_id=item.element_id, name=usable_name(item),

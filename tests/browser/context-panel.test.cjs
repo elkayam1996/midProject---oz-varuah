@@ -89,6 +89,8 @@ async function panel({
   textPreflight = () => ({ preview: { eligible: true }, reading: { eligible: true }, excerpts: ["Selected paragraph"] }),
   initial = initialPage, ready = true, overviewFields = {}, beforeRead, beforeWrite, beforeOverview, inspect = (page) => page,
   speechRecognition, tts,
+  locate = () => ({ shown: true, element_id: 'document:help', scrolled: false, covered: false, enlarged: false,
+    position: { vertical: 'top', horizontal: 'right' } }),
 } = {}) {
   // Older behavioral fixtures specify the semantic reply only. Supply the new browser-binding
   // exchange at this mocked HTTP boundary; explicit screen tests own every transport message.
@@ -177,6 +179,8 @@ async function panel({
         if (data.type === "preview_status") return previewStatus ? previewStatus(message,previewState) : { ...previewState };
         if (data.type === "text_target_summary") return textPreflight(message);
         if (data.type === "describe_focus_target") return { name: "Elevator status", role: "link" };
+        if (data.type === "locate_target") return locate(message);
+        if (data.type === "clear_locate") return { shown: false };
         if (data.type === "preview_undo") {
           if (previewOperation) return previewOperation(message, previewState);
           previewState.version = null;
@@ -1187,4 +1191,82 @@ test('an image-only context request captures its document bounds and resumes wit
     assert.equal(app.calls.filter(call=>call.method==='POST').length,2);
     assert.ok(!JSON.stringify(app.storage).includes(image.data));
   }finally{app.close();}
+});
+
+const helpBinding={document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',
+  binding_id:'binding',targets:[{element_id:'document:help',selector:'#help',owner_region_id:'article'}]};
+/** Answer a locate exchange for the Help link; `intent`, `targetId` and `binding` can be changed per test. */
+function locateExchange({intent='locate',targetId='document:help',binding=helpBinding}={}){
+  let initial;
+  return request=>{
+    if(request.url.endsWith('/inspection-requests')){initial=request.payload;
+      return {protocol_version,status:'need_screen_targets',intent,view_id:'visible-view',target_ids:[targetId],outcome:'Show Help',
+        continuation:{...identity(initial),continuation_id:randomUUID(),resume_stage:'agent'}};}
+    return {...identity(initial),protocol_version,status:'complete',kind:'locate',coverage,
+      locate:{element_id:targetId,label:'Help',kind:'control',role:'link'},screen_binding:binding};
+  };
+}
+const boundHelp=()=>({binding:helpBinding,regions:[],evidence:{document_id:initialPage.documentId,page_version:initialPage.observationVersion,results:[]}});
+
+test('a locate reply highlights the element without another click, says where it is, and can be removed',async()=>{
+ const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),
+  screenTargets(message){assert.equal(message.intent,'locate');return boundHelp();}});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ assert.equal(app.fields['result-title'].textContent,'Found it');
+ assert.equal(app.fields['result-text'].textContent,'“Help” (link) is near the top of the page, on the right. It is highlighted on the page.');
+ const shown=app.messages.filter(message=>message.type==='locate_target');
+ assert.equal(shown.length,1);assert.equal(shown[0].screenBinding.binding_id,'binding');assert.equal(shown[0].label,'Help');assert.equal(shown[0].kind,'Link');
+ assert.equal(app.ports.length,0); // no focus, preview or reading operation was started
+ assert.equal(app.fields['clear-highlight'].hidden,false);
+ app.fields['clear-highlight'].emit('click');
+ await waitFor(()=>app.fields['clear-highlight'].hidden===true);
+ assert.ok(app.messages.some(message=>message.type==='clear_locate'));
+ assert.equal(app.fields['result-text'].textContent,'“Help” (link) is near the top of the page, on the right. The highlight is removed.');
+});
+
+test('locate may name an element that is not on screen; an action may not',async()=>{
+ const screen={...screenFixture,elements:[...screenFixture.elements,
+  {element_id:'document:footer',kind:'control',label:'Contact',visibility:'uncertain',in_viewport:false}]};
+ const footer={...helpBinding,targets:[{element_id:'document:footer',selector:'#contact',owner_region_id:'article'}]};
+ const asked=await panel({capabilities:screenCapabilities,screen,respond:locateExchange({targetId:'document:footer',binding:footer}),
+  screenTargets:()=>({...boundHelp(),binding:footer})});
+ asked.edit('Where do I contact you?');asked.send();
+ await waitFor(()=>asked.messages.some(message=>message.type==='inspection_screen_targets'));
+ const refused=await panel({capabilities:screenCapabilities,screen,respond:locateExchange({intent:'action',targetId:'document:footer'})});
+ refused.edit('Move focus to Contact');refused.send();
+ await waitFor(()=>/invalid or mismatched/.test(refused.fields.status.textContent));
+ assert.equal(refused.messages.some(message=>message.type==='inspection_screen_targets'),false);
+});
+
+test('a covered element is reported as covered',async()=>{
+ const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),screenTargets:boundHelp,
+  locate:()=>({shown:true,element_id:'document:help',scrolled:false,covered:true,enlarged:false,position:{vertical:'bottom',horizontal:'center'}})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/covering it/.test(app.fields['result-text'].textContent));
+ assert.equal(app.fields['result-text'].textContent,'“Help” (link) is near the bottom of the page, in the center. Something on the page is covering it. Close what is in front of it, then send the request again.');
+});
+
+test('a highlight that cannot be shown says so and offers no remove button',async()=>{
+ const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),screenTargets:boundHelp,
+  locate:()=>({error:'The highlighted item changed. Send the request again.'})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/could not be highlighted/.test(app.fields['result-text'].textContent));
+ assert.match(app.fields.status.textContent,/highlighted item changed/);
+ assert.equal(app.fields['clear-highlight'].hidden,true);
+});
+
+test('the panel stops saying highlighted once the page no longer shows that highlight',async()=>{
+ let onPage='binding'; // which highlight the page reports when the panel next reads it
+ const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),screenTargets:boundHelp,
+  inspect:page=>({...page,highlight:onPage})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ app.change(initialPage,'poll');
+ for(let tick=0;tick<5;tick++)await new Promise(setImmediate);
+ assert.match(app.fields['result-text'].textContent,/It is highlighted on the page\./); // still showing, so nothing changes
+ onPage=null; // Escape, a press on the page, or the page hiding the item
+ app.change(initialPage,'poll');
+ await waitFor(()=>/The highlight is removed\./.test(app.fields['result-text'].textContent));
+ assert.equal(app.fields['clear-highlight'].hidden,true);
 });

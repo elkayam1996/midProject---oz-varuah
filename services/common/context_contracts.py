@@ -1136,7 +1136,8 @@ class ContextUnavailableReply(InspectionIdentity):
     kind: ResultKind
     coverage: Coverage
     missing: Annotated[list[NonEmptyText], Field(min_length=1)]
-    recovery: Literal["refresh_page"] | None = Field(default=None, exclude_if=lambda recovery: recovery is None)
+    # refresh_page: the page really changed during the check. not_found: what was asked for could not be identified.
+    recovery: Literal["refresh_page", "not_found"] | None = Field(default=None, exclude_if=lambda recovery: recovery is None)
 
 
 InspectionReply = Annotated[

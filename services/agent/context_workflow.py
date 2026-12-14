@@ -23,7 +23,7 @@ from services.agent.choice_labels import screen_choices
 from services.agent.clarification import focus_plan, selected_choice
 from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, confirm_located, map_observation
 from services.agent.page_descriptions import describe_page, plain_text
-from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery,
+from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery, ScreenNotFound,
     ScreenTargetBinding, BoundScreenTarget, VisibleElement, RequestedObligation, RequestedEffect, EffectReceipt, effect_signature)
 from services.agent.prompts import SCOPE_PROMPT, SCOPE_REFINEMENT_PROMPT, SCOPED_DESCRIPTION_PROMPT, SCOPED_DIRECT_PROMPT
 from services.agent.validation_client import validate_scoped_adaptation
@@ -2314,10 +2314,12 @@ class InspectionWorkflow:
         observed = request.screen_observation or map_observation(run.screen_map)
         identity = _identity(request)
         empty = Coverage(covered=[], pending=[], unavailable=[])
-        def unavailable(reason, *, kind="adaptation", refresh=True):
+        def unavailable(reason, *, kind="adaptation", recovery="not_found"):
+            """Input: the reason for diagnostics, the result kind and the recovery. Work: end this selection. Nothing
+            here sees the live page, so none of these is a page change. Output: the final state."""
             return {"request": request, "reply": ContextUnavailableReply(**identity,
                 protocol_version=request.protocol_version, status="context_unavailable", kind=kind,
-                coverage=empty, missing=[reason], recovery="refresh_page" if refresh else None)}
+                coverage=empty, missing=[reason], recovery=recovery)}
         try:
             options = {}
             if request.screen_observation is None: options['screen_map'] = run.screen_map
@@ -2335,6 +2337,8 @@ class InspectionWorkflow:
                 status="need_screen_targets", continuation=continuation, view_id=decision.view_id,
                 target_ids=decision.target_ids, outcome=decision.outcome,
                 obligations=decision.obligations, intent=decision.route)}
+        if isinstance(decision, ScreenNotFound):
+            return unavailable("Nothing on the observed page is, or leads to, what was asked for.")
         if isinstance(decision, ScreenClarification):
             if any(turn.question.strip().casefold() == decision.question.strip().casefold()
                    for turn in request.clarifications):
@@ -2380,7 +2384,7 @@ class InspectionWorkflow:
             lines, picked, dropped = [], 0, 0
         if not lines:
             record("screen_description_validation", monotonic(), "unverified_picks", pick_count=picked)
-            return unavailable("The requested relationship could not be verified on this screen.", kind="description", refresh=False)
+            return unavailable("The requested relationship could not be verified on this screen.", kind="description", recovery=None)
         if dropped:
             record("screen_description_validation", monotonic(), "picks_dropped", pick_count=picked, dropped_count=dropped)
         # Coverage has one state per document; several visible gaps retain their distinct reasons together.

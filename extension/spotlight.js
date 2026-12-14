@@ -2,6 +2,7 @@
 (() => {
   if (globalThis.ozSpotlight) return;
   let shown; // the highlight on the page now: {host, listeners, receipt, frame}
+  let holdingEscape = false; // true from the Escape press that removed a highlight until that key is let go
 
   /** Input: none. Work: remove the overlay, its listeners and its frame check, if any. Output: {shown: false}. */
   function clear() {
@@ -11,6 +12,29 @@
     shown = undefined;
     return { shown: false };
   }
+
+  /**
+   * Input: a key press or release on the window.
+   * Work: while a highlight shows, the first Escape only removes it: the website gets neither the press, its repeats
+   * nor the release, and Chrome does not close a dialog or pop-up for it. Otherwise the key is left alone. An Escape
+   * that a page's script made up removes the highlight but is left to the page.
+   * Output: none.
+   */
+  function onEscape(event) {
+    if (event.key !== 'Escape') return;
+    const down = event.type === 'keydown';
+    if (!event.isTrusted) { if (down) clear(); return; }
+    if (down && !event.repeat) holdingEscape = Boolean(shown);
+    if (down) clear();
+    if (!holdingEscape) return;
+    if (!down) holdingEscape = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  // Added once, when this script is first loaded, on the window's capture phase: that is before any listener on the
+  // document or an element, and before window listeners that the page adds later.
+  addEventListener('keydown', onEscape, true);
+  addEventListener('keyup', onEscape, true);
 
   /** Input: none. Work: read the highlight on the page now. Output: its receipt, or {shown: false}. */
   function status() {
@@ -68,8 +92,12 @@
     const seen = globalThis.ozPageCapture.screenShows(node);
     if (!seen || (getComputedStyle(node).display !== 'contents' && !node.checkVisibility())) return true;
     const size = windowSize();
-    return pinned(node, size.height)
-      && (seen.x + seen.width <= 0 || seen.y + seen.height <= 0 || seen.x >= size.width || seen.y >= size.height);
+    return pinned(node, size.height) && outside(seen, size);
+  }
+
+  /** Input: a rectangle and the window's size. Work: compare them. Output: true when no part is in the window. */
+  function outside(rect, size) {
+    return rect.x + rect.width <= 0 || rect.y + rect.height <= 0 || rect.x >= size.width || rect.y >= size.height;
   }
 
   /** Input: an element. Work: read where it is drawn in the window. Output: {x, y, width, height}. */
@@ -97,15 +125,16 @@
    * Work: replace any earlier highlight, scroll the element into the window, and draw the outline and the name card
    * over the page until Escape, a press on the page, or the page hiding or removing the element. The highlight stays
    * on the element when the page moves it.
-   * Output: the receipt {shown, element_id, scrolled, covered, enlarged, position, ring, card, label}; throws
-   * TARGET_CHANGED, drawing nothing, when the binding no longer names one element that the page shows.
+   * Output: the receipt {shown, binding_id, element_id, scrolled, covered, enlarged, position, ring, card, label}. Draws nothing
+   * and throws TARGET_CHANGED when the binding no longer names that element, or HIDDEN_TARGET when the element is
+   * still there but the page is not showing it.
    */
   function show({ bindingId, label, kind }) {
     clear();
     const targets = globalThis.ozPageCapture.screenTargetNodes(bindingId);
-    const changed = () => Object.assign(new Error('The highlighted item changed. Send the request again.'),
-      { code: 'TARGET_CHANGED' });
-    if (targets.length !== 1) throw changed();
+    if (targets.length !== 1) {
+      throw Object.assign(new Error('The highlighted item changed. Send the request again.'), { code: 'TARGET_CHANGED' });
+    }
     const [{ element_id, node }] = targets;
     const style = globalThis.ozHelpStyle;
 
@@ -116,8 +145,11 @@
     // Scrolling to an element with no box does nothing, so its first child is brought into view instead.
     const anchor = getComputedStyle(node).display === 'contents' ? node.firstElementChild ?? node.parentElement : node;
     if (scrolled) anchor.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-    if (hidden(node)) throw changed(); // asked after scrolling, which can bring it out of a box
     const at = drawnRect(node);
+    // Asked after scrolling, which can bring it out of a box. What is still outside the window cannot be shown.
+    if (hidden(node) || outside(at, size)) {
+      throw Object.assign(new Error(globalThis.ozVisibleMap.notShown), { code: 'HIDDEN_TARGET' });
+    }
     const centre = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
     // Where it is in the whole page, or in the window for an element that stays put there.
     const down = pinned(node, size.height) ? centre.y / size.height
@@ -146,19 +178,20 @@
     const hit = document.elementFromPoint(centre.x, centre.y);
     const covered = Boolean(hit && !node.contains(hit) && !hit.contains(node));
     const listeners = new AbortController();
-    const receipt = { shown: true, element_id, scrolled, covered, enlarged: false, position, label: name };
+    const receipt = { shown: true, binding_id: bindingId, element_id, scrolled, covered, enlarged: false, position, label: name };
     shown = { host, listeners, receipt };
     let drawn; // the element's rectangle that the highlight was last placed around
 
     /**
      * Input: none; reads the element's current rectangle.
      * Work: put the outline around the element and the card below it, or above it when there is no room below,
-     * with the pointer at the element's centre. Removes the highlight if the page no longer shows the element.
+     * with the pointer at the element's centre. Removes the highlight if the page no longer shows the element, or has
+     * removed the highlight itself from the document.
      * Output: none; updates the receipt's ring and card.
      */
     function place() {
       const target = drawnRect(node), view = windowSize();
-      if (hidden(node)) { clear(); return; }
+      if (!host.isConnected || hidden(node)) { clear(); return; }
       drawn = target;
       const { grow, cardGap, windowGap, pointerInset, pointerHalf, pointerEnd } = style.metrics(style.defaults.step);
       const x = target.x - grow, y = target.y - grow;
@@ -191,14 +224,13 @@
      */
     function follow() {
       const now = drawnRect(node);
-      if (hidden(node) || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
+      if (!host.isConnected || hidden(node) || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
       if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
     }
 
     const { signal } = listeners;
     addEventListener('scroll', place, { capture: true, passive: true, signal });
     addEventListener('resize', place, { signal });
-    addEventListener('keydown', event => { if (event.key === 'Escape') clear(); }, { capture: true, signal });
     addEventListener('pointerdown', clear, { capture: true, passive: true, signal });
     place();
     follow();

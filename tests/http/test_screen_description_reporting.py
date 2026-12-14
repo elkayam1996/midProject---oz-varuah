@@ -1,4 +1,4 @@
-"""Keep unverified description picks distinct from stale-screen recovery on the HTTP boundary."""
+"""Keep unverified description picks and unusable references free of page-change recovery on the HTTP boundary."""
 
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -34,8 +34,8 @@ class ScreenDescriptionReportingHttpTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn('recovery',reply)
                 self.assertNotIn('screen_view_id',reply)
 
-    async def test_wrong_screen_reference_keeps_existing_refresh_recovery(self):
-        """The reporting change must not downgrade an actual mismatched view into description evidence failure."""
+    async def test_wrong_screen_reference_is_reported_as_not_found_not_as_a_page_change(self):
+        """A model naming another view is not a change of the page, so the person is not told that it changed."""
         body=request().model_dump(mode='json')
         body['screen_observation']=observation_data()
         chosen=decision();chosen.view_id='another-view'
@@ -44,7 +44,7 @@ class ScreenDescriptionReportingHttpTests(unittest.IsolatedAsyncioTestCase):
             async with AsyncClient(transport=ASGITransport(app=api.agent_api),base_url='http://testserver') as client:
                 response=await client.post('/inspection-requests',json=body)
         self.assertEqual(response.status_code,200,response.text)
-        self.assertEqual(response.json()['recovery'],'refresh_page')
+        self.assertEqual(response.json()['recovery'],'not_found')
 
 
 if __name__=='__main__':unittest.main()

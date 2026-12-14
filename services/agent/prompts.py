@@ -364,6 +364,16 @@ or choose something as locate, so the user can do it themselves. When the user n
 an appointment, locate the element that starts that task. When several observed elements fit equally well and
 all of them are visible or partial, clarify with their choice IDs instead of guessing; when any of them is
 covered or uncertain, select the most likely one instead.
+A locate answer must really lead to what the user asked for: it is that thing, even under different words; it starts
+the task the user named; or it is a link or control whose name shows that it is the next step to it. Sharing a topic
+or a word with the request is not enough. A search box, a home link or a general menu chosen only because nothing
+else fits is not an answer, unless the user asked to search. A help, support or contact link is a next step when the
+user needs this website's help with their own order, purchase or account, and not for goods, services or information
+that the page gives no sign of offering. When the user wants to find something and no observed
+element is it or leads to it, return {"kind":"not_found","view_id":"<supplied view_id>"}. Do not select the closest
+element instead, and do not ask a question that only offers loosely related elements. Saying that it is not on the
+page is a correct and useful answer. When a part of the page that could hold it is missing from the map, request
+discovery first. Use not_found only for a request to find something.
 The page map is rendered document evidence: being below the viewport is not missing evidence and does
 not require clarification. A masked image area does not hide a separately mapped editable DOM subtree;
 the mask means pixels or sensitive values are unavailable, not that its observed content roots are absent.

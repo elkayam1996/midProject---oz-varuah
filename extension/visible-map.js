@@ -9,6 +9,10 @@
   const protectedSelector = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])';
   const ignoredSelector = 'script,style,template,noscript,svg,textarea,select,[contenteditable]:not([contenteditable="false"])';
   const LIMIT = 2000;
+  // For an item that was found but that an open dialog is in front of.
+  const BEHIND_DIALOG = 'I found it, but a window on the page is in front of it. Close that window yourself, then ask again.';
+  // For an item that was found but that the page is not showing now, such as a bar that hides while scrolling.
+  const NOT_SHOWN = 'I found it, but the page is not showing it right now. Scroll to the top of the page, or open the menu that holds it, then ask again.';
   const landmarkRoles = {dialog:'dialog',main:'main',nav:'navigation',header:'banner',footer:'contentinfo',form:'form',aside:'complementary'};
   const rect = ({x,y,width,height}) => ({x,y,width,height});
   const compact = value => String(value ?? '').replace(/\s+/g,' ').trim();
@@ -542,7 +546,7 @@
           const dialog=Array.from(document.querySelectorAll('dialog[open],[role="dialog"][aria-modal="true"]'))
             .find(el=>el.getClientRects().length&&!el.contains(before.element));
           if(dialog&&(!now||!['visible','partial'].includes(now.fact.visibility)||before.element.closest('[inert]')))
-            fail('BLOCKING_DIALOG','A dialog blocks the selected target. Close it yourself, then refresh the request.');
+            fail('BLOCKING_DIALOG',locate?BEHIND_DIALOG:'A dialog blocks the selected target. Close it yourself, then refresh the request.');
         }
         // The spotlight scrolls to a located target and reports a covered one, so neither is refused here.
         if(!anywhere){
@@ -550,7 +554,7 @@
           if(now&&!['visible','partial'].includes(now.fact.visibility))
             fail('TARGET_CHANGED','The selected visible target is covered. Refresh the request.');
         }
-        if(!now)fail('HIDDEN_TARGET','The selected target is no longer rendered. Refresh the request.');
+        if(!now)fail('HIDDEN_TARGET',locate?NOT_SHOWN:'The selected target is no longer rendered. Refresh the request.');
         if(compareLayout?before.identity!==now.identity:before.meaning!==now.meaning)
           fail('TARGET_CHANGED','The selected visible target changed. Refresh the request.');
         const selector=domIndex.screenSelector(now.element),owner_region_id=domIndex.screenOwner(now.element);
@@ -600,5 +604,5 @@
     }
     return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,targetNodes,shows,beginPixelCapture,endPixelCapture};
   }
-  globalThis.ozVisibleMap={buildVisibleMap};
+  globalThis.ozVisibleMap={buildVisibleMap,notShown:NOT_SHOWN};
 })();

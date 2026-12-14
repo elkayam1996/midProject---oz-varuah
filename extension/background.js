@@ -127,7 +127,8 @@ async function inspect(windowId) {
 
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    files: ["dom-map.js", "css-map.js", "visible-map.js", "effect-coverage.js", "capture.js"],
+    // The spotlight is loaded here too, so that its Escape listener is ahead of any that the page adds later.
+    files: ["dom-map.js", "css-map.js", "visible-map.js", "effect-coverage.js", "help-style.js", "spotlight.js", "capture.js"],
     world: "ISOLATED",
   }).catch((error) => {
     if (/cannot access contents|host permission/i.test(error.message)) {

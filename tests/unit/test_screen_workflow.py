@@ -59,6 +59,14 @@ def locate_response(pending):
 
 
 class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_an_item_that_is_not_on_the_page_is_reported_as_not_found_and_never_located(self):
+        """When the model finds nothing that leads to the item, no element is offered for highlighting."""
+        original=request().model_copy(update={'text':'Where is the pizza menu?'})
+        answer=json.dumps({'kind':'not_found','view_id':original.screen_observation.view_id})
+        with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=answer)):
+            reply=await InspectionWorkflow().start(original)
+        self.assertEqual((reply.status,reply.recovery),('context_unavailable','not_found'))
+
     async def test_initial_selection_sends_image_and_visible_map_in_one_call(self):
         original=request()
         with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=selection().model_dump_json())) as provider:

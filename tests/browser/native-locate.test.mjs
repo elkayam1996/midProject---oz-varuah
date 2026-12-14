@@ -26,13 +26,14 @@ const setup = `document.head.querySelectorAll('style,link').forEach(el => el.rem
   const inside = r => r.x >= 0 && r.y >= 0 && r.x + r.width <= innerWidth && r.y + r.height <= innerHeight;
   const overlay = () => !!document.querySelector('[data-oz-spotlight]');`;
 
-/** Input: a page script that returns a value. Work: run it after the shared setup in a fresh browser.
- *  Output: the returned value. */
-async function inPage(script) {
+/** Input: a page script that returns a value, and optionally a step that uses the browser afterwards. Work: run the
+ *  script after the shared setup in a fresh browser, then the step. Output: the step's value, else the script's. */
+async function inPage(script, after) {
   const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
   try{
     await load(browser);
-    return await browser.evaluate(browser.siteSession,`(async () => { ${setup} ${script} })()`);
+    const value=await browser.evaluate(browser.siteSession,`(async () => { ${setup} ${script} })()`);
+    return after?await after(browser,value):value;
   }finally{await browser.close();}
 }
 
@@ -89,7 +90,22 @@ test('the outline follows the target on scroll, and Escape, a press on the page,
     }
     show(); button.remove(); // no event here either
     await frames();
-    return { follows, afterEscape, afterPress, prevented, stayed, afterRemoval: ozSpotlight.status().shown, left: overlay() };`);
+    const removed = { afterRemoval: ozSpotlight.status().shown, left: overlay() };
+    // For the real Escape keys below: what the page itself hears while a highlight shows again.
+    wrap.append(button);
+    show();
+    globalThis.heard = [];
+    for (const type of ['keydown', 'keyup']) addEventListener(type, event => globalThis.heard.push(event.type), true);
+    return { follows, afterEscape, afterPress, prevented, stayed, ...removed };`, async (browser, value) => {
+    const press = async () => {
+      for (const type of ['keyDown', 'keyUp']) await browser.send('Input.dispatchKeyEvent',
+        { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, browser.siteSession);
+      return browser.evaluate(browser.siteSession, 'globalThis.heard.splice(0)');
+    };
+    // The first Escape only removes the highlight; the next one is the page's again.
+    assert.deepEqual({ first: await press(), second: await press() }, { first: [], second: ['keydown', 'keyup'] });
+    return value;
+  });
   assert.deepEqual(result, { follows: true, afterEscape: false, afterPress: false, prevented: false, stayed: [],
     afterRemoval: false, left: false });
 });

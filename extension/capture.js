@@ -19,11 +19,12 @@
     return request?.operation === "inspect_styles" ? cssIndex.inspect(request, index, expectedVersion) : index.inspect(request);
   }
 
-  /** Read the active document and the ID of its latest inspection. */
+  /** Read the active document, the ID of its latest inspection and which highlight it shows now (null for none). */
   function identity() {
     const page = { ...current(), observationVersion: index.observe().page_version, readyState: document.readyState,
       visibilityState: document.visibilityState };
     if (globalThis.ozTextScale) page.textScaleState = globalThis.ozTextScale.status();
+    if (globalThis.ozSpotlight) page.highlight = globalThis.ozSpotlight.status().binding_id ?? null;
     return page;
   }
 

@@ -10,7 +10,7 @@ from services.common.context_contracts import ScopePlan,ResolveTarget,TargetEvid
 from services.common.contracts import Located
 from services.common.telemetry import record
 
-from services.agent.page_descriptions import found_name
+from services.agent.page_descriptions import found_name,used_role
 from services.agent.prompts import SCREEN_SELECTION_PROMPT
 
 _adapter=TypeAdapter(ScreenDecision)
@@ -20,7 +20,7 @@ _SCHEMA=structured_output_schema(_adapter)
 def _log_selection_failure(reason,path,detail,decision,validation_code=None,**counts):
     """Log known categories, field paths and counts without model values or page content."""
     kind=decision.get('kind') if isinstance(decision,dict) else None
-    if not isinstance(kind,str) or kind not in {'selection','clarification','description','discovery'}:kind='unknown'
+    if not isinstance(kind,str) or kind not in {'selection','clarification','description','discovery','not_found'}:kind='unknown'
     for field,label in [('target_ids','target_count'),('choice_ids','choice_count'),('detail_ids','detail_count'),('control_ids','control_count')]:
         value=decision.get(field) if isinstance(decision,dict) else None
         if isinstance(value,list):counts[label]=len(value)
@@ -51,7 +51,7 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
     try:decision=_adapter.validate_json(output)
     except ValidationError as error:
         reason,path=validation_output_details(error,safe_fields={
-            'selection','clarification','description','discovery','kind','route','view_id','target_ids','outcome',
+            'selection','clarification','description','discovery','not_found','kind','route','view_id','target_ids','outcome',
             'text_scale','action_type','message_id','main_id','detail_ids','control_ids','question','choice_ids',
             'scope','query','area','x','y','width','height',
             'obligations','obligation_id','source_phrase','extent','subject','effects','property','value','mode',
@@ -124,7 +124,7 @@ def confirm_located(request,selection,browser, *, screen_map=None) -> Located:
     # A box without its own name is named by what is inside it. With no real name at all, the item gets
     # fixed words in the request's language, never its tag or role.
     unnamed='פריט ללא שם' if re.search(r'[א-ת]',request.text) else 'Item without a name'
-    return Located(element_id=item.element_id,label=found_name(observed,item) or unnamed,kind=item.kind,role=item.role)
+    return Located(element_id=item.element_id,label=found_name(observed,item) or unnamed,kind=item.kind,role=used_role(item))
 
 
 def accept_screen_targets(request,selection,browser, *, screen_map=None):

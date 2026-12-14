@@ -33,6 +33,7 @@ const targetCue = document.querySelector("#text-target-cue");
 const undoPreview = document.querySelector("#undo-preview");
 const previewStatus = document.querySelector("#preview-status");
 const focusTarget = document.querySelector("#focus-target");
+const clearHighlight = document.querySelector("#clear-highlight");
 const readTarget = document.querySelector("#read-target");
 const retryTask = document.querySelector("#retry-task");
 const readingView = document.querySelector("#reading-view");
@@ -237,11 +238,12 @@ function validateReply(run, reply) {
         view_id: value => value === run.screenView,
         target_ids: ids => listOf(textValue)(ids) && ids.length > 0 && new Set(ids).size === ids.length
           && ids.every(id => {
-            const issued = reply.intent === 'adaptation' ? run.screenAdaptationIds ?? run.screenIds
+            // A change or a "where is it" item may be anywhere on the page; an action needs one in the window.
+            const issued = ['adaptation', 'locate'].includes(reply.intent) ? run.screenAdaptationIds ?? run.screenIds
               : reply.intent === 'action' ? run.screenVisibleIds ?? run.screenIds : run.screenIds;
             return issued?.has(id);
-          }), outcome: textValue,
-      }, {intent: value => ['adaptation', 'action'].includes(value), obligations: validObligations});
+          }) && (reply.intent !== 'locate' || ids.length === 1), outcome: textValue,
+      }, {intent: value => ['adaptation', 'action', 'locate'].includes(value), obligations: validObligations});
       break;
     case "need_context":
       valid = validShape(reply, {
@@ -272,7 +274,7 @@ function validateReply(run, reply) {
     case "context_unavailable":
       valid = validShape(reply, { ...common, kind: (value) => kinds.includes(value), coverage: validCoverage,
         missing: (value) => listOf(textValue)(value) && value.length > 0 }, {
-        recovery: (value) => run.verifiedFocus && value === "refresh_page",
+        recovery: (value) => run.verifiedFocus && ["refresh_page", "not_found"].includes(value),
       });
       break;
     case "complete": {
@@ -289,9 +291,14 @@ function validateReply(run, reply) {
             element_ids: (ids) => listOf(textValue)(ids) && ids.length > 0 && new Set(ids).size === ids.length,
           }),
         }),
+        locate: (value) => validShape(value, {
+          element_id: (id) => run.screenTargetIds?.length === 1 && id === run.screenTargetIds[0], label: textValue,
+          kind: (kind) => ["heading", "text", "control", "group", "media"].includes(kind),
+        }, { role: textValue }),
       };
-      valid = kinds.includes(reply.kind) && validShape(reply, {
-        ...common, kind: (value) => kinds.includes(value), coverage: validCoverage, [reply.kind]: fields[reply.kind],
+      const completed = [...kinds, "locate"]; // only a finished reply can be a "where is it" answer
+      valid = completed.includes(reply.kind) && validShape(reply, {
+        ...common, kind: (value) => completed.includes(value), coverage: validCoverage, [reply.kind]: fields[reply.kind],
       }, {
         screen_binding: value => validScreenBinding(run, value),
         obligations: validObligations,
@@ -305,6 +312,7 @@ function validateReply(run, reply) {
           && textValue(value) && value.startsWith(`${run.identity.document_id}:`),
       });
       if (run.screenMode && reply.kind !== "description" && !reply.screen_binding) valid = false;
+      if (reply.kind === "locate" && !run.screenMode) valid = false;
       if (run.screenMode && reply.kind === "description"
         && !(reply.screen_view_id && reply.description_lines && reply.description_language)) valid = false;
       break;
@@ -376,7 +384,9 @@ function renderReply(clarifying) {
     generatedDetails.open = false;
     replyKey = key;
   }
-  const hebrew = /[א-ת]/.test(summary);
+  // The sentence about a found item is English even when the item's name is Hebrew, so it is laid out as English.
+  const located = Boolean(previous?.locate);
+  const hebrew = !located && /[א-ת]/.test(summary);
   const language = chosenVoiceLanguage ?? (hebrew || (!summary && /^he\b/i.test(globalThis.navigator?.language ?? "")) ? "he-IL" : "en-US");
   if (voiceLanguage.value !== language) voiceLanguage.value = language;
   replyText = summary;
@@ -384,6 +394,7 @@ function renderReply(clarifying) {
   result.toggleAttribute("data-question", clarifying);
   resultTitle.textContent = previous?.heading ?? "";
   resultText.lang = hebrew ? "he" : "en";
+  resultText.dir = located ? "ltr" : "auto";
   if (resultText.textContent !== summary) resultText.textContent = summary;
   generatedDetails.hidden = !code;
   if (generatedCode.textContent !== code) generatedCode.textContent = code;
@@ -441,6 +452,8 @@ function render() {
   undoPreview.hidden = !activeVersion;
   undoPreview.disabled = previewBusy || Boolean(operation && !operation.correction);
   focusTarget.hidden = !entry.result?.focus;
+  clearHighlight.hidden = !entry.result?.locate?.shown;
+  clearHighlight.disabled = previewBusy || Boolean(operation);
   readTarget.hidden = !entry.result?.adaptation?.text_scale;
   retryTask.hidden = !entry.retry || !entry.task;
   readTarget.disabled = retryTask.disabled = previewBusy || Boolean(operation);
@@ -589,6 +602,65 @@ async function explainFocusTarget() {
     entry.retry = Boolean(entry.task);
   }
   render();
+}
+
+/** Return the short word for the kind of item, for the card and the sentence. Input: {kind, role?}. Work: look at
+ *  the role first, then at the kind. Output: the word. */
+function kindWord(found) {
+  const byRole = { button: "Button", link: "Link", textbox: "Text field", searchbox: "Text field", combobox: "List",
+    listbox: "List", checkbox: "Checkbox", radio: "Option", tab: "Tab", menuitem: "Menu item", heading: "Heading" };
+  const byKind = { heading: "Heading", text: "Text", group: "Section", media: "Picture", control: "Control" };
+  return Object.hasOwn(byRole, found.role ?? "") ? byRole[found.role] : byKind[found.kind];
+}
+
+/** Input: a found item {label, kind, role?}. Work: quote its name and add its kind. A right-to-left name is isolated,
+ *  so that its own punctuation stays with it inside the English sentence. Output: the text. */
+function foundName(found) {
+  const label = /[\u0590-\u08ff]/.test(found.label) ? `\u2068${found.label}\u2069` : found.label;
+  return `“${label}” (${kindWord(found).toLowerCase()})`;
+}
+
+/** Build the sentence that says where the found element is and what state its highlight is in. Input:
+ *  entry.result.locate, after the page has reported a position. Output: the two sentences. */
+function locateText(found) {
+  const vertical = { top: "near the top of the page", middle: "around the middle of the page", bottom: "near the bottom of the page" };
+  const horizontal = { left: "on the left", center: "in the center", right: "on the right" };
+  const state = !found.shown ? "The highlight is removed."
+    : found.covered ? "Something on the page is covering it. Close what is in front of it, then send the request again."
+    : "It is highlighted on the page.";
+  return `${foundName(found)} is ${vertical[found.position.vertical]}, ${horizontal[found.position.horizontal]}. ${state}`;
+}
+
+/** Input: a result whose highlight is no longer on its page. Work: say so and drop the remove button. Output: none. */
+async function markHighlightRemoved(selected) {
+  if (selected !== entry.result || !selected.locate.shown) return;
+  selected.locate.shown = false;
+  selected.text = locateText(selected.locate);
+  await save().catch(console.error);
+}
+
+/** Ask the page to highlight the found element, then put the checked result into the entry and save it. Input: none;
+ *  reads the current page and entry. Work: the answer is ignored if the panel, page or result changed meanwhile.
+ *  Output: none. */
+async function showLocated() {
+  const expected = page;
+  const selected = entry.result;
+  const pageVersion = entry.observation;
+  if (!expected || !selected?.locate || !pageVersion) return;
+  const found = selected.locate;
+  const receipt = await ask("locate_target", { page: expected, pageVersion, screenBinding: selected.screenBinding,
+    label: found.label, kind: kindWord(found) }).catch(() => null);
+  if (closed || !samePage(expected, page) || pageVersion !== entry.observation || selected !== entry.result) return;
+  if (receipt?.shown) {
+    Object.assign(found, { shown: true, covered: receipt.covered, position: receipt.position });
+    selected.text = locateText(found);
+  } else {
+    entry.error = true;
+    entry.message = receipt?.error || "Chrome could not highlight it. Send the request again.";
+    entry.retry = Boolean(entry.task);
+    selected.text = `${foundName(found)} was found, but it could not be highlighted.`;
+  }
+  await save().catch(console.error);
 }
 
 /** Discard the locally read text when this result no longer belongs to the panel. */
@@ -964,12 +1036,18 @@ function showUnavailable(error) {
 /** Drop old observations and restore only the matching document's draft and status. */
 async function refresh() {
   const sequence = ++refreshId;
+  // Taken before the page is read: only a highlight that was already showing then can be found missing by this read.
+  const highlighted = entry.result?.locate?.shown ? entry.result : null;
   let next = await probePage();
   if (closed || sequence !== refreshId) return;
   const previous = page;
   if (samePage(previous, next)) {
     page = next;
     pageLabel.textContent = next.url;
+    // Escape, a press on the page and the page hiding the item all end the same way: the page shows no such highlight.
+    if (highlighted && next.highlight !== undefined && next.highlight !== highlighted.screenBinding?.binding_id) {
+      await markHighlightRemoved(highlighted);
+    }
     const observation = operation?.identity?.page_version ?? entry.observation;
     if (observation && next.observationVersion !== observation) {
       resetVoice();
@@ -1132,6 +1210,11 @@ function display(reply, run) {
           } } : {}) } } };
   }
   if (reply.status === "context_unavailable") {
+    if (reply.recovery === "not_found") {
+      // Nothing on the page changed. Say only that, in the request's language.
+      return { error: true, retry: true,
+        message: /[א-ת]/.test(run.prompt) ? "לא מצאתי את זה בדף הזה." : "I couldn't find it on this page." };
+    }
     if (reply.recovery === "refresh_page") {
       return { error: true, retry: true, message: "The page details changed while I was checking them.",
         result: { heading: "Page details changed", text: "Select Try again to check the current page with the same request." } };
@@ -1146,6 +1229,11 @@ function display(reply, run) {
   }
   const coverage = reply.coverage.pending.length || reply.coverage.unavailable.length
     ? "Some page details remain pending or unavailable." : "";
+  if (reply.kind === "locate") {
+    const { label, kind, role } = reply.locate;
+    return { message: "I found it.", result: { heading: "Found it", text: "Showing it on the page…", coverage,
+      locate: { label, kind, role, shown: false } } };
+  }
   if (reply.kind === "description") {
     // A screen description shows the lines the browser just checked; the others show the service's text.
     const checked = run.shownDescription, hebrew = reply.description_language === "he";
@@ -1257,6 +1345,8 @@ async function continueInspection(reply) {
       if (entry.result?.adaptation?.text_scale || entry.result?.focus) recordPhase(run, "browser preflight");
       await explainTextTarget();
       await explainFocusTarget();
+      if (entry.result?.locate) recordPhase(run, "page highlight");
+      await showLocated();
       if (operation === run) {
         recordPhase(run, "complete");
         operation = undefined;
@@ -1489,6 +1579,12 @@ smallerPreview.addEventListener("click", () => changePreview("preview_recover").
 undoPreview.addEventListener("click", () => changePreview("preview_undo").catch(console.error));
 focusTarget.addEventListener("click", () => usePageTarget("focus_target").catch(console.error));
 readTarget.addEventListener("click", () => usePageTarget("read_target").catch(console.error));
+clearHighlight.addEventListener("click", async () => {
+  const selected = entry.result;
+  if (!selected?.locate?.shown || operation || previewBusy) return;
+  await ask("clear_locate", { page }).catch(() => {}); // a page that is gone has no highlight left
+  await markHighlightRemoved(selected);
+});
 retryTask.addEventListener("click", () => {
   if (!entry.retry || !entry.task || operation || previewBusy) return;
   input.value = entry.task.request;
