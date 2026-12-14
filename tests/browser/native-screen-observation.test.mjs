@@ -205,7 +205,7 @@ test('delayed descriptions cannot display after observed geometry or identity ch
     const page=await inspect(${windowId});const initial=await queuePageWork({type:'inspection_screen',windowId:${windowId},page,query:'Describe this screen'});
     const message={type:'inspection_screen_check',windowId:${windowId},page,pageVersion:initial.overview.page_version,viewId:initial.screen_observation.view_id};
     const before=await queuePageWork(message);
-    await chrome.scripting.executeScript({target:{tabId:page.tabId},func:()=>document.querySelector('h1').style.marginTop='100px'});
+    await chrome.scripting.executeScript({target:{tabId:page.tabId},func:()=>document.querySelector('h1').before(document.querySelector('p'))});
     const after=await queuePageWork(message);return {before,after};
   })()`);
   assert.equal(result.before.current,true);assert.equal(result.after.current,false);
