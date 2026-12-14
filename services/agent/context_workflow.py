@@ -19,10 +19,11 @@ from langgraph.types import Command, interrupt
 from pydantic import TypeAdapter, ValidationError
 
 from services.agent.agent_workflow import ActionDecision, DescriptionDecision, generate_scoped
+from services.agent.choice_labels import screen_choices
 from services.agent.clarification import focus_plan, selected_choice
 from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, map_observation
 from services.agent.page_descriptions import render_description
-from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery, ScreenChoice,
+from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery,
     ScreenTargetBinding, BoundScreenTarget, VisibleElement, RequestedObligation, RequestedEffect, EffectReceipt, effect_signature)
 from services.agent.prompts import SCOPE_PROMPT, SCOPE_REFINEMENT_PROMPT, SCOPED_DESCRIPTION_PROMPT, SCOPED_DIRECT_PROMPT
 from services.agent.validation_client import validate_scoped_adaptation
@@ -2338,16 +2339,10 @@ class InspectionWorkflow:
             if any(turn.question.strip().casefold() == decision.question.strip().casefold()
                    for turn in request.clarifications):
                 return unavailable("The same question was repeated without resolving the target. Describe the target differently or choose an offered item.")
-            issued = {item.element_id: item for item in observed.elements}
-            def screen_choice(ref):
-                item=issued[ref]
-                x=min(rect.x for rect in item.rects);y=min(rect.y for rect in item.rects)
-                group=issued.get(item.group_id)
-                location=(f'{group.label}; ' if group else '')+f'{round(x)} px from left, {round(y)} px from top'
-                return ScreenChoice(element_id=ref,label=item.label,location=location)
+            language = 'he' if re.search(r'[א-ת]', decision.question + request.text) else 'en'
             return {"request": request, "reply": NeedsClarificationReply(**identity,
                 protocol_version=request.protocol_version, status="needs_clarification", question=decision.question,
-                question_id=uuid4(), screen_choices=[screen_choice(ref) for ref in decision.choice_ids])}
+                question_id=uuid4(), screen_choices=screen_choices(observed, decision.choice_ids, language))}
         if isinstance(decision, ScreenDiscovery):
             previous = [item for bundle in run.screen_evidence or [] for item in bundle["results"]]
             used = {json.dumps(item["request"], sort_keys=True) for item in previous}

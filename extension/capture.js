@@ -165,8 +165,8 @@
   }
 
   /** Compare a received binding with the browser-owned original before validating its live nodes. */
-  function requireScreenBinding(binding,allowLayoutChange=true) {
-    const current=screen?.revalidate(binding?.binding_id,allowLayoutChange);
+  function requireScreenBinding(binding,allowLayoutChange=true,requireExposure=false) {
+    const current=screen?.revalidate(binding?.binding_id,allowLayoutChange,requireExposure);
     if (!current || ['document_id','page_version','view_id','binding_id'].some(key=>current[key]!==binding[key])
       || current.targets.length!==binding.targets?.length || current.targets.some(target=>!binding.targets.some(item=>
         item.element_id===target.element_id&&item.selector===target.selector&&item.owner_region_id===target.owner_region_id)))

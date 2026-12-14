@@ -151,7 +151,8 @@ async function executePageTarget(page, type, selector, ids, pageVersion, screenB
       const capture = globalThis.ozPageCapture;
       try {
         if(screenBinding){
-          const binding=capture.requireScreenBinding(screenBinding), selected=Array.isArray(ids)?ids:[ids];
+          const requireExposure=type==="focus_target"||type==="describe_focus_target";
+          const binding=capture.requireScreenBinding(screenBinding,true,requireExposure), selected=Array.isArray(ids)?ids:[ids];
           if(binding.page_version!==version||selected.length!==binding.targets.length
             ||binding.targets.some(target=>!selected.includes(target.element_id)))throw new Error('The selected screen targets changed.');
         }

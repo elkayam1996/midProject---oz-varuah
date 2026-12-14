@@ -70,7 +70,8 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
         except ValueError:
             issued={item.element_id:item for item in observed.elements}
             unknown=sum(ref not in issued for ref in decision.target_ids)
-            unavailable=sum(ref in issued and issued[ref].visibility not in ('visible','partial') for ref in decision.target_ids)
+            unavailable=sum(ref in issued and not issued[ref].is_exposed
+                            for ref in decision.target_ids) if decision.route=='action' else 0
             media=sum(ref in issued and issued[ref].kind=='media' for ref in decision.target_ids) if decision.text_scale is not None else 0
             detail='unissued_target' if unknown else 'unavailable_target' if unavailable else 'media_target'
             _log_selection_failure('invalid_reference','target_ids',detail,metadata,

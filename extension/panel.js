@@ -18,6 +18,10 @@ const result = document.querySelector("#result");
 const resultTitle = document.querySelector("#result-title");
 const resultText = document.querySelector("#result-text");
 const resultCoverage = document.querySelector("#result-coverage");
+const requestLabel = document.querySelector("#request-label");
+const generatedDetails = document.querySelector("#generated-details");
+const generatedCode = document.querySelector("#generated-code");
+const choiceInstructions = document.querySelector("#choice-instructions");
 const homepageAnswers = document.querySelector("#homepage-answers");
 const choiceAnswers = document.querySelector("#choice-answers");
 let choiceRenderKey = "";
@@ -37,6 +41,16 @@ const readingContent = document.querySelector("#reading-content");
 const largerReadingText = document.querySelector("#larger-reading-text");
 const smallerReadingText = document.querySelector("#smaller-reading-text");
 const closeReadingButton = document.querySelector("#close-reading");
+const voiceTools = document.querySelector("#voice-tools");
+const voiceLanguage = document.querySelector("#voice-language");
+const microphoneNote = document.querySelector("#microphone-note");
+const voiceStatus = document.querySelector("#voice-status");
+const playbackStatus = document.querySelector("#playback-status");
+const startMicrophone = document.querySelector("#start-microphone");
+const stopMicrophone = document.querySelector("#stop-microphone");
+const setupMicrophone = document.querySelector("#setup-microphone");
+const readAloud = document.querySelector("#read-aloud");
+const stopReading = document.querySelector("#stop-reading");
 const pageChanged = "The page or active tab changed. Review the current page and send again.";
 const inspectionReplaced = "A newer inspection replaced this request. Send again to continue.";
 const interrupted = "The panel closed during a request. Use the send button to start a new request.";
@@ -68,6 +82,12 @@ let targetExcerpts = [];
 let textEligibility;
 let focusDescription;
 let recoveryDiagnosis;
+let voiceMode;
+let voiceState = {};
+let replyText = "";
+let replyKey = "";
+let chosenVoiceLanguage;
+let voice = createVoice();
 
 const textValue = (value) => typeof value === "string" && /\S/.test(value);
 const uuid = (value) => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -173,8 +193,11 @@ function validateReply(run, reply) {
           resume_stage: stage => stage === "agent" }) && !run.continuations.has(value.continuation_id.toLowerCase()),
         view_id: value => value === run.screenView,
         target_ids: ids => listOf(textValue)(ids) && ids.length > 0 && new Set(ids).size === ids.length
-          && ids.every(id => run.screenIds?.has(id)
-            && (reply.intent !== 'action' || !run.screenVisibleIds || run.screenVisibleIds.has(id))), outcome: textValue,
+          && ids.every(id => {
+            const issued = reply.intent === 'adaptation' ? run.screenAdaptationIds ?? run.screenIds
+              : reply.intent === 'action' ? run.screenVisibleIds ?? run.screenIds : run.screenIds;
+            return issued?.has(id);
+          }), outcome: textValue,
       }, {intent: value => ['adaptation', 'action'].includes(value), obligations: validObligations});
       break;
     case "need_context":
@@ -235,8 +258,8 @@ function validateReply(run, reply) {
         screen_view_id: value => run.screenMode && reply.kind === "description" && value === run.screenView,
         description_claims: value => run.screenMode && reply.kind === 'description' && listOf(claim=>validShape(claim,{
           relation: relation=>['present','contains','above','below','left_of','right_of'].includes(relation),
-          subject_id: id=>run.screenIds?.has(id),
-        },{object_id:id=>id===null||run.screenIds?.has(id)}))(value),
+          subject_id: id=>(run.screenVisibleIds ?? run.screenIds)?.has(id),
+        },{object_id:id=>id===null||(run.screenVisibleIds ?? run.screenIds)?.has(id)}))(value),
         focus_target_id: (value) => run.verifiedFocus && reply.kind === "action" && reply.action?.type === "focus"
           && textValue(value) && value.startsWith(`${run.identity.document_id}:`),
       });
@@ -248,6 +271,85 @@ function validateReply(run, reply) {
   if (!valid) throw new Error(invalidReply);
 }
 
+/** Connect finalized speech to the editable draft through the same saved state as typing. */
+function createVoice() {
+  return globalThis.ozVoice?.create({
+    onStatus(state) {
+      voiceState = state;
+      renderVoice();
+    },
+    onTranscript(words) {
+      if (closed || !page || operation || previewBusy) return;
+      const separator = input.value && !/\s$/.test(input.value) ? " " : "";
+      entry.draft = `${input.value}${separator}${words}`;
+      save().catch(console.error);
+    },
+  });
+}
+
+/** Render controls and live feedback for the current voice operation. */
+function renderVoice() {
+  const focused = document.activeElement;
+  const allowed = Boolean(page && !closed && !operation && !previewBusy);
+  const dictating = ["starting", "listening", "finishing"].includes(voiceState.phase);
+  const speaking = voiceState.phase === "speaking";
+  voiceTools.hidden = !voice?.canDictate && !voice?.canSpeak;
+  microphoneNote.hidden = !voice?.canDictate;
+  voiceLanguage.disabled = !page;
+  startMicrophone.hidden = !voice?.canDictate || dictating;
+  startMicrophone.disabled = !allowed;
+  stopMicrophone.hidden = !dictating;
+  setupMicrophone.hidden = !voiceState.setup;
+  setupMicrophone.disabled = !allowed;
+  readAloud.hidden = !voice?.canSpeak || !replyText || speaking;
+  readAloud.disabled = !allowed;
+  stopReading.hidden = !speaking;
+  for (const [element, mode] of [[voiceStatus, "microphone"], [playbackStatus, "playback"]]) {
+    const message = voiceMode === mode ? voiceState.message ?? "" : "";
+    if (element.textContent !== message) element.textContent = message;
+    element.toggleAttribute("data-error", Boolean(message && voiceState.error));
+  }
+  for (const [former, current] of [[startMicrophone, stopMicrophone], [stopMicrophone, startMicrophone],
+    [readAloud, stopReading], [stopReading, readAloud]]) {
+    if (focused === former && former.hidden && !current.hidden && !current.disabled) current.focus();
+  }
+}
+
+/** Invalidate speech and its feedback when the page, request, result or language changes. */
+function resetVoice() {
+  voice?.reset();
+  voiceMode = undefined;
+  voiceState = {};
+}
+
+/** Present human-readable reply text and keep generated JavaScript in a closed disclosure. */
+function renderReply(clarifying) {
+  const previous = entry.result;
+  const code = previous?.adaptation?.code ?? "";
+  const text = previous?.text === code ? "" : previous?.text;
+  const summary = text || (code ? "Your page change is ready. Select Preview to try it." : "");
+  const key = JSON.stringify([previous?.heading, summary, choiceRenderKey, previous?.adaptation?.version]);
+  if (key !== replyKey) {
+    resetVoice();
+    generatedDetails.open = false;
+    replyKey = key;
+  }
+  const hebrew = /[א-ת]/.test(summary);
+  const language = chosenVoiceLanguage ?? (hebrew || (!summary && /^he\b/i.test(globalThis.navigator?.language ?? "")) ? "he-IL" : "en-US");
+  if (voiceLanguage.value !== language) voiceLanguage.value = language;
+  replyText = summary;
+  result.hidden = !previous;
+  result.toggleAttribute("data-question", clarifying);
+  resultTitle.textContent = previous?.heading ?? "";
+  resultText.lang = hebrew ? "he" : "en";
+  if (resultText.textContent !== summary) resultText.textContent = summary;
+  generatedDetails.hidden = !code;
+  if (generatedCode.textContent !== code) generatedCode.textContent = code;
+  resultCoverage.textContent = previous?.coverage ?? "";
+  resultCoverage.hidden = !previous?.coverage;
+  renderVoice();
+}
+
 /** Render the current draft, progress and result with inert text content. */
 function render() {
   pageLabel.textContent = page?.url ?? "Unavailable";
@@ -255,6 +357,7 @@ function render() {
   if (input.value !== entry.draft) input.value = entry.draft;
   input.disabled = !page;
   const clarifying = Boolean(entry.result?.clarification);
+  requestLabel.textContent = clarifying ? "Your answer" : "What would you like help with?";
   send.textContent = siteOrigin && grantedOrigin === siteOrigin ? (clarifying ? "Send answer" : "Send") : "Allow and send";
   send.disabled = !siteOrigin || previewBusy || operation?.text === input.value.trim();
   newRequest.hidden = !clarifying;
@@ -262,6 +365,7 @@ function render() {
   cancelRequest.hidden = !operation;
   homepageAnswers.hidden = clarificationState(entry.result)?.topic !== "homepage_article";
   renderChoices();
+  choiceInstructions.hidden = homepageAnswers.hidden && choiceAnswers.hidden;
   if (!homepageAnswers.hidden) {
     const hebrew = /[א-ת]/.test(entry.result.text);
     answerHomepage.textContent = hebrew ? "הכותרת והתקציר בעמוד הזה" : "The headline and summary on this page";
@@ -277,12 +381,7 @@ function render() {
   if (questionAnnouncement.textContent !== announcement) questionAnnouncement.textContent = announcement;
   if (status.textContent !== entry.message) status.textContent = entry.message;
   status.toggleAttribute("data-error", Boolean(entry.error));
-  result.hidden = !entry.result;
-  resultTitle.textContent = entry.result?.heading ?? "";
-  resultText.textContent = entry.result?.text ?? entry.result?.adaptation?.code ?? "";
-  resultText.toggleAttribute("data-code", Boolean(entry.result?.code));
-  resultCoverage.textContent = entry.result?.coverage ?? "";
-  resultCoverage.hidden = !entry.result?.coverage;
+  renderReply(clarifying);
   preview.hidden = !entry.result?.adaptation;
   preview.disabled = previewBusy || Boolean(operation) || Boolean(activeVersion && activeVersion !== entry.result?.adaptation?.version)
     || Boolean(entry.result?.adaptation?.text_scale && !textEligibility?.preview?.eligible)
@@ -323,9 +422,20 @@ function renderChoices() {
       const button = document.createElement("button");
       button.type = "button";
       button.dir = "auto";
-      button.textContent = choice.label + (choice.location ? ` — ${choice.location}` : "");
+      const title = document.createElement("span");
+      title.className = "choice-title";
+      title.textContent = choice.label;
+      title.lang = /[א-ת]/.test(choice.label) ? "he" : "en";
+      if (choice.location) {
+        const location = document.createElement("span");
+        location.className = "choice-location";
+        location.dir = "auto";
+        location.textContent = choice.location;
+        button.replaceChildren(title, location);
+      } else button.replaceChildren(title);
+      const answer = choice.location ? `${choice.label} (${choice.location})` : choice.label;
       button.addEventListener("click", () => {
-        if (!operation && !previewBusy) startInspection(button.textContent, false, choice.element_id).catch(console.error);
+        if (!operation && !previewBusy) startInspection(answer, false, choice.element_id).catch(console.error);
       });
       return button;
     }));
@@ -634,13 +744,15 @@ async function correctPreviewEffects(state) {
   const continuation = saved?.effectContinuation;
   if (!context || !continuation || operation || !activeVersion || activeVersion !== saved.adaptation.version
     || (context.correctionCount || 0) >= 5 || (context.processingRemaining ?? REQUEST_TIMEOUT) <= 0) return;
+  resetVoice();
   const turn = previewTurn;
   const run = {...context, page, origin:siteOrigin, correction:true, startedAt:Date.now(),
     correctionCount:(context.correctionCount || 0)+1, processingRemaining:context.processingRemaining ?? REQUEST_TIMEOUT,
     text:original.task?.request || entry.draft,
     prompt:original.task?.prompt || entry.draft, clarifications:original.task?.clarifications || [],
     traceId:continuation.request_id, controller:new AbortController(), continuations:new Set(), issued:new Set(),
-    screenIds:new Set(context.screenIds), screenVisibleIds:new Set(context.screenVisibleIds || context.screenIds)};
+    screenIds:new Set(context.screenIds), screenVisibleIds:new Set(context.screenVisibleIds || context.screenIds),
+    screenAdaptationIds:new Set(context.screenAdaptationIds || context.screenIds)};
   delete saved.effectContinuation; // Each correction consumes its own one-use continuation.
   operation = run;
   const current = () => ownsPage(run) && turn === previewTurn;
@@ -797,6 +909,7 @@ async function cancelInspection() {
 
 /** Hide a page whose identity could not be checked. Its saved draft remains in session storage. */
 function showUnavailable(error) {
+  resetVoice();
   if (operation) void cancelInspection();
   resetPreview();
   page = undefined;
@@ -817,6 +930,7 @@ async function refresh() {
     pageLabel.textContent = next.url;
     const observation = operation?.identity?.page_version ?? entry.observation;
     if (observation && next.observationVersion !== observation) {
+      resetVoice();
       void cancelInspection();
       entry = interruptedEntry(entry.draft, inspectionReplaced, entry.result);
       await save().catch(console.error);
@@ -828,6 +942,7 @@ async function refresh() {
     }
     return;
   }
+  resetVoice();
   if (previous && (operation || entry.result)) {
     void cancelInspection();
     entry = interruptedEntry(entry.draft, next.error ?? pageChanged, entry.result);
@@ -963,12 +1078,15 @@ function display(reply, run) {
       return { error: true, message: "The Agent could not identify the text from your answers.",
         result: { heading: "Page target unclear", text: "Try a new request that names the heading or section you want to change." } };
     }
-    return { message: "Answer the question and select Send answer.",
-      result: { heading: "The Agent needs clarification", text: reply.question,
+    const choices = reply.screen_choices ?? reply.choices ?? [];
+    return { message: "",
+      result: { heading: "A question for you", text: reply.question,
         clarification: { original: run.prompt, answers: run.clarifications, topic: reply.topic,
-          ...(reply.question_id ? { choices: reply.screen_choices ?? reply.choices ?? [], ticket: {
+          ...(reply.question_id ? { choices, ticket: {
             ...run.identity, question_id: reply.question_id,
-            ...(run.screenMode ? { view_id: run.screenView, element_ids: [...run.screenIds] } : {}),
+            ...(run.screenMode ? { view_id: run.screenView, element_ids: [...run.screenIds],
+              adaptation_element_ids: [...(run.screenAdaptationIds ?? run.screenIds)],
+              ...(run.screenVisibleIds ? { visible_element_ids: [...run.screenVisibleIds] } : {}) } : {}),
           } } : {}) } } };
   }
   if (reply.status === "context_unavailable") {
@@ -1004,8 +1122,8 @@ function display(reply, run) {
     return { message: "Checking the selected text in Chrome…", result: { heading: "Checking selected text",
       text: "Chrome is checking which operations are available for this selection.", adaptation: reply.adaptation, coverage } };
   }
-  return { message: "Agent response ready.", result: { heading: "Validated adaptation received",
-    adaptation: reply.adaptation, code: true, coverage } };
+  return { message: "", result: { heading: "Page change ready",
+    text: "Select Preview to try this change on the page.", adaptation: reply.adaptation, coverage } };
 }
 
 /** Retain only the identity and intent needed to measure and correct a preview, never image bytes. */
@@ -1030,6 +1148,7 @@ function inspectionEntry(reply, run) {
         seenVersions:[...new Set([...(run.seenVersions || []),reply.adaptation.version])],
         processingRemaining:Math.max(0,(run.processingRemaining ?? REQUEST_TIMEOUT)-(Date.now()-(run.startedAt ?? Date.now()))),
         screenIds:[...(run.screenIds || [])], screenVisibleIds:[...(run.screenVisibleIds || run.screenIds || [])],
+        screenAdaptationIds:[...(run.screenAdaptationIds || run.screenIds || [])],
         screenTargetIds:run.screenTargetIds, screenBinding:reply.screen_binding,
         verifiedFocus:run.verifiedFocus, resumableClarifications:run.resumableClarifications};
     }
@@ -1145,6 +1264,7 @@ function recordPhase(run, next) {
 /** Start a request from the send button, recording first-time site agreement before capture. */
 async function startInspection(text, retrying = false, choiceId) {
   if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
+  resetVoice();
   previewMessage = activeVersion ? "A preview is active on this page." : "";
   previewError = false;
   const needsConsent = grantedOrigin !== siteOrigin;
@@ -1194,6 +1314,8 @@ async function startInspection(text, retrying = false, choiceId) {
         if (!run.screenMode) throw new Error("The Agent no longer supports this screen question. Start a new request.");
         run.screenView = ticket.view_id;
         run.screenIds = new Set(ticket.element_ids);
+        run.screenAdaptationIds = new Set(ticket.adaptation_element_ids ?? ticket.element_ids);
+        if (ticket.visible_element_ids) run.screenVisibleIds = new Set(ticket.visible_element_ids);
       }
       run.identity = Object.fromEntries(["request_id", "session_id", "document_id", "page_version"].map((key) => [key, ticket[key]]));
       if (!run.resumableClarifications) throw new Error("The Agent no longer supports this question. Start a new request.");
@@ -1222,6 +1344,8 @@ async function startInspection(text, retrying = false, choiceId) {
         throw new Error("Chrome could not capture a consistent visible screen. Refresh the request.");
       }
       run.screenView = screen_observation.view_id;
+      // The browser issues rendered targets even when viewport paint covers them.
+      run.screenAdaptationIds = new Set(screen_observation.elements.map(item => item.element_id));
       run.screenIds = new Set(screen_observation.elements.filter(item => ["visible", "partial"].includes(item.visibility)).map(item => item.element_id));
       run.screenVisibleIds = new Set(screen_observation.elements.filter(item => item.in_viewport !== false
         && ['visible','partial'].includes(item.visibility)).map(item => item.element_id));
@@ -1280,6 +1404,36 @@ input.addEventListener("input", () => {
   save().catch(console.error);
 });
 
+voiceLanguage.addEventListener("change", () => {
+  chosenVoiceLanguage = voiceLanguage.value;
+  resetVoice();
+  renderVoice();
+});
+startMicrophone.addEventListener("click", () => {
+  if (startMicrophone.hidden || startMicrophone.disabled) return;
+  voiceMode = "microphone";
+  voice.startDictation(voiceLanguage.value);
+});
+stopMicrophone.addEventListener("click", () => voice?.stopDictation());
+setupMicrophone.addEventListener("click", async () => {
+  if (setupMicrophone.hidden || setupMicrophone.disabled) return;
+  try {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("microphone.html"), windowId });
+  } catch {
+    voiceState = { ...voiceState, message: "Chrome could not open microphone setup. Select Set up microphone to try again." };
+    renderVoice();
+  }
+});
+readAloud.addEventListener("click", () => {
+  if (readAloud.hidden || readAloud.disabled) return;
+  voiceMode = "playback";
+  const choices = (clarificationState(entry.result)?.choices ?? []).map(({ label, location }) =>
+    location ? `${label}. ${location}.` : `${label}.`);
+  if (!homepageAnswers.hidden) choices.push(answerHomepage.textContent, answerStory.textContent);
+  void voice.speak([replyText, ...choices].join("\n"), voiceLanguage.value);
+});
+stopReading.addEventListener("click", () => voice?.stopPlayback());
+
 preview.addEventListener("click", () => changePreview("preview_apply").catch(console.error));
 smallerPreview.addEventListener("click", () => changePreview("preview_recover").catch(console.error));
 undoPreview.addEventListener("click", () => changePreview("preview_undo").catch(console.error));
@@ -1320,6 +1474,7 @@ for (const button of [answerHomepage, answerStory]) {
 }
 newRequest.addEventListener("click", () => {
   if (!entry.result?.clarification || operation) return;
+  resetVoice();
   entry = { draft: "", message: "" };
   save().catch(console.error);
   input.focus();
@@ -1350,6 +1505,7 @@ function checkPage() {
 /** Invalidate the prior page immediately on navigation or a tab switch. */
 function transitionPage() {
   refreshId++;
+  resetVoice();
   resetPreview();
   if (operation || entry.result) {
     void cancelInspection();
@@ -1371,7 +1527,13 @@ chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
   if (closed || tab.windowId !== windowId || !tab.active) return;
   if (change.url && page && !sameRoute(change.url, page.url)) transitionPage();
   else if (change.url) refresh().catch(console.error);
-  else if (change.status) checkPage();
+  else if (change.status) {
+    if (change.status === "loading") {
+      resetVoice();
+      renderVoice();
+    }
+    checkPage();
+  }
 });
 /** Reflect grants made in other panels without letting older storage reads override them. */
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -1385,6 +1547,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 window.addEventListener("pagehide", () => {
   closed = true;
+  voice?.dispose();
   cancelPreviewConnection?.();
   refreshId++;
   void cancelInspection();
@@ -1392,6 +1555,7 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   closed = false;
+  voice = createVoice();
   transitionPage();
 });
 

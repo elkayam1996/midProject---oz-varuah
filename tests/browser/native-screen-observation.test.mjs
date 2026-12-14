@@ -1,5 +1,6 @@
 // Actual Chrome layout, clipping and identity checks for the visible-screen mapper.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
@@ -243,6 +244,184 @@ test('worker dispatch preserves screen binding for focus, automatic layout warni
   assert.equal(result.failed.verified,undefined);assert.equal(result.failed.receipt.actual.factor,2);
   assert.equal(result.failed.receipt.request_id,'worker-request');
   assert.equal(result.undone.version,null);assert.equal(result.undone.receipt.restoration,'restored');
+ }finally{await browser.close();}
+});
+
+/** Install one scrolling document and address it through the real worker and packaged preview. */
+async function viewportAdaptationFixture(browser) {
+ const windowId=await grant(browser);
+ const page=await browser.evaluate(browser.workerSession,`inspect(${windowId})`);
+ const evaluate=expression=>browser.evaluate(browser.siteSession,expression);
+ await evaluate(`(() => {
+  document.head.querySelectorAll('style,link').forEach(el=>el.remove());
+  document.documentElement.dir='ltr';
+  document.body.style.cssText='';
+  document.body.innerHTML='<style>body{margin:0;font:16px Arial}header{position:fixed;inset:0 0 auto;height:90px;background:white;z-index:2}article{padding:110px 24px 0;min-height:1850px}h2{margin:0 0 120px}p{margin:0;font:16px Arial}#help{position:absolute;top:305px;left:24px}dialog{position:absolute;top:1500px;margin:0}</style>'
+    +'<header>Fixed site header</header><article><h2>Article section heading</h2><p id="target">Original article paragraph</p><a id="help" href="#section">Section help</a></article><dialog open>Unrelated modeless dialog</dialog>';
+  globalThis.originalParagraph=document.querySelector('#target');
+ })()`);
+ const send=(type,options={})=>browser.evaluate(browser.workerSession,
+   `queuePageWork(${JSON.stringify({type,windowId,page,...options})},()=>true)`);
+ return {
+   send,evaluate,
+   scroll:y=>evaluate(`scrollTo(0,${y})`),
+   observe:async()=>{
+     const {screen_observation}=await send('inspection_screen',{query:'Enlarge Original article paragraph'});
+     return screen_observation;
+   },
+   bind:async(view,target,intent)=>{
+     const details=await send('inspection_screen_targets',{pageVersion:view.page_version,viewId:view.view_id,
+       targetIds:[target.element_id],intent});
+     return details.binding;
+   },
+   preview:(binding,factor)=>{
+     const target=binding.targets[0];
+     const scale={factor,selector:target.selector,element_ids:[target.element_id],wrap:false};
+     const origin=new URL(page.url).origin;
+     const code=`async function applyAdaptation(context) { context.scaleText(${factor}); }`;
+     const version=createHash('sha256').update(JSON.stringify([code,origin,[],scale.factor,scale.selector,scale.element_ids,scale.wrap])).digest('hex');
+     return send('preview_apply',{pageVersion:binding.page_version,screenBinding:binding,requestId:'viewport-adaptation',
+       adaptation:{code,origin,required_selectors:[],text_scale:scale,version}});
+   },
+   readSize:()=>evaluate(`({font:getComputedStyle(document.querySelector('#target')).fontSize,
+     same:document.querySelector('#target')===originalParagraph})`),
+ };
+}
+
+test('adaptation survives heading offscreen, fixed header coverage and an offscreen target',native,async t=>{
+ const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+ try{
+  const fixture=await viewportAdaptationFixture(browser);
+  let paragraphId;
+  for(const [name,y,visibility,inViewport] of [
+    ['exposed',0,'visible',true],['heading offscreen',150,'visible',true],
+    ['covered by fixed header',235,'covered',true],['paragraph offscreen',440,'visible',false],
+  ]){
+   await t.test(name,async()=>{
+    await fixture.scroll(y);
+    const view=await fixture.observe();
+    const heading=view.elements.find(item=>item.label==='Article section heading');
+    const paragraph=view.elements.find(item=>item.label==='Original article paragraph');
+    const help=view.elements.find(item=>item.label==='Section help');
+    paragraphId??=paragraph.element_id;
+    assert.equal(paragraph.element_id,paragraphId);
+    assert.equal(paragraph.heading_id,heading.element_id);
+    assert.equal(heading.in_viewport,y===0);
+    assert.equal(paragraph.visibility,visibility);
+    assert.equal(paragraph.in_viewport,inViewport);
+    assert.ok(await fixture.evaluate("document.querySelector('dialog').open && document.querySelector('dialog').getBoundingClientRect().top>innerHeight"));
+    if(visibility==='covered'||!inViewport)await assert.rejects(fixture.bind(view,help,'action'),/dialog blocks|no longer visible|covered/i);
+    const binding=await fixture.bind(view,paragraph,'adaptation');
+    const applied=await fixture.preview(binding,2);
+    assert.equal(applied.receipt?.actual.factor,2,JSON.stringify(applied));
+    assert.deepEqual(await fixture.readSize(),{font:'32px',same:true});
+    assert.equal((await fixture.send('preview_undo')).receipt.restoration,'restored');
+    assert.deepEqual(await fixture.readSize(),{font:'16px',same:true});
+   });
+  }
+ }finally{await browser.close();}
+});
+
+test('correction after scroll preserves the original binding and rejects a replacement node',native,async()=>{
+ const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+ try{
+  const fixture=await viewportAdaptationFixture(browser);
+  const view=await fixture.observe();
+  const paragraph=view.elements.find(item=>item.label==='Original article paragraph');
+  const help=view.elements.find(item=>item.label==='Section help');
+  const binding=await fixture.bind(view,paragraph,'adaptation');
+  const helpBinding=await fixture.bind(view,help,'adaptation');
+  const description={pageVersion:view.page_version,viewId:view.view_id};
+  assert.equal((await fixture.send('inspection_screen_check',description)).current,true);
+  assert.equal((await fixture.preview(binding,1.25)).receipt.actual.factor,1.25);
+  for(const [y,factor,font] of [[235,1.5,'24px'],[440,1.75,'28px']]){
+   await fixture.scroll(y);
+   assert.equal((await fixture.send('inspection_screen_check',description)).current,false);
+   const focused={pageVersion:view.page_version,selector:helpBinding.targets[0].selector,
+     elementId:help.element_id,screenBinding:helpBinding};
+   await assert.rejects(fixture.send('focus_target',focused),/dialog blocks|no longer visible|covered/i);
+   assert.equal((await fixture.send('preview_undo')).receipt.restoration,'restored');
+   const corrected=await fixture.preview(binding,factor);
+   assert.equal(corrected.receipt?.binding_id,binding.binding_id);
+   assert.equal(corrected.receipt?.actual.factor,factor,JSON.stringify(corrected));
+   assert.deepEqual(await fixture.readSize(),{font,same:true});
+  }
+  await fixture.send('preview_undo');
+  await fixture.evaluate("originalParagraph.replaceWith(originalParagraph.cloneNode(true))");
+  const replaced=await fixture.preview(binding,2);
+  assert.equal(replaced.code,'TARGET_CHANGED');
+  assert.equal(replaced.version,null);
+  assert.deepEqual(await fixture.readSize(),{font:'16px',same:false});
+ }finally{await browser.close();}
+});
+
+test('empty CSS inset clips invalidate a rendered adaptation target',native,async()=>{
+ const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+ try{
+  await load(browser);
+  const result=await browser.evaluate(browser.siteSession,`(() => {
+   document.head.querySelectorAll('style,link').forEach(el=>el.remove());
+   document.body.innerHTML='<main style="min-height:2000px"><section><p style="width:210px">Original rendered paragraph</p></section></main>';
+   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
+   const paragraph=document.querySelector('p'),section=document.querySelector('section'),id=index.elementId(paragraph);
+   const view=map.observeVisible('',{fullPage:true});
+   const binding=map.bindScreenTargets(view.view_id,[id],true,{intent:'adaptation'});
+   return [
+     [paragraph,'inset(10%)',0],
+     [paragraph,'inset(50%)',0],
+     [section,'inset(0px 50% round 2px)',0],
+     [paragraph,'inset(50%)',700],
+   ].map(([element,clipPath,y])=>{
+     scrollTo(0,y);
+     element.style.clipPath=clipPath;
+     const box=paragraph.getBoundingClientRect();
+     let outcome;
+     try{outcome=map.revalidate(binding.binding_id,true).binding_id===binding.binding_id;}
+     catch(error){outcome=error.code;}
+     element.style.removeProperty('clip-path');
+     return {hasLayout:box.width>0&&box.height>0,outcome};
+   });
+  })()`);
+  assert.deepEqual(result,[
+   {hasLayout:true,outcome:true},
+   {hasLayout:true,outcome:'HIDDEN_TARGET'},
+   {hasLayout:true,outcome:'HIDDEN_TARGET'},
+   {hasLayout:true,outcome:'HIDDEN_TARGET'},
+  ]);
+ }finally{await browser.close();}
+});
+
+test('map summary retains scrolled targets and detects changed heading meaning',native,async()=>{
+ const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+ try{
+  await load(browser);
+  const result=await browser.evaluate(browser.siteSession,`(() => {
+   document.head.querySelectorAll('style,link').forEach(el=>el.remove());
+   document.body.innerHTML='<style>body{margin:0}main{height:'+(2*innerHeight+750)+'px}p{position:absolute;top:'+(innerHeight+200)+'px;margin:0}#target{top:100px}</style><main>'
+     +'<p>Crowded paragraph</p>'.repeat(2001)+'<section><h2>Original heading</h2><p id="target">Another paragraph</p></section></main>';
+   const index=ozDomMap.buildDomMap(document),map=ozVisibleMap.buildVisibleMap(document,index);
+   const original=document.querySelector('#target'),section=original.parentElement,id=index.elementId(original);
+   const view=map.observeVisible('paragraph',{fullPage:true});
+   const before=map.bindScreenTargets(view.view_id,[id],true,{intent:'adaptation'});
+   const group=map.bindScreenTargets(view.view_id,[index.elementId(section)],true,{intent:'adaptation'});
+   scrollTo(0,innerHeight+140);
+   const position=original.getBoundingClientRect().bottom;
+   const after=map.revalidate(before.binding_id,true);
+   const retained=after.binding_id===before.binding_id&&map.targetNodes(after.binding_id)[0].node===original;
+   scrollTo(0,0);
+   section.insertAdjacentHTML('afterbegin','<h2>Different subject heading</h2>');
+   const changes=[before,group].map(binding=>{
+     try{map.revalidate(binding.binding_id,true);return 'retained';}
+     catch(error){return error.code;}
+   });
+   const target=view.elements.find(item=>item.element_id===id);
+   return {position,retained,changes,issuedHeading:view.elements.some(item=>item.kind==='heading'),headingId:target.heading_id??null};
+  })()`);
+  assert.ok(result.position<0,result.position);
+  assert.equal(result.retained,true);
+  assert.equal(result.issuedHeading,false);
+  assert.equal(result.headingId,null);
+  assert.deepEqual(result.changes,['TARGET_CHANGED','TARGET_CHANGED']);
  }finally{await browser.close();}
 });
 

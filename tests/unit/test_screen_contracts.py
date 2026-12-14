@@ -114,15 +114,29 @@ class ScreenContractTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 ScreenObservation.model_validate(raw)
 
-    def test_selection_requires_issued_uncovered_targets_in_the_same_view(self):
+    def test_selection_requires_issued_targets_in_the_same_view(self):
         observed = ScreenObservation.model_validate(observation_data())
         self.assertEqual(validate_selection(selection(), observed).target_ids, ['doc:e2'])
         for updates in ({'target_ids': ['invented']}, {'view_id': 'old-view'}, {'target_ids': ['doc:e2', 'doc:e2']}):
             with self.assertRaises(ValueError):
                 validate_selection(selection(**updates), observed)
-        raw = observation_data(); raw['elements'][1]['visibility'] = 'covered'
-        with self.assertRaises(ValueError):
-            validate_selection(selection(), ScreenObservation.model_validate(raw))
+
+    def test_exposure_is_required_for_actions_and_optional_for_adaptations(self):
+        for visibility, in_viewport, can_focus in [
+            ('visible', True, True), ('partial', True, True), ('covered', True, False),
+            ('uncertain', True, False), ('visible', False, False),
+        ]:
+            with self.subTest(visibility=visibility, in_viewport=in_viewport):
+                raw = observation_data()
+                raw['elements'][1].update(kind='control', visibility=visibility, in_viewport=in_viewport)
+                observed = ScreenObservation.model_validate(raw)
+                self.assertEqual(validate_selection(selection(), observed).target_ids, ['doc:e2'])
+                action = selection(route='action', action_type='focus', text_scale=None)
+                if can_focus:
+                    self.assertEqual(validate_selection(action, observed).target_ids, ['doc:e2'])
+                else:
+                    with self.assertRaises(ValueError):
+                        validate_selection(action, observed)
 
     def test_binding_cannot_change_view_or_selected_target_set(self):
         observed = ScreenObservation.model_validate(observation_data())

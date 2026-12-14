@@ -90,13 +90,22 @@ class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
             await workflow.bind_screen_targets(original.request_id,response(pending))
         self.assertEqual(caught.exception.code,'INVALID_CONTINUATION')
 
-    async def test_unissued_or_covered_selection_never_requests_browser_binding(self):
-        for target,covered in [('invented',False),('doc:e2',True)]:
-            original=request()
-            if covered:original.screen_observation.elements[1].visibility='covered'
-            with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=selection(target_ids=[target]).model_dump_json())):
-                reply=await InspectionWorkflow().start(original)
-            self.assertEqual(reply.status,'context_unavailable')
+    async def test_unissued_selection_never_requests_browser_binding(self):
+        with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=selection(target_ids=['invented']).model_dump_json())):
+            reply=await InspectionWorkflow().start(request())
+        self.assertEqual(reply.status,'context_unavailable')
+
+    async def test_covered_adaptation_requests_exact_browser_binding(self):
+        original = request()
+        original.screen_observation.elements[1].visibility = 'covered'
+        workflow = InspectionWorkflow()
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=selection().model_dump_json())):
+            pending = await workflow.start(original)
+            self.assertEqual(pending.status, 'need_screen_targets')
+            self.assertEqual(pending.intent, 'adaptation')
+            self.assertEqual(pending.target_ids, ['doc:e2'])
+            ready = await workflow.bind_screen_targets(original.request_id, response(pending))
+        self.assertEqual(ready.status, 'context_ready')
 
     async def test_wrong_view_or_target_evidence_cannot_consume_pending_binding(self):
         original=request();workflow=InspectionWorkflow()

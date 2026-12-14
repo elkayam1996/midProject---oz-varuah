@@ -21,17 +21,26 @@ class ScreenSelectionDiagnosticTests(unittest.IsolatedAsyncioTestCase):
             await select_screen_targets(original)
         return '\n'.join(warnings.output), [json.loads(item.getMessage()) for item in events.records]
 
-    async def test_reference_failures_distinguish_unissued_covered_media_and_wrong_view(self):
-        for detail in ['unissued_target', 'unavailable_target', 'media_target', 'view_mismatch']:
-            with self.subTest(detail=detail):
+    async def test_reference_failures_distinguish_unissued_unavailable_media_and_wrong_view(self):
+        for condition, detail in [
+            ('unknown', 'unissued_target'), ('covered action', 'unavailable_target'),
+            ('offscreen action', 'unavailable_target'), ('covered media resize', 'media_target'),
+            ('wrong view', 'view_mismatch'),
+        ]:
+            with self.subTest(condition=condition):
                 original = request()
                 decision = selection().model_dump()
                 if detail == 'unissued_target':
                     decision['target_ids'] = ['PRIVATE_UNISSUED_TARGET']
                 elif detail == 'unavailable_target':
-                    original.screen_observation.elements[1].visibility = 'covered'
+                    decision.update(route='action', action_type='focus', text_scale=None)
+                    if condition == 'covered action':
+                        original.screen_observation.elements[1].visibility = 'covered'
+                    else:
+                        original.screen_observation.elements[1].in_viewport = False
                 elif detail == 'media_target':
                     original.screen_observation.elements[1].kind = 'media'
+                    original.screen_observation.elements[1].visibility = 'covered'
                 else:
                     decision['view_id'] = 'PRIVATE_WRONG_VIEW'
                 warning, events = await self.rejected(original, json.dumps(decision))

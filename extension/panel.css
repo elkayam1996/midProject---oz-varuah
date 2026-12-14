@@ -1,96 +1,59 @@
-/* Keeps the panel legible at narrow widths with strong contrast and keyboard focus. */
+/* Keep the reply prominent and controls readable at narrow widths and larger text sizes. */
 :root {
   color-scheme: light;
-  color: #172b4d;
-  background: #ffffff;
-  font-family: system-ui, sans-serif;
-  font-size: 18px;
+  color: #183247;
+  background: #f1f5f9;
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-size: 112.5%;
   line-height: 1.5;
+  --accent: #12645e;
+  --muted: #475569;
+  --border: #c7d4df;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body { margin: 0; }
 
 main {
   max-inline-size: 42rem;
-  padding: clamp(0.55rem, 4vw, 1rem);
+  margin-inline: auto;
+  padding: clamp(0.65rem, 4vw, 1.25rem);
   overflow-wrap: anywhere;
 }
 
-h1, h2 { line-height: 1.2; }
+.panel-header { padding-block-end: 0.65rem; }
+
+h1, h2 { line-height: 1.22; }
 
 h1 {
-  margin: 0 0 1rem;
-  font-size: 1.45rem;
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 720;
 }
 
-h2 { font-size: 1.2rem; }
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
 
-p { margin-block: 0.7rem; }
+p { margin-block: 0.65rem; }
 
 .current-page {
-  padding: 0.6rem;
-  background: #eef5ff;
+  margin-block: 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.84rem;
 }
 
-.current-page strong { display: block; }
-
-.request-label {
-  display: block;
-  margin-block: 1rem 0.35rem;
-  font-weight: 650;
+.status {
+  margin-block: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--muted);
 }
 
-textarea, button, input { font: inherit; }
-
-textarea {
-  inline-size: 100%;
-  min-block-size: 6rem;
-  padding: 0.45rem;
-  color: inherit;
-  background: #ffffff;
-  border: 1px solid #172b4d;
-  border-radius: 0.25rem;
-  resize: vertical;
-}
-
-button {
-  max-inline-size: 100%;
-  min-block-size: 2.5rem;
-  padding: 0.35rem 0.8rem;
-  border: 1px solid #154c9e;
-  border-radius: 0.25rem;
-  background: #154c9e;
-  color: #ffffff;
-  font-weight: 650;
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-#allow-assets {
-  margin-block-start: 0.4rem;
-  background: #ffffff;
-  color: #154c9e;
-}
-
-button:disabled {
-  border-color: #d0dae9;
-  background: #eef5ff;
-  color: #172b4d;
-  cursor: default;
-}
-
-:focus-visible {
-  outline: 3px solid #154c9e;
-  outline-offset: 3px;
-}
-
-#status[data-error], #preview-status[data-error] { color: #8a1c13; }
-
-#preview-status:empty { margin: 0; }
+.status:empty, .actions:empty { display: none; }
+[data-error] { color: #8a1c13; }
 
 .visually-hidden {
   position: absolute;
@@ -103,30 +66,155 @@ button:disabled {
 }
 
 #result, #reading-view {
-  margin-block-start: 1rem;
-  border-block-start: 1px solid #172b4d;
+  padding: clamp(0.65rem, 3.5vw, 1rem);
+  margin-block-end: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+#result[data-question] { border-block-start: 0.22rem solid var(--accent); }
+#result[data-question] #result-text { font-size: 1.23rem; font-weight: 710; line-height: 1.32; }
+
+#result-text, #result-coverage {
+  white-space: pre-wrap;
+  text-align: start;
+}
+
+#result-text { margin-block: 0 0.65rem; }
+
+#result-coverage, #choice-instructions {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.answer-choices {
+  display: grid;
+  gap: 0.45rem;
+  margin-block: 0.55rem 0.75rem;
+}
+
+.answer-choices button {
+  inline-size: 100%;
+  padding: 0.6rem 0.7rem;
+  color: #183247;
+  border-color: var(--border);
+}
+
+.choice-title, .choice-location { display: block; }
+
+.choice-location {
+  margin-block-start: 0.15rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+#request-form {
+  margin-block-start: 0.8rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.request-label {
+  display: block;
+  margin-block-end: 0.35rem;
+  font-weight: 700;
+}
+
+textarea, button, select { font: inherit; }
+
+textarea, select {
+  padding: 0.5rem;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #778a9b;
+  border-radius: 0.35rem;
+}
+
+textarea {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 5rem;
+  resize: vertical;
+}
+
+button, select {
+  max-inline-size: 100%;
+  min-block-size: 44px;
+}
+
+button {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #778a9b;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #183247;
+  font-weight: 650;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #e9f4f2; }
+
+#send, #allow-microphone {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+#send:hover:not(:disabled), #allow-microphone:hover:not(:disabled) { background: #0d514c; }
+
+button:disabled, #send:disabled, #allow-microphone:disabled {
+  border-color: #bccad5;
+  background: #e5edf3;
+  color: #475569;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #2459c7;
+  outline-offset: 3px;
+}
+
+.voice-language {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-block-start: 0.65rem;
+  font-size: 0.9rem;
+}
+
+#microphone-note, #sharing-notice, details {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.compose-actions { margin-block-start: 0.65rem; }
+
+details { margin-block-start: 0.65rem; }
+summary { inline-size: fit-content; padding-block: 0.25rem; cursor: pointer; font-weight: 650; }
+
+#generated-code {
+  margin-block-end: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.82rem/1.45 ui-monospace, monospace;
 }
 
 #reading-content {
   font-size: var(--reading-size, 1.25rem);
   line-height: 1.55;
-  overflow-wrap: anywhere;
 }
 
 #reading-content h3 { font-size: 1.15em; }
-
-#result-text {
-  margin: 0;
-  font: inherit;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-#result-text[data-code] { font-family: ui-monospace, monospace; }
-
-#homepage-answers:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block-start: 0.7rem;
-}
+.setup-page { max-inline-size: 30rem; padding-block: 2rem; }

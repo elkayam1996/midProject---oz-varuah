@@ -1,5 +1,7 @@
 # Web Accessibility Extension for Blind and Low-Vision Users
 
+> **Product direction (14 December 2026):** the goal is now the five features in [product-direction.md](product-direction.md). This spec describes the system built so far and has not been updated to match yet.
+
 
 > **Current architecture increment (13 December 2026):** The approved [full-page observation and coverage design](superpowers/specs/2026-12-13-full-page-coverage-design.md) extends viewport evidence with a loaded-document overview, semantic containers, requested-effect obligations and up to five automatic corrections. Rendered below-fold regions can be selected for adaptations. Common style effects are measured on original owners; incomplete appearance remains previewable. Implementation and local regressions are complete for these mechanisms; [real-site acceptance](superpowers/plans/2026-12-13-full-page-coverage.md) remains in progress. Earlier viewport-only descriptions below are historical where superseded by this design.
 

@@ -1,5 +1,7 @@
 # midProject---oz-varuah
 
+> **Product direction (14 December 2026):** the project now centers on the five features in [docs/product-direction.md](docs/product-direction.md). The text below describes what is built today.
+
 The extension now uses **full-page overview + readable viewport + hierarchical element map → original target regions → selected code/styles → reversible change → measured effects and correction**. The [full-page design](docs/superpowers/specs/2026-12-13-full-page-coverage-design.md) and [current implementation plan](docs/superpowers/plans/2026-12-13-full-page-coverage.md) extend the earlier viewport architecture. This increment's [real-site verification](docs/research/2026-12-13-full-page-coverage-verification.md) is complete, including broad Wikipedia, Geektime, GOV.UK and Walla-card changes with Undo; Walla's all-headlines input-capacity limit is accepted for now, and description claim recovery remains unfinished. See the earlier [architecture](docs/superpowers/specs/2026-12-12-visible-page-architecture.md) and [implementation plan](docs/superpowers/plans/2026-12-12-visible-page-workflow.md). The previous architecture verification passed 329 regression checks and covered 36 trials across 14 real sites. The subsequent [appearance-warning and dynamic-capture update](docs/research/2026-12-13-appearance-warnings-and-dynamic-capture.md) records the user-requested removal of visual blocks and its separate focused checks. The earlier [results and remaining limits](docs/research/2026-12-12-visible-page-verification.md) distinguish completed requests from reading alternatives, refusals and interruptions.
 
 ## Run both services locally
@@ -87,6 +89,36 @@ CHROME_FOR_TESTING_BIN="/path/to/chrome" OZ_LIVE_ROUND=local node tests/live/pub
 ```
 
 The runner opens fresh native profiles, uses the actual side panel and configured provider, and records JSON lines plus per-case results under `/tmp/oz-visible-journeys`. It waits for document/font loading and stable target geometry, accepts cookie consent as authorized for these public trials, and records target labels before the Agent result. Focus checks do not submit search forms. Public pages and browser grants can change; failures and access blocks are retained. These runs can incur provider charges.
+
+## Use microphone input and spoken replies
+
+Reload the unpacked extension after updating its files. The panel uses Chrome's
+speech recognition and `tts` permission; no additional service keys are needed.
+
+1. Open the assistant on a website and choose **English** or **עברית** under
+   **Voice language**.
+2. Select **Start microphone**, speak, then select **Stop microphone**. Recognized
+   words appear in the editable request box. Select **Allow and send** or **Send**
+   when the request is ready; dictation does not send automatically.
+3. If Chrome requests setup, choose **Set up microphone**, then **Allow microphone**
+   on the setup page and accept Chrome's permission prompt. Return to the website
+   and start the microphone again. The setup page releases the microphone after
+   checking access.
+4. Select **Read aloud** on a reply or question. **Stop reading** stops playback;
+   **Read aloud** starts it again. Questions include their offered choices in the
+   spoken text. Generated JavaScript is kept in optional details and is not spoken.
+
+Speech recognition may send audio to Chrome's speech service and need a network
+connection. Playback uses available matching device voices; install a voice for
+the selected language if the panel reports that none is available. Typed requests
+and written replies remain available when speech is unavailable.
+[Speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition),
+[Chrome text to speech](https://developer.chrome.com/docs/extensions/reference/api/tts).
+
+Clarification questions now appear above the request box. Screen choices use
+observed titles or readable section names and location hints while retaining their
+original page target IDs. See the [panel and voice design](docs/superpowers/specs/2026-12-13-panel-voice-design.md)
+and [implementation roadmap](docs/superpowers/plans/2026-12-13-panel-voice.md).
 
 ## Run local regression checks
 

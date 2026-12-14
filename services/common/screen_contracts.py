@@ -118,6 +118,11 @@ class VisibleElement(Contract):
     in_viewport: bool = True
     geometry_source: Literal['own', 'descendants'] = 'own'
 
+    @property
+    def is_exposed(self) -> bool:
+        """Return whether the element has supported exposure in the current viewport."""
+        return self.in_viewport and self.visibility in ('visible', 'partial')
+
 
 class ScreenGap(Contract):
     """Explain an omitted, masked, uncertain or unbound area of the visible screen."""
@@ -443,11 +448,11 @@ class ScreenTargetBinding(Contract):
 
 
 def validate_selection(selection: ScreenSelection, observation: ScreenObservation) -> ScreenSelection:
-    """Reject unknown, stale, covered or unbound targets before asking Chrome to inspect them."""
+    """Check issued targets and require viewport exposure for one-time actions."""
     issued = {element.element_id: element for element in observation.elements}
     if selection.view_id != observation.view_id or any(
-        ref not in issued or issued[ref].visibility not in ('visible', 'partial')
-        or (selection.route == 'action' and not issued[ref].in_viewport)
+        ref not in issued
+        or (selection.route == 'action' and not issued[ref].is_exposed)
         or (selection.text_scale is not None and issued[ref].kind == 'media') for ref in selection.target_ids
     ):
         raise ValueError('Selection must refer to available editable targets in the observed view.')

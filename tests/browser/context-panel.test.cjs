@@ -7,6 +7,7 @@ const { resolve } = require("node:path");
 const vm = require("node:vm");
 
 const panelScript = readFileSync(resolve(__dirname, "../../extension/panel.js"), "utf8");
+const voiceScript = readFileSync(resolve(__dirname, "../../extension/voice.js"), "utf8");
 const loadWorker = require("./load-worker.cjs");
 const previewPort = require("./preview-port.cjs");
 const protocol_version = "context-v1";
@@ -80,13 +81,16 @@ async function panel({
   previewState = { version: null }, previewOperation, previewStatus, screen, screenTargets, screenDetail, screenFresh = () => ({current:true}),
   textPreflight = () => ({ preview: { eligible: true }, reading: { eligible: true }, excerpts: ["Selected paragraph"] }),
   initial = initialPage, ready = true, overviewFields = {}, beforeRead, beforeWrite, beforeOverview, inspect = (page) => page,
+  speechRecognition, tts,
 } = {}) {
   // Older behavioral fixtures specify the semantic reply only. Supply the new browser-binding
   // exchange at this mocked HTTP boundary; explicit screen tests own every transport message.
   const automaticScreen = screen === undefined;
   const boundReplies = new Map();
   const fields = new Proxy({}, { get(items, key) { return items[key] ??= element(); } });
-  const tabs = { onActivated: event(), onUpdated: event() };
+  const openedTabs = [];
+  const tabs = { onActivated: event(), onUpdated: event(),
+    async create(options) { openedTabs.push(structuredClone(options)); } };
   const onChanged = event();
   const windowEvents = new Map();
   const calls = [];
@@ -101,6 +105,7 @@ async function panel({
   const context = vm.createContext({
     document: { querySelector: (selector) => fields[selector.slice(1)], createElement: () => element() },
     window: { addEventListener(name, listener) { windowEvents.set(name, listener); } },
+    SpeechRecognition: speechRecognition,
     crypto: { randomUUID }, AbortController, TextEncoder, URL, clearTimeout,
     setTimeout(callback, delay) { const handle = setTimeout(callback, delay); timers.push({ callback, delay }); return handle; },
     Date: { now: () => now },
@@ -128,7 +133,7 @@ async function panel({
       }
       return { ok: !reply?.error, json: async () => reply };
     },
-    chrome: { tabs, windows: { getCurrent: async () => ({ id: 7 }) },
+    chrome: { tabs, tts, windows: { getCurrent: async () => ({ id: 7 }) },
       storage: { onChanged, session: {
         set: async (item) => {
           await beforeWrite?.(item);
@@ -143,7 +148,7 @@ async function panel({
           return records;
         },
       } },
-      runtime: { connect({ name }) {
+      runtime: { getURL: path => `chrome-extension://test-extension/${path}`, connect({ name }) {
         assert.ok(['preview_apply','preview_recover','focus_target','read_target'].includes(name));
         const pair = previewPort(name);
         ports.push(pair);
@@ -200,9 +205,10 @@ async function panel({
       } },
     },
   });
+  vm.runInContext(voiceScript, context);
   vm.runInContext(panelScript, context);
   if (ready) await waitFor(() => fields.page.textContent === initial.url);
-  return { fields, storage, calls, transportCalls, messages, ports, log, context, timers,
+  return { fields, storage, calls, transportCalls, messages, ports, log, context, timers, openedTabs,
     edit(text) { fields.request.value = text; fields.request.emit("input"); },
     send() { fields["request-form"].emit("submit"); },
     grantInAnotherPanel(key) {
@@ -242,6 +248,58 @@ test("an empty draft never saves a grant or uploads page evidence", async () => 
   assert.equal(app.storage[siteKey], undefined);
   assert.equal(app.messages.some(({ type }) => type === "inspection_screen"), false);
   assert.equal(app.calls.length, 0);
+});
+
+test("the microphone keeps typed text editable and shares the draft only after Send", async () => {
+  let recognition;
+  const app = await panel({
+    speechRecognition: class { start() { recognition = this; this.onstart(); } abort() {} },
+    respond: ({ payload }) => description(payload, "Page described."),
+  });
+  app.edit("Draft line:\n");
+  app.fields["start-microphone"].emit("click");
+  recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "read the page" }], { isFinal: true })] });
+  await waitFor(() => app.storage["page:10"]?.draft === "Draft line:\nread the page");
+  assert.equal(app.fields.request.value, "Draft line:\nread the page");
+  assert.equal(app.fields.send.textContent, "Allow and send");
+  assert.equal(app.storage[siteKey], undefined);
+  assert.equal(app.transportCalls.length, 0);
+  assert.equal(app.messages.some(({ type }) => type.startsWith("inspection_")), false);
+  app.edit("Describe the page in one sentence");
+  app.send();
+  await waitFor(() => app.fields["result-text"].textContent === "Page described.");
+  assert.equal(app.calls[0].payload.text, "Describe the page in one sentence");
+  assert.equal(app.storage[siteKey], true);
+});
+
+test("permission denial opens the setup tab only when asked", async () => {
+  const app = await panel({ speechRecognition: class {
+    start() { this.onerror({ error: "not-allowed" }); this.onend(); }
+  } });
+  app.edit("Keep my draft");
+  app.fields["start-microphone"].emit("click");
+  assert.equal(app.fields["setup-microphone"].hidden, false);
+  assert.deepEqual(app.openedTabs, []);
+  app.fields["setup-microphone"].emit("click");
+  assert.deepEqual(app.openedTabs, [{ url: "chrome-extension://test-extension/microphone.html", windowId: 7 }]);
+  assert.equal(app.fields.request.value, "Keep my draft");
+  assert.equal(app.storage[siteKey], undefined);
+});
+
+test("navigation abandons a microphone session before its late transcript can affect the next page", async () => {
+  let recognition;
+  const app = await panel({ speechRecognition: class {
+    start() { recognition = this; this.onstart(); }
+    abort() { this.aborted = true; }
+  } });
+  app.edit("Original page draft");
+  app.fields["start-microphone"].emit("click");
+  app.change(nextArticle, "navigation");
+  assert.equal(recognition.aborted, true);
+  await waitFor(() => app.fields.page.textContent === nextArticle.url);
+  app.edit("New page draft");
+  recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "obsolete speech" }], { isFinal: true })] });
+  assert.equal(app.fields.request.value, "New page draft");
 });
 
 test("an incompatible Validation service stops Send before capture or upload", async () => {
@@ -468,11 +526,15 @@ test("the worker accepts document edits but rejects a replaced inspection, URL o
   assert.equal((await send("inspect")).url, current.url);
 });
 
-test("one Send automatically posts exact continuations, and displays adaptation code as text", async () => {
+test("one Send posts exact continuations and keeps generated code behind a disclosure and out of speech", async () => {
   const pauses = [];
   const code = "globalThis.executed = true;";
+  const utterances = [];
   let request;
-  const app = await panel({ respond({ payload }) {
+  const app = await panel({ tts: {
+    getVoices: async () => [{ lang: "en-US", voiceName: "English", eventTypes: ["end"] }],
+    async speak(text) { utterances.push(text); },
+  }, respond({ payload }) {
     if (!request) {
       request = payload;
       return pauses[0] = need(request, [html]);
@@ -500,8 +562,14 @@ test("one Send automatically posts exact continuations, and displays adaptation 
     assert.deepEqual(app.calls[index + 1].payload.continuation, pauses[index].continuation);
     assert.deepEqual(app.calls[index + 1].payload.evidence.results[0].request, operation);
   }
-  assert.equal(app.fields["result-text"].textContent, code);
-  assert.equal(app.fields["result-text"].attributes.has("data-code"), true);
+  assert.match(app.fields["result-text"].textContent, /Preview/);
+  assert.equal(app.fields["generated-code"].textContent, code);
+  assert.equal(app.fields["generated-details"].open, false);
+  assert.deepEqual(utterances, []);
+  app.fields["read-aloud"].emit("click");
+  await waitFor(() => utterances.length === 1);
+  assert.equal(utterances[0], app.fields["result-text"].textContent);
+  assert.doesNotMatch(utterances[0], /globalThis/);
   assert.equal(app.context.executed, undefined);
   assert.equal(app.fields.send.textContent, "Send");
 });
@@ -1013,11 +1081,51 @@ test("a resumable exact choice answers the original question without another pag
   app.edit("Move focus to elevator status.");
   app.send();
   await waitFor(() => app.fields["choice-answers"].children.length === 2);
-  assert.equal(app.fields["choice-answers"].children[0].textContent, "Elevator status — Quick links");
+  assert.deepEqual(app.fields["choice-answers"].children[0].children.map(child => child.textContent),
+    ["Elevator status", "Quick links"]);
   app.fields["choice-answers"].children[0].emit("click");
   await waitFor(() => app.fields["result-text"].textContent === "Exact choice retained.");
   assert.equal(app.messages.filter(({ type }) => type === "inspection_screen").length, 1);
   assert.equal(app.calls.filter(({ method }) => method === "POST").length, 2);
+});
+
+test("screen questions speak recognizable choices and clicking one preserves its exact ID", async () => {
+  let original;
+  let stopped = false;
+  const utterances = [];
+  const questionId = randomUUID();
+  const app = await panel({ capabilities: () => ({ protocol_version, measured_text_scale: true,
+    structured_clarifications: true, verified_focus: true, resumable_clarifications: true }), tts: {
+    getVoices: async () => [{ lang: "en-US", voiceName: "English", eventTypes: ["end"] }],
+    async speak(text) { utterances.push(text); },
+    stop() { stopped = true; },
+  }, respond({ payload }) {
+    if (!original) {
+      original = payload;
+      return { ...identity(original), protocol_version, status: "needs_clarification", question_id: questionId,
+        question: "Which article do you mean?", screen_choices: [
+          { element_id: "heading", label: "Community garden opens", location: "Near the top of the page" },
+          { element_id: "title", label: "New bus routes", location: "Near the bottom of the page" },
+        ] };
+    }
+    assert.equal(payload.question_id, questionId);
+    assert.equal(payload.choice_id, "title");
+    assert.equal(payload.answer, "New bus routes (Near the bottom of the page)");
+    return description(original, "The bus routes article is selected.");
+  } });
+  app.edit("Describe the article");
+  app.send();
+  await waitFor(() => app.fields["choice-answers"].children.length === 2);
+  const bus = app.fields["choice-answers"].children[1];
+  assert.deepEqual(bus.children.map(child => child.textContent), ["New bus routes", "Near the bottom of the page"]);
+  app.fields["read-aloud"].emit("click");
+  await waitFor(() => utterances.length === 1);
+  assert.match(utterances[0], /Which article do you mean\?\nCommunity garden opens\./);
+  assert.match(utterances[0], /New bus routes\. Near the bottom of the page\./);
+  bus.emit("click");
+  await waitFor(() => app.fields["result-text"].textContent === "The bus routes article is selected.");
+  assert.equal(stopped, true);
+  assert.equal(app.messages.filter(({ type }) => type === "inspection_screen").length, 1);
 });
 
 test("a fragment update preserves a pending task but a same-document route change cancels it", async () => {
@@ -1270,6 +1378,27 @@ test('checked screen descriptions require the original view and a final browser 
  }
 });
 
+test('covered screen IDs cannot be used for actions, intentless replies or visible claims',async()=>{
+ for (const replyType of ['action','intentless','description','clarification']) {
+  const screen={...screenFixture,elements:screenFixture.elements.map(item=>({...item,visibility:'covered'}))};
+  const app=await panel({capabilities:screenCapabilities,screen,
+   respond({payload}){
+    if(replyType==='description')return {...description(payload,'Help is visible.'),description_claims:[
+      {relation:'present',subject_id:'document:help'}]};
+    if(replyType==='clarification')return {...identity(payload),protocol_version,status:'needs_clarification',
+      question:'Do you mean Help?',question_id:randomUUID(),screen_choices:[{element_id:'document:help',label:'Help'}]};
+    return {protocol_version,status:'need_screen_targets',view_id:screen.view_id,
+      continuation:{...identity(payload),continuation_id:randomUUID(),resume_stage:'agent'},
+      target_ids:['document:help'],outcome:'Confirm Help',...(replyType==='action'?{intent:'action'}:{})};
+   }});
+  try{
+   app.edit('Check Help');app.send();
+   await waitFor(()=>/invalid or mismatched/i.test(app.fields.status.textContent));
+   assert.equal(app.messages.some(message=>['inspection_screen_targets','inspection_screen_check'].includes(message.type)),false);
+  }finally{app.close();}
+ }
+});
+
 test('screen preview carries its original binding and offers only explicit smaller recovery without a model request',async()=>{
  let initial;
  const binding={document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',
@@ -1354,7 +1483,8 @@ test('automatic layout warnings survive polling and reopening without claiming u
 });
 
 /** Supply a real bound request and one held correction, exposing only the browser/service boundaries. */
-async function coveragePanel({previewOperation,previewStatus,respondRepair,initialWarnings=[],continuation=true,correctedComplete=true}={}) {
+async function coveragePanel({previewOperation,previewStatus,respondRepair,respondTargets,visibility='visible',
+    initialWarnings=[],continuation=true,correctedComplete=true}={}) {
   let initial;
   const repair=deferred(), versions=[];
   const previewState={version:null};
@@ -1376,7 +1506,7 @@ async function coveragePanel({previewOperation,previewStatus,respondRepair,initi
   }
   const app=await panel({previewState,previewStatus,capabilities:screenCapabilities,
     screen:{document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'coverage-view',
-      image:{data:'MASKED_COVERAGE_IMAGE'},elements:[{element_id:'document:card',visibility:'visible'}]},
+      image:{data:'MASKED_COVERAGE_IMAGE'},elements:[{element_id:'document:card',visibility}]},
     screenTargets:()=>({binding,regions:[],evidence:{document_id:binding.document_id,page_version:binding.page_version,results:[]}}),
     respond(request){
       if(request.url.endsWith('/inspection-requests')){
@@ -1384,7 +1514,8 @@ async function coveragePanel({previewOperation,previewStatus,respondRepair,initi
         return {protocol_version,status:'need_screen_targets',view_id:binding.view_id,target_ids:['document:card'],outcome:'Yellow card text',intent:'adaptation',obligations,
           continuation:{...identity(initial),continuation_id:randomUUID(),resume_stage:'agent'}};
       }
-      if(request.url.endsWith('/screen-targets'))return complete('a',{warnings:initialWarnings,canCorrect:continuation});
+      if(request.url.endsWith('/screen-targets'))return respondTargets?.(request,complete)
+        ??complete('a',{warnings:initialWarnings,canCorrect:continuation});
       if(request.url.endsWith('/effect-receipt'))return respondRepair?respondRepair(request,complete):repair.promise;
       assert.fail('Unexpected coverage request '+request.url);
     },
@@ -1403,7 +1534,7 @@ async function coveragePanel({previewOperation,previewStatus,respondRepair,initi
       return {...state};
     }});
   app.edit('Make all card text yellow');app.send();
-  await waitFor(()=>app.fields['result-title'].textContent==='Validated adaptation received');
+  await waitFor(()=>app.fields['result-title'].textContent==='Page change ready');
   return {app,repair,versions,previewState,binding,obligations,complete,receipt};
 }
 
@@ -1412,6 +1543,26 @@ async function startCoverageRepair(fixture){
   fixture.app.fields.preview.emit('click');
   await waitFor(()=>fixture.app.calls.some(call=>call.url.endsWith('/effect-receipt')));
 }
+
+test('covered adaptation IDs reach exact binding during selection and automatic correction',async()=>{
+  let correction;
+  const fixture=await coveragePanel({visibility:'covered',respondRepair({payload}){
+    correction={...payload.continuation,continuation_id:randomUUID(),resume_stage:'agent'};
+    return {protocol_version,status:'need_screen_targets',view_id:'coverage-view',continuation:correction,
+      target_ids:['document:card'],outcome:'Finish yellow card text',intent:'adaptation'};
+  },respondTargets({payload},complete){
+    if(payload.continuation.continuation_id===correction?.continuation_id)return complete('b');
+  }});
+  try{
+    await startCoverageRepair(fixture);
+    await waitFor(()=>fixture.app.fields.status.textContent==='The requested changes were completed.');
+    const bindings=fixture.app.messages.filter(message=>message.type==='inspection_screen_targets');
+    assert.deepEqual(bindings.map(({targetIds,intent})=>({targetIds,intent})),[
+      {targetIds:['document:card'],intent:'adaptation'},{targetIds:['document:card'],intent:'adaptation'},
+    ]);
+    assert.deepEqual(fixture.versions,['a','b']);
+  }finally{fixture.app.close();}
+});
 
 test('successive correction continuations permit five replacements and retain Undo at the limit',async()=>{
   let corrections=0;

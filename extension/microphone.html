@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A full tab gives Chrome a place to show the microphone permission prompt. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Microphone setup | Accessible Page Assistant</title>
+  <link rel="stylesheet" href="panel.css">
+  <script src="microphone.js" defer></script>
+</head>
+<body>
+  <main class="setup-page">
+    <h1>Set up your microphone</h1>
+    <p>Allow Chrome to use your microphone for dictation. Once access is ready, return to the page you were using and select Start microphone in the assistant.</p>
+    <button id="allow-microphone" type="button">Allow microphone</button>
+    <p id="setup-status" role="status" aria-atomic="true"></p>
+  </main>
+</body>
+</html>

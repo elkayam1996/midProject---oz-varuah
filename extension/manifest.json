@@ -13,7 +13,7 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": ["sidePanel", "scripting", "activeTab", "storage", "userScripts", "debugger"],
+  "permissions": ["sidePanel", "scripting", "activeTab", "storage", "userScripts", "debugger", "tts"],
   "host_permissions": ["http://127.0.0.1/*"],
   "optional_host_permissions": ["http://*/*", "https://*/*"]
 }

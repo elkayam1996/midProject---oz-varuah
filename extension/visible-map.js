@@ -17,6 +17,15 @@
   };
   const fits = (a,b) => a.x>=b.x-0.5 && a.y>=b.y-0.5 && a.x+a.width<=b.x+b.width+0.5 && a.y+a.height<=b.y+b.height+0.5;
 
+  /** Detect opposing percentage insets that leave no painted area on at least one axis. */
+  function hasEmptyInset(clipPath) {
+    const inset=/^inset\(([^()]*)\)(?: [\w-]+)?$/.exec(clipPath);
+    if(!inset)return false;
+    const [top,right=top,bottom=top,left=right]=inset[1].split(' round ',1)[0].trim().split(/\s+/);
+    const percentage=value=>value.endsWith('%')?parseFloat(value):NaN;
+    return percentage(top)+percentage(bottom)>=100||percentage(left)+percentage(right)>=100;
+  }
+
   /** Own one active screen observation and resolve its issued references locally. */
   function buildVisibleMap(document, domIndex) {
     const view=document.defaultView;
@@ -72,6 +81,8 @@
         // Accessibility-tree exclusions do not hide rendered pixels.
         if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'
           ||style.contentVisibility==='hidden'||Number(style.opacity)===0)return null;
+        // An empty clip leaves client rects behind while suppressing the element's paint.
+        if(style.display!=='contents'&&hasEmptyInset(style.clipPath))return null;
         // Root overflow applies to the viewport, not a scroll-offset client rectangle.
         const rootStyle=node===document.body?view.getComputedStyle(document.documentElement):null;
         const viewportOverflow=node===document.documentElement||(node===document.body
@@ -262,10 +273,10 @@
       }));
     }
 
-    /** Map loaded rendered content; keep structural roots when summarizing detailed children. */
-    function scan(query,fullPage=false) {
+    /** Map rendered content, retaining selected nodes when rechecking an adaptation. */
+    function scan(query,fullPage=false,selected=null) {
       const all=[...document.querySelectorAll('*')],inferred=fullPage?inferredGroups(all):new Set();
-      const records=new Map();
+      const records=new Map(),renderedHeadings=new Map();
       const {redactions,gaps,masks}=boundaries(all,fullPage);
       paintOnly=all.filter(element=>{
         const style=view.getComputedStyle(element);
@@ -289,8 +300,9 @@
         const fact=describe(element,fullPage,inferred.has(element));if(!fact)continue;
         if(fact.kind==='control'&&!fact.label_complete)
           gaps.push({rect:fact.rects[0],reason:'This visible control is mapped by role and position, but its accessible name is unavailable. Its label is only a descriptor.'});
-        if(fact.visibility==='uncertain')gaps.push({rect:fact.rects[0],reason:'Paint or occlusion makes this area uncertain; it cannot be selected or described as visible.'});
+        if(fact.visibility==='uncertain')gaps.push({rect:fact.rects[0],reason:'Paint or occlusion makes viewport exposure uncertain in this area.'});
         records.set(fact.element_id,{element,fact});
+        if(fact.kind==='heading')renderedHeadings.set(element,fact);
       }
       if(fullPage){
         for(const element of all){
@@ -314,6 +326,8 @@
           ||Number(b.fact.kind==='heading')-Number(a.fact.kind==='heading')||Number(b.fact.in_viewport)-Number(a.fact.in_viewport));
         // The limit summarizes leaves, never silently removes original structural containers.
         for(const omitted of ranked.slice(Math.max(0,LIMIT-roots.length))){
+          // A recheck can retain its selected nodes when scrolling changes leaf rankings.
+          if(selected?.has(omitted.fact.element_id))continue;
           gaps.push({rect:omitted.fact.rects[0],reason:'Detailed content was summarized; inspect its retained parent region for individual targets.'});
           records.delete(omitted.fact.element_id);
         }
@@ -324,18 +338,22 @@
           const groupId=domIndex.elementId(group);
           if(records.get(groupId)?.fact.kind==='group'){fact.group_id=groupId;break;}
         }
+        // Meaning uses rendered headings even when the outgoing map summarizes those headings away.
+        let headingId;
         if(fact.kind==='text')for(let parent=element.parentElement,depth=0;parent&&depth<4;parent=parent.parentElement,depth++){
-          const headings=[...parent.querySelectorAll(headingSelector)].filter(node=>records.has(domIndex.elementId(node)));
+          const headings=[...parent.querySelectorAll(headingSelector)].filter(node=>renderedHeadings.has(node));
           if(headings.length>1)break;
           if(headings[0]&&!headings[0].contains(element)&&(headings[0].compareDocumentPosition(element)&4)){
-            fact.heading_id=domIndex.elementId(headings[0]);break;
+            headingId=renderedHeadings.get(headings[0]).element_id;
+            if(records.has(headingId))fact.heading_id=headingId;
+            break;
           }
         }
         const heading=fact.kind==='group'&&[...element.querySelectorAll(headingSelector)]
-          .map(node=>records.get(domIndex.elementId(node))?.fact).find(item=>item?.kind==='heading');
+          .map(node=>renderedHeadings.get(node)).find(Boolean);
         const anchor=heading?[heading.element_id,heading.label]:null;
         record.identity=identity(element,fact,false,anchor);
-        record.meaning=identity(element,fact,true,anchor);
+        record.meaning=identity(element,{...fact,heading_id:headingId},true,anchor);
       }
       const values=[...records.values()].map(({fact})=>fact);
       const visibleViewport=viewport();
@@ -394,26 +412,32 @@
       return {current:active.viewportRevision===viewportRevision&&JSON.stringify(viewport())===JSON.stringify(active.viewport),redactions};
     }
 
-    /** Bind only exact original nodes that still have the same visible meaning and geometry. */
+    /** Bind original rendered nodes, requiring viewport exposure for direct interaction. */
     function bindScreenTargets(viewId,targetIds,allowLayoutChange=false,options={}) {
       const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
       if(!active||viewId!==active.result.view_id||domIndex.observe().page_version!==active.result.page_version
         ||!Array.isArray(targetIds)||!targetIds.length||new Set(targetIds).size!==targetIds.length)
         fail('TARGET_CHANGED','The screen observation changed. Refresh the request.');
-      const current=scan(active.query,active.fullPage);
       const adaptation=options.intent==='adaptation';
-      if(!allowLayoutChange&&JSON.stringify(current.viewport)!==JSON.stringify(active.viewport))fail('TARGET_CHANGED','The viewport changed. Refresh the request.');
+      const compareLayout=!adaptation&&!allowLayoutChange;
+      const current=scan(active.query,active.fullPage,adaptation?new Set(targetIds):null);
+      if(compareLayout&&JSON.stringify(current.viewport)!==JSON.stringify(active.viewport))fail('TARGET_CHANGED','The viewport changed. Refresh the request.');
       const targets=targetIds.map(id=>{
         const before=active.records.get(id),now=current.records.get(id);
         if(!before||!before.element.isConnected||now&&before.element!==now.element)
           fail('TARGET_CHANGED','The selected visible target changed. Refresh the request.');
-        const dialog=Array.from(document.querySelectorAll('dialog[open],[role="dialog"][aria-modal="true"]'))
-          .find(el=>el.getClientRects().length&&!el.contains(before.element));
-        if(dialog&&(!now||!['visible','partial'].includes(now.fact.visibility)||before.element.closest('[inert]')))
-          fail('BLOCKING_DIALOG','A dialog blocks the selected target. Close it yourself, then refresh the request.');
-        if(!now||(!adaptation&&!now.fact.in_viewport))fail('HIDDEN_TARGET','The selected target is no longer visible. Refresh the request.');
-        if((allowLayoutChange?before.meaning!==now.meaning:before.identity!==now.identity)||!['visible','partial'].includes(now.fact.visibility))
-          fail('TARGET_CHANGED','The selected visible target changed or is covered. Refresh the request.');
+        if(!adaptation){
+          const dialog=Array.from(document.querySelectorAll('dialog[open],[role="dialog"][aria-modal="true"]'))
+            .find(el=>el.getClientRects().length&&!el.contains(before.element));
+          if(dialog&&(!now||!['visible','partial'].includes(now.fact.visibility)||before.element.closest('[inert]')))
+            fail('BLOCKING_DIALOG','A dialog blocks the selected target. Close it yourself, then refresh the request.');
+          if(now&&!now.fact.in_viewport)fail('HIDDEN_TARGET','The selected target is no longer visible. Refresh the request.');
+          if(now&&!['visible','partial'].includes(now.fact.visibility))
+            fail('TARGET_CHANGED','The selected visible target is covered. Refresh the request.');
+        }
+        if(!now)fail('HIDDEN_TARGET','The selected target is no longer rendered. Refresh the request.');
+        if(compareLayout?before.identity!==now.identity:before.meaning!==now.meaning)
+          fail('TARGET_CHANGED','The selected visible target changed. Refresh the request.');
         const selector=domIndex.screenSelector(now.element),owner_region_id=domIndex.screenOwner(now.element);
         if(!selector||!owner_region_id)throw new Error('This visible target cannot be bound to editable page code.');
         return {element_id:id,selector,owner_region_id};
@@ -424,9 +448,10 @@
     }
 
     /** Revalidate an issued binding at the point of an effect, preserving its original ID. */
-    function revalidate(bindingId,allowLayoutChange=false) {
+    function revalidate(bindingId,allowLayoutChange=false,requireExposure=false) {
       const stored=bindings.get(bindingId),original=stored?.binding;if(!original)throw Object.assign(new Error('The visible target binding expired.'),{code:'TARGET_CHANGED'});
-      const checked=bindScreenTargets(original.view_id,original.targets.map(target=>target.element_id),allowLayoutChange,stored.options);
+      const options=requireExposure?{intent:'action'}:stored.options;
+      const checked=bindScreenTargets(original.view_id,original.targets.map(target=>target.element_id),allowLayoutChange,options);
       bindings.delete(checked.binding_id);return original;
     }
     /** Bracket Chrome's own temporary screenshot resize; ordinary scroll remains a hard invalidation. */
