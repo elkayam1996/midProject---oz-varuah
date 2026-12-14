@@ -361,8 +361,9 @@ needs next, and leave text_scale, action_type and obligations unset. A locate ta
 mapped page, including below the viewport, covered or uncertain; the browser scrolls to it and highlights it
 for the user. The assistant never clicks, types or submits for the user: treat a request to click, press, open
 or choose something as locate, so the user can do it themselves. When the user names a task, such as booking
-an appointment, locate the element that starts that task. When several observed elements fit equally well,
-clarify with their choice IDs instead of guessing.
+an appointment, locate the element that starts that task. When several observed elements fit equally well and
+all of them are visible or partial, clarify with their choice IDs instead of guessing; when any of them is
+covered or uncertain, select the most likely one instead.
 The page map is rendered document evidence: being below the viewport is not missing evidence and does
 not require clarification. A masked image area does not hide a separately mapped editable DOM subtree;
 the mask means pixels or sensitive values are unavailable, not that its observed content roots are absent.
