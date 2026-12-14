@@ -39,11 +39,14 @@
   /**
    * Input: the found element and the rectangle it is drawn in.
    * Work: see whether the page no longer shows it: it left the document, takes no room (display: none, a closed
-   * dialog), or is invisible.
+   * dialog), is invisible, or is collapsed away while keeping its size (a closed details, content-visibility:
+   * hidden). Chrome's checkVisibility() finds that last case, but is false for every display: contents element.
    * Output: true when there is nothing to outline.
    */
   function hidden(node, rect) {
-    return !node.isConnected || (!rect.width && !rect.height) || getComputedStyle(node).visibility === 'hidden';
+    if (!node.isConnected || (!rect.width && !rect.height)) return true;
+    const { display, visibility } = getComputedStyle(node);
+    return visibility === 'hidden' || (display !== 'contents' && !node.checkVisibility());
   }
 
   /**
