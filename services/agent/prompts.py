@@ -434,7 +434,8 @@ control_ids: at most 5 links, buttons or fields the person most likely needs, mo
 open, first choose the controls inside it that accept, reject or close it.
 Never choose an element whose label is only a type word such as div, section, header, link or navigation.
 At least one of these must be chosen. Never assert 'first story' or equate document order with visible order.
-If more read-only context is necessary, request discovery with an explicit viewport or page scope and query;
+If more read-only context is necessary, request discovery with an explicit viewport or page scope and query,
+and set to_find true when the user wants to find something on the page, false for any other request;
 an optional area requests a readable redacted detail in document CSS coordinates.
 this does not authorize scrolling, opening menus, dismissing dialogs, or widening modification targets.
 Keep the supplied view_id and original goal across clarification. A chosen choice_id must be respected.

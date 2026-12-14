@@ -1210,22 +1210,15 @@ function display(reply, run) {
           } } : {}) } } };
   }
   if (reply.status === "context_unavailable") {
-    if (reply.recovery === "not_found") {
-      // Nothing on the page changed. Say only that, in the request's language.
-      return { error: true, retry: true,
-        message: /[א-ת]/.test(run.prompt) ? "לא מצאתי את זה בדף הזה." : "I couldn't find it on this page." };
-    }
     if (reply.recovery === "refresh_page") {
       return { error: true, retry: true, message: "The page details changed while I was checking them.",
         result: { heading: "Page details changed", text: "Select Try again to check the current page with the same request." } };
     }
-    const guidance = {
-      action: "Try naming the control or telling me where on the page you expect to find it.",
-      adaptation: "Tell me where the text appears or quote its first few words. You can also select it on the page and ask me to enlarge the selected text.",
-      description: "Try asking about a specific section or control on the page.",
-    };
-    return { error: true, message: "I couldn’t gather enough information to finish the request.",
-      result: { heading: "Page details unavailable", text: `${reply.missing.join(" ")}\n\n${guidance[reply.kind]}` } };
+    // Nothing on the page changed. Say one plain line in the request's language; the reply's reasons are for diagnosis.
+    const [english, hebrew] = reply.recovery === "not_found"
+      ? ["I couldn't find it on this page.", "לא מצאתי את זה בדף הזה."]
+      : ["I couldn't do that. Try again.", "לא הצלחתי לעשות את זה. אפשר לנסות שוב."];
+    return { error: true, retry: true, message: /[א-ת]/.test(run.prompt) ? hebrew : english };
   }
   const coverage = reply.coverage.pending.length || reply.coverage.unavailable.length
     ? "Some page details remain pending or unavailable." : "";

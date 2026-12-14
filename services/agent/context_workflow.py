@@ -2314,9 +2314,10 @@ class InspectionWorkflow:
         observed = request.screen_observation or map_observation(run.screen_map)
         identity = _identity(request)
         empty = Coverage(covered=[], pending=[], unavailable=[])
-        def unavailable(reason, *, kind="adaptation", recovery="not_found"):
+        def unavailable(reason, *, kind="adaptation", recovery=None):
             """Input: the reason for diagnostics, the result kind and the recovery. Work: end this selection. Nothing
-            here sees the live page, so none of these is a page change. Output: the final state."""
+            here sees the live page, so none of these is a page change; "not_found" is only for something that was
+            searched for and is not there. Output: the final state."""
             return {"request": request, "reply": ContextUnavailableReply(**identity,
                 protocol_version=request.protocol_version, status="context_unavailable", kind=kind,
                 coverage=empty, missing=[reason], recovery=recovery)}
@@ -2338,7 +2339,7 @@ class InspectionWorkflow:
                 target_ids=decision.target_ids, outcome=decision.outcome,
                 obligations=decision.obligations, intent=decision.route)}
         if isinstance(decision, ScreenNotFound):
-            return unavailable("Nothing on the observed page is, or leads to, what was asked for.")
+            return unavailable("Nothing on the observed page is, or leads to, what was asked for.", recovery="not_found")
         if isinstance(decision, ScreenClarification):
             if any(turn.question.strip().casefold() == decision.question.strip().casefold()
                    for turn in request.clarifications):
@@ -2370,7 +2371,8 @@ class InspectionWorkflow:
                     include_accessible_name=True) for item in visible[:8]]
             operations = [op for op in operations if json.dumps(op.model_dump(mode="json",exclude_none=True),sort_keys=True) not in used][:4]
             if not operations and decision.area is None:
-                return unavailable("No additional read-only evidence is available for that area. Name an item on the current screen.")
+                return unavailable("No additional read-only evidence is available for that area. Name an item on the current screen.",
+                                   recovery="not_found" if decision.to_find else None)
             run.screen_decision = decision
             run.screen_discovery = True
             return {"request": request, "reply": NeedContextReply(protocol_version=request.protocol_version,
@@ -2384,7 +2386,7 @@ class InspectionWorkflow:
             lines, picked, dropped = [], 0, 0
         if not lines:
             record("screen_description_validation", monotonic(), "unverified_picks", pick_count=picked)
-            return unavailable("The requested relationship could not be verified on this screen.", kind="description", recovery=None)
+            return unavailable("The requested relationship could not be verified on this screen.", kind="description")
         if dropped:
             record("screen_description_validation", monotonic(), "picks_dropped", pick_count=picked, dropped_count=dropped)
         # Coverage has one state per document; several visible gaps retain their distinct reasons together.

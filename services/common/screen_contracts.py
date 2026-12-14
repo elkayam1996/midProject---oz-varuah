@@ -383,6 +383,8 @@ class ScreenDiscovery(Contract):
     scope: Literal['viewport', 'page']
     query: NonEmptyText
     area: ScreenRect | None = None
+    # True when the user wants to find something: if the search then runs out, the thing was not found.
+    to_find: bool = False
 
 
 class ScreenNotFound(Contract):

@@ -3,6 +3,9 @@
   if (globalThis.ozSpotlight) return;
   let shown; // the highlight on the page now: {host, listeners, receipt, frame}
   let holdingEscape = false; // true from the Escape press that removed a highlight until that key is let go
+  // What a person uses as one thing: parts drawn over each other inside it do not hide one another.
+  const CONTROL = 'a[href],button,label,summary,input,select,textarea,[role="button"],[role="link"],[role="combobox"],'
+    + '[role="switch"],[role="checkbox"],[role="radio"],[role="tab"],[role="menuitem"]';
 
   /** Input: none. Work: remove the overlay, its listeners and its frame check, if any. Output: {shown: false}. */
   function clear() {
@@ -68,7 +71,7 @@
    * Output: true when the element is pinned to the window.
    */
   function pinned(node, windowHeight) {
-    for (let element = node; element; element = element.parentElement) {
+    for (let element = node; element; element = element.parentElement ?? element.getRootNode().host) {
       const { position, top, bottom } = getComputedStyle(element);
       if (position === 'fixed' && !element.offsetParent) return true;
       if (position !== 'sticky') continue;
@@ -104,6 +107,84 @@
   function boxOf(element) {
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x, y, width, height };
+  }
+
+  /** Input: two elements. Work: climb from the second, out of shadow trees too. Output: true when it is inside the first. */
+  function within(outer, element) {
+    for (let node = element; node; node = node.parentNode ?? node.host) if (node === outer) return true;
+    return false;
+  }
+
+  /**
+   * Input: a document or shadow root and a point in the window.
+   * Work: list what is drawn at that point from the top down, looking inside shadow trees, closed ones too.
+   * Output: the elements, one at a time.
+   */
+  function* layersAt(root, x, y) {
+    for (const element of root.elementsFromPoint(x, y)) {
+      if (element.getRootNode() !== root) continue;
+      const inner = element instanceof HTMLElement
+        && (element.shadowRoot ?? globalThis.chrome?.dom?.openOrClosedShadowRoot(element));
+      if (inner) yield* layersAt(inner, x, y);
+      yield element;
+    }
+  }
+
+  /**
+   * Input: an element drawn over the found one, and the found one.
+   * Work: see whether it is part of the same control: inside the same button, link, label or field; the field that the
+   * item's label names, or a label of the item's field; or text that names or describes the control.
+   * Output: true or false.
+   */
+  function sameControl(over, node) {
+    const control = node.closest(CONTROL), item = control ?? node;
+    if (control?.contains(over) || node.closest('label')?.control?.contains(over)) return true;
+    if ([...item.labels ?? []].some(label => label.contains(over))) return true;
+    return `${item.getAttribute('aria-labelledby') ?? ''} ${item.getAttribute('aria-describedby') ?? ''}`.split(/\s+/)
+      .some(id => id && document.getElementById(id)?.contains(over));
+  }
+
+  /**
+   * Input: an element.
+   * Work: see whether it draws something that hides what is under it, and is not faded away: a background that is not
+   * almost see-through, or a picture or frame that floats over the page, as a pop-up or bar does. A picture or frame
+   * laid in the page may be see-through, and text alone and empty boxes hide nothing.
+   * Output: true or false.
+   */
+  function paints(element) {
+    let opacity = 1;
+    for (let box = element; box; box = box.parentElement ?? box.getRootNode().host) {
+      opacity *= Number(getComputedStyle(box).opacity);
+    }
+    if (opacity < 0.1) return false;
+    if (element.matches('img,video,canvas,iframe,embed,object') && pinned(element, windowSize().height)) return true;
+    const { backgroundColor, backgroundImage, backdropFilter } = getComputedStyle(element);
+    // Chrome writes a colour's strength last: after a slash, or as rgba's fourth number. Without it, it is solid.
+    const strength = backgroundColor === 'transparent' ? 0
+      : Number(backgroundColor.match(/(?:\/|^rgba\(.*,)\s*([\d.]+)\)$/)?.[1] ?? 1);
+    return backgroundImage !== 'none' || (backdropFilter || 'none') !== 'none' || opacity * strength >= 0.1;
+  }
+
+  /**
+   * Input: the found element, where it is drawn and the window's size.
+   * Work: look at three points across the part that is in the window. At each, go down through what is drawn there to
+   * the element's own layer: the point is hidden when something above it paints and is not part of the same control.
+   * Chrome does not list an element that takes no pointer (inert, or pointer-events: none), so what is below it would
+   * look as if it were above: then only what floats over the page counts, over an item that does not float itself.
+   * Output: true only when all three points are hidden.
+   */
+  function isCovered(node, at, size) {
+    const left = Math.max(at.x, 0), right = Math.min(at.x + at.width, size.width);
+    const y = (Math.max(at.y, 0) + Math.min(at.y + at.height, size.height)) / 2;
+    const unlisted = Boolean(node.closest('[inert]')) || getComputedStyle(node).pointerEvents === 'none';
+    if (right <= left || (unlisted && pinned(node, size.height))) return false;
+    return [0.2, 0.5, 0.8].every(part => {
+      for (const over of layersAt(document, left + (right - left) * part, y)) {
+        if (within(node, over) || within(over, node)) return false;
+        if (!sameControl(over, node) && paints(over) && (!unlisted || pinned(over, size.height))) return true;
+      }
+      return false;
+    });
   }
 
   /** Input: a tag, a class name and optional text. Work: make one element. Output: the element. */
@@ -159,6 +240,7 @@
       horizontal: third(centre.x / size.width, ['left', 'center', 'right']),
     };
 
+    const covered = isCovered(node, at, size); // asked before the highlight itself is drawn
     const host = document.createElement('div');
     host.setAttribute('data-oz-spotlight', '');
     host.popover = 'manual';
@@ -175,8 +257,6 @@
     // rectangle is already in window pixels, so the highlight cancels that zoom and draws in window pixels too.
     layer.style.zoom = String(1 / host.currentCSSZoom);
 
-    const hit = document.elementFromPoint(centre.x, centre.y);
-    const covered = Boolean(hit && !node.contains(hit) && !hit.contains(node));
     const listeners = new AbortController();
     const receipt = { shown: true, binding_id: bindingId, element_id, scrolled, covered, enlarged: false, position, label: name };
     shown = { host, listeners, receipt };

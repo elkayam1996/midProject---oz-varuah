@@ -727,13 +727,14 @@ test("the turn deadline includes stalled page capture before the first Agent cal
   app.close();
 });
 
-test("unavailable results preserve the specific recovery reason", async () => {
+test("a request that could not be done gets one plain line, never internal reasons", async () => {
   const app = await panel({ respond: ({ payload }) => ({ ...identity(payload), protocol_version,
     status: 'context_unavailable', kind: 'adaptation', coverage,
-    missing: ['Open the story, then ask to enlarge the body text on the story page.'] }) });
+    missing: ['The selector matches surrounding page content.'] }) });
   app.edit('Enlarge the article body'); app.send();
-  await waitFor(() => !app.fields.result.hidden);
-  assert.match(app.fields['result-text'].textContent, /Open the story/);
+  await waitFor(() => app.fields.status.textContent === "I couldn't do that. Try again.");
+  assert.equal(app.fields.result.hidden, true);
+  assert.equal(app.fields['retry-task'].hidden, false);
 });
 
 test("a verified focus action is enabled independently of text-reading eligibility", async () => {

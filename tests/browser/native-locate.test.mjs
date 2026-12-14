@@ -64,8 +64,14 @@ test('the spotlight is drawn above an open dialog, refuses a target the dialog b
     ozSpotlight.clear(); document.querySelector('#d').close();
     document.body.innerHTML = '<button id="under">Under</button><div style="position:fixed;inset:0;background:#fff"></div>';
     const under = ozSpotlight.show({ bindingId: bind('#under').binding_id, label: 'Under' });
-    return { blocked, inDialog: [inDialog.shown, inDialog.covered], top, under: [under.shown, under.covered] };`);
-  assert.deepEqual(result, { blocked: 'BLOCKING_DIALOG', inDialog: [true, false], top: true, under: [true, true] });
+    // Parts of one control drawn over each other hide nothing: a see-through box over a button, a label over its field.
+    const over = 'position:absolute;inset:0;width:100%;height:100%;margin:0';
+    document.body.innerHTML = '<div style="position:relative;width:200px"><button id="more">More</button><input type="checkbox" style="' + over + ';opacity:0"></div>'
+      + '<div style="position:relative;width:200px"><input id="name"><label for="name" style="' + over + ';background:#fff">Name</label></div>';
+    const layered = ['#more', '#name'].map(id => ozSpotlight.show({ bindingId: bind(id).binding_id, label: id }).covered);
+    return { blocked, inDialog: [inDialog.shown, inDialog.covered], top, under: [under.shown, under.covered], layered };`);
+  assert.deepEqual(result, { blocked: 'BLOCKING_DIALOG', inDialog: [true, false], top: true, under: [true, true],
+    layered: [false, false] });
 });
 
 test('the outline follows the target on scroll, and Escape, a press on the page, or hiding or removing the target clears it',native,async()=>{
