@@ -67,18 +67,48 @@ test('opaque click-through overlays and partially covered labels cannot certify 
  }finally{await browser.close();}
 });
 
-test('scroll away and return during screenshot invalidates equal endpoint maps',native,async()=>{
- const {browser,windowId}=await setup();
+/** Input: a setup result and which screenshot paths scroll away and back ('both' or 'debugger').
+ *  Work: hook the debugger screenshot (the product's first path) and chrome.tabs.captureVisibleTab (its fallback), count
+ *  each separately, scroll 20px away and back inside every hooked capture, then collect one observation.
+ *  Output: the error code or accepted observation, the capture counts and every scroll position reached. */
+const scrollDuringCaptures=({windowId},paths)=>`(async()=>{
+  const debuggerShot=chrome.debugger.sendCommand.bind(chrome.debugger),tabShot=chrome.tabs.captureVisibleTab.bind(chrome.tabs);
+  const page=await inspect(${windowId}),count={debugger:0,fallback:0},scrolled=[];
+  const move=async delta=>{const [moved]=await chrome.scripting.executeScript({target:{tabId:page.tabId},args:[delta],func:async delta=>{
+    scrollBy(0,delta);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);return scrollY;}});scrolled.push(moved.result);};
+  chrome.debugger.sendCommand=async(target,method,params,...rest)=>{
+    if(method!=='Page.captureScreenshot'||params?.captureBeyondViewport!==false)return debuggerShot(target,method,params,...rest);
+    count.debugger++;await move(20);const pixels=await debuggerShot(target,method,params,...rest);await move(-20);return pixels;};
+  chrome.tabs.captureVisibleTab=async(...args)=>{
+    count.fallback++;if(${JSON.stringify(paths)}!=='both')return tabShot(...args);
+    await move(20);const pixels=await tabShot(...args);await move(-20);return pixels;};
+  try{const seen=await collectScreenObservation(${windowId},page,'heading');return {accepted:true,scrollY:seen.screen_observation?.viewport?.scroll_y??seen.viewport?.scroll_y,count,scrolled};}
+  catch(error){return {code:error.code,count,scrolled};}
+  finally{chrome.debugger.sendCommand=debuggerShot;chrome.tabs.captureVisibleTab=tabShot;}
+})()`;
+const tallPage='<main style="height:4000px"><h1>Original visible heading</h1></main>';
+
+test('scroll away and return during every screenshot path invalidates equal endpoint maps',native,async()=>{
+ const fixture=await setup();const {browser}=fixture;
  try{
-  await browser.evaluate(browser.siteSession,`document.body.innerHTML='<main style="height:4000px"><h1>Original visible heading</h1></main>';scrollTo(0,0)`);
-  const result=await browser.evaluate(browser.workerSession,`(async()=>{
-    const original=chrome.tabs.captureVisibleTab.bind(chrome.tabs),page=await inspect(${windowId});let calls=0;
-    const move=delta=>chrome.scripting.executeScript({target:{tabId:page.tabId},args:[delta],func:async delta=>{scrollBy(0,delta);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}});
-    chrome.tabs.captureVisibleTab=async(...args)=>{calls++;await move(20);const pixels=await original(...args);await move(-20);return pixels;};
-    try{await collectScreenObservation(${windowId},page,'heading');return {accepted:true,calls};}
-    catch(error){return {code:error.code,calls};}finally{chrome.tabs.captureVisibleTab=original;}
-  })()`);
-  assert.equal(result.code,'VIEW_UNSTABLE',JSON.stringify(result));assert.equal(result.calls,2);
+  await browser.evaluate(browser.siteSession,`document.body.innerHTML=${JSON.stringify(tallPage)};scrollTo(0,0)`);
+  const result=await browser.evaluate(browser.workerSession,scrollDuringCaptures(fixture,'both'));
+  // Two debugger attempts are both rejected, then the fallback tries twice (its own two attempts) and is rejected too.
+  assert.deepEqual(result.count,{debugger:2,fallback:2},JSON.stringify(result));
+  assert.deepEqual(result.scrolled,[20,0,20,0,20,0,20,0],'the page really scrolled away and back during every capture');
+  assert.equal(result.code,'VIEW_UNSTABLE',JSON.stringify(result));
+ }finally{await browser.close();}
+});
+
+test('scrolling only during the debugger captures is rejected twice, then an undisturbed fallback capture is accepted',native,async()=>{
+ const fixture=await setup();const {browser}=fixture;
+ try{
+  await browser.evaluate(browser.siteSession,`document.body.innerHTML=${JSON.stringify(tallPage)};scrollTo(0,0)`);
+  const result=await browser.evaluate(browser.workerSession,scrollDuringCaptures(fixture,'debugger'));
+  assert.equal(result.accepted,true,JSON.stringify(result));
+  assert.deepEqual(result.count,{debugger:2,fallback:1},JSON.stringify(result));
+  assert.deepEqual(result.scrolled,[20,0,20,0],'only the two debugger captures scrolled');
+  assert.equal(result.scrollY,0,'the accepted observation was taken at the top');
  }finally{await browser.close();}
 });
 

@@ -139,7 +139,7 @@ The updated browser suite passed all 84 checks, including the native DOM regress
 
 ## Step 4 — measured text preview
 
-The native Chrome side panel used the ordinary Send, Preview and Undo buttons with both local APIs. The panel retained the original request when the user answered the homepage clarification with just “The lead headline and summary.” The Agent and Programmer used the exact reviewed target IDs and a supported enlargement. Chrome ran packaged operations with **Allow user scripts** off. [Architecture research](research/2026-12-10-adaptation-reliability.md), [Native regression](../tests/browser/native-text-scale.test.mjs)
+The native Chrome side panel used the ordinary Send, Preview and Undo buttons with both local APIs. The panel retained the original request when the user answered the homepage clarification with just “The lead headline and summary.” The Agent and Programmer used the exact reviewed target IDs and a supported enlargement. Chrome ran packaged operations with **Allow user scripts** off. [Architecture research](research/2026-12-10-adaptation-reliability.md)
 
 The Hebrew fixtures passed at 1,000 px and 390 px widths and at 125% Chrome zoom. “The words in this story are too small for me to read” changed sample article text from 16 px to 24 px. “אפשר להגדיל קצת את הטקסט בגוף הכתבה?” changed the same text from 16 px to 20 px. Protected headings, nearby controls, and a typed comment survived verification and Undo. Unknown APIs, stale and duplicate matches, empty or unapproved programs, CSS that prevented scaling, and clipping all produced specific failures. A clipping report was sent on a fresh Send and the reviewed wrapping correction then passed. The fixtures used scripted model replies and real browser measurement.
 
