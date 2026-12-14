@@ -228,6 +228,16 @@ class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 item = unnamed.screen_observation.elements[1]
                 item.kind, item.label, item.label_complete = kind, label, False
                 self.assertEqual(confirm_located(unnamed, found, locate_response(pending)).label, shown)
+        # A box without its own name takes a heading inside it, else the names of the items inside it.
+        boxed = request()
+        heading, box = boxed.screen_observation.elements
+        box.kind, box.label, box.label_complete, heading.group_id = 'group', 'div', False, box.element_id
+        link, words = [heading.model_copy(update={'element_id': ref, 'kind': kind, 'label': label, 'label_complete': named})
+                       for ref, kind, label, named in [('doc:e3', 'control', 'link', False), ('doc:e4', 'text', '15°', True)]]
+        boxed.screen_observation.elements[:0] = [link, words]
+        self.assertEqual(confirm_located(boxed, found, locate_response(pending)).label, 'Visible heading')
+        heading.kind = 'text'
+        self.assertEqual(confirm_located(boxed, found, locate_response(pending)).label, '15° Visible heading')
 
     async def test_locate_rejects_a_binding_for_a_different_element(self):
         workflow = InspectionWorkflow()

@@ -78,6 +78,16 @@ def is_message(group):
     return group.label_complete and group.role not in LANDMARK_ROLES
 
 
+def _cut(text, limit):
+    """Input: a text longer than the limit. Work: cut it back to the last whole word within the limit.
+    Output: the shortened text ending with an ellipsis."""
+    head = text[:limit]
+    # Cut back to the last whole word, unless the cut already falls exactly between two words.
+    if text[limit] != ' ' and ' ' in head:
+        head = head.rsplit(' ', 1)[0]
+    return head.rstrip() + '…'
+
+
 def plain_name(item):
     """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
     measurement, an identifier-like token or code, or a control's or group's incomplete label; cut a long
@@ -91,11 +101,7 @@ def plain_name(item):
             or any(pattern.match(text) for pattern in CODE)):
         return None
     if len(text) > MAX_NAME:
-        head = text[:MAX_NAME]
-        # Cut back to the last whole word, unless the cut already falls exactly between two words.
-        if text[MAX_NAME] != ' ' and ' ' in head:
-            head = head.rsplit(' ', 1)[0]
-        text = head.rstrip() + '…'
+        text = _cut(text, MAX_NAME)
     elif not item.label_complete:
         text += '…'
     return text
@@ -105,6 +111,24 @@ def usable_name(item):
     """Input: an observed item. Work: quote its name. Output: the name inside curly quotes, or None."""
     name = plain_name(item)
     return f'“{name}”' if name else None
+
+
+def found_name(observation, item):
+    """Input: the observation and the item a 'where is it' request found. Work: use the item's own name; for a
+    group without one, the first named heading inside it, else the first three different names inside it, at
+    most MAX_NAME long together. Output: the name without quotes, or None if there is nothing usable."""
+    name = plain_name(item)
+    if name or item.kind != 'group':
+        return name
+    issued = _issued(observation)
+    inner = [(other.kind, plain_name(other)) for other in observation.elements
+             if _inside(issued, other, item.element_id)]
+    heading = next((name for kind, name in inner if kind == 'heading' and name), None)
+    if heading:
+        return heading
+    joined = ' '.join(list(dict.fromkeys(name for _, name in inner if name))[:3])
+    # One less than the limit leaves room for the ellipsis.
+    return (_cut(joined, MAX_NAME - 1) if len(joined) > MAX_NAME else joined) or None
 
 
 def describe_page(decision: ScreenDescriptionDecision, observation: ScreenObservation, language: str):

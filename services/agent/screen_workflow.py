@@ -10,7 +10,7 @@ from services.common.context_contracts import ScopePlan,ResolveTarget,TargetEvid
 from services.common.contracts import Located
 from services.common.telemetry import record
 
-from services.agent.page_descriptions import plain_name
+from services.agent.page_descriptions import found_name
 from services.agent.prompts import SCREEN_SELECTION_PROMPT
 
 _adapter=TypeAdapter(ScreenDecision)
@@ -121,9 +121,10 @@ def confirm_located(request,selection,browser, *, screen_map=None) -> Located:
     observed=request.screen_observation or map_observation(screen_map)
     _check_bound_evidence(observed,selection,browser)
     item=next(item for item in observed.elements if item.element_id==selection.target_ids[0])
-    # An element without a real name gets fixed words in the request's language, never its tag or role.
+    # A box without its own name is named by what is inside it. With no real name at all, the item gets
+    # fixed words in the request's language, never its tag or role.
     unnamed='פריט ללא שם' if re.search(r'[א-ת]',request.text) else 'Item without a name'
-    return Located(element_id=item.element_id,label=plain_name(item) or unnamed,kind=item.kind,role=item.role)
+    return Located(element_id=item.element_id,label=found_name(observed,item) or unnamed,kind=item.kind,role=item.role)
 
 
 def accept_screen_targets(request,selection,browser, *, screen_map=None):
