@@ -17,6 +17,17 @@
   };
   const fits = (a,b) => a.x>=b.x-0.5 && a.y>=b.y-0.5 && a.x+a.width<=b.x+b.width+0.5 && a.y+a.height<=b.y+b.height+0.5;
 
+  /** Input: one or more rectangles. Work: enclose them all. Output: the smallest rectangle covering them. */
+  const envelope = boxes => {
+    const x=Math.min(...boxes.map(box=>box.x)),y=Math.min(...boxes.map(box=>box.y));
+    return {x,y,width:Math.max(...boxes.map(box=>box.x+box.width))-x,height:Math.max(...boxes.map(box=>box.y+box.height))-y};
+  };
+
+  /** Inputs: rectangles a and b, and one axis (its position and size keys).
+   *  Work: compare their spans on that axis, allowing half a pixel of rounding.
+   *  Output: -1 if a is wholly before b, 1 if wholly after it, 0 if the spans overlap. */
+  const side = (a,b,start,size) => a[start]+a[size]<=b[start]+0.5?-1:b[start]+b[size]<=a[start]+0.5?1:0;
+
   /** Detect opposing percentage insets that leave no painted area on at least one axis. */
   function hasEmptyInset(clipPath) {
     const inset=/^inset\(([^()]*)\)(?: [\w-]+)?$/.exec(clipPath);
@@ -377,24 +388,40 @@
       let hash=2166136261;for(const character of scanned.signature)hash=Math.imul(hash^character.charCodeAt(0),16777619);
       const result={...observation,view_id,captured_at_ms:Date.now(),fingerprint:(hash>>>0).toString(16),
         viewport:scanned.viewport,...(fullPage?{document_bounds:documentBounds()}:{}),elements:scanned.elements,redactions:scanned.redactions,coverage:scanned.coverage};
-      active={...scanned,result,query,fullPage,viewportRevision,transientMasks:[],descriptionSignature:fullPage?scan(query,false).signature:scanned.signature};bindings.clear();return result;
+      active={...scanned,result,query,fullPage,viewportRevision,transientMasks:[],
+        described:windowItems(fullPage?scanned:scan(query,true))};bindings.clear();return result;
     }
 
-    /** Check screen/map consistency without replacing the original observation's bindings. */
+    /** Input: a full-page scan, whose names and rectangles are not cut off at the window's bottom edge.
+     *  Work: keep the items that are visible or partly visible in the window.
+     *  Output: a Map from element ID to the item's kind, role, name and enclosing rectangle. */
+    function windowItems(scanned) {
+      return new Map(scanned.elements.filter(fact=>fact.in_viewport&&['visible','partial'].includes(fact.visibility))
+        .map(fact=>[fact.element_id,{kind:fact.kind,role:fact.role,name:fact.label,box:envelope(fact.rects)}]));
+    }
+
+    /** Input: the view ID of the described observation.
+     *  Work: check that what was described is still in the window, without replacing the original bindings.
+     *  The window height is ignored, because Chrome's debugger bar changes it when it closes.
+     *  Output: true only if the page version, window width and zoom are unchanged, and every described item
+     *  is still visible with the same kind, role, name and order above/below and left/right of the others. */
     function checkView(viewId) {
-      return Boolean(active&&active.result.view_id===viewId&&active.viewportRevision===viewportRevision&&domIndex.observe().page_version===active.result.page_version
-        &&scan(active.query,false).signature===active.descriptionSignature);
+      if(!active||active.result.view_id!==viewId||domIndex.observe().page_version!==active.result.page_version)return false;
+      const now=viewport();
+      if(['width','device_pixel_ratio','visual_scale'].some(key=>now[key]!==active.result.viewport[key]))return false;
+      // Passing the described IDs keeps them in the scan even when a very large page is summarized.
+      const current=windowItems(scan(active.query,true,new Set(active.described.keys())));
+      const pairs=[...active.described].map(([id,was])=>[was,current.get(id)]);
+      if(pairs.some(([was,is])=>!is||was.kind!==is.kind||was.role!==is.role||was.name!==is.name))return false;
+      return pairs.every(([was,is],index)=>pairs.slice(index+1).every(([otherWas,otherIs])=>
+        side(was.box,otherWas.box,'y','height')===side(is.box,otherIs.box,'y','height')
+        &&side(was.box,otherWas.box,'x','width')===side(is.box,otherIs.box,'x','width')));
     }
 
     /** Check pixel coordinates and cover protected surfaces across capture without requiring a static page. */
     function captureSafety(viewId) {
       if(!active||active.result.view_id!==viewId||domIndex.observe().page_version!==active.result.page_version)return null;
       const current=boundaries([...document.querySelectorAll('*')],active.fullPage);
-      const envelope=boxes=>{
-        const x=Math.min(...boxes.map(box=>box.x)),y=Math.min(...boxes.map(box=>box.y));
-        return {x,y,width:Math.max(...boxes.map(box=>box.x+box.width))-x,
-          height:Math.max(...boxes.map(box=>box.y+box.height))-y};
-      };
       const combined=new Map();
       for(const mask of [...active.transientMasks,...current.masks]){
         const previous=combined.get(mask.element);combined.set(mask.element,previous?envelope([previous,mask.box]):mask.box);
