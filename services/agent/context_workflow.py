@@ -22,7 +22,7 @@ from services.agent.agent_workflow import ActionDecision, DescriptionDecision, g
 from services.agent.choice_labels import screen_choices
 from services.agent.clarification import focus_plan, selected_choice
 from services.agent.screen_workflow import select_screen_targets, accept_screen_targets, map_observation
-from services.agent.page_descriptions import render_description
+from services.agent.page_descriptions import render_description, supported_claims
 from services.common.screen_contracts import (ScreenSelection, ScreenClarification, ScreenDiscovery,
     ScreenTargetBinding, BoundScreenTarget, VisibleElement, RequestedObligation, RequestedEffect, EffectReceipt, effect_signature)
 from services.agent.prompts import SCOPE_PROMPT, SCOPE_REFINEMENT_PROMPT, SCOPED_DESCRIPTION_PROMPT, SCOPED_DIRECT_PROMPT
@@ -2374,10 +2374,17 @@ class InspectionWorkflow:
                 discovery_scope=decision.scope,requests=operations,
                 screen_detail=ScreenDetailRequest(view_id=decision.view_id,bounds=decision.area) if decision.area else None)}
         try:
-            description = render_description(decision, observed)
+            kept = supported_claims(decision, observed)
         except ValueError:
+            kept = []
+        if not kept:
             record("screen_description_validation", monotonic(), "unverified_claims", claim_count=len(decision.claims))
             return unavailable("The requested relationship could not be verified on this screen.", kind="description", refresh=False)
+        if len(kept) < len(decision.claims):
+            record("screen_description_validation", monotonic(), "claims_dropped",
+                   claim_count=len(decision.claims), dropped_count=len(decision.claims) - len(kept))
+        decision = decision.model_copy(update={"claims": kept})
+        description = render_description(decision, observed)
         # Coverage has one state per document; several visible gaps retain their distinct reasons together.
         gap_reasons = list(dict.fromkeys(gap.reason for gap in observed.coverage.gaps))
         coverage = Coverage(covered=list(dict.fromkeys(ref for claim in decision.claims

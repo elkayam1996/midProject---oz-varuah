@@ -1363,8 +1363,10 @@ test('a missing screen capability stops the current panel before any capture or 
 test('checked screen descriptions require the original view and a final browser freshness check',async()=>{
  for (const condition of ['fresh','stale','missing-view']) {
   const app=await panel({capabilities:screenCapabilities,screen:screenFixture,
-    screenFresh(message){assert.equal(message.viewId,'visible-view');return {current:condition==='fresh'};},
+    screenFresh(message){assert.equal(message.viewId,'visible-view');
+      assert.deepEqual(message.claims,[{relation:'present',subject_id:'document:help'}]);return {current:condition==='fresh'};},
     respond:({payload})=>({...description(payload,'Observed heading is above the control.'),
+      description_claims:[{relation:'present',subject_id:'document:help'}],
       ...(condition==='missing-view'?{}:{screen_view_id:'visible-view'})})});
   app.edit('Describe this screen');app.send();
   if(condition==='fresh'){

@@ -203,7 +203,8 @@ test('delayed descriptions cannot display after observed geometry or identity ch
   await browser.evaluate(browser.siteSession,`document.body.innerHTML='<h1>Original heading</h1><p>Visible sentence</p>'`);
   const result=await browser.evaluate(browser.workerSession,`(async()=>{
     const page=await inspect(${windowId});const initial=await queuePageWork({type:'inspection_screen',windowId:${windowId},page,query:'Describe this screen'});
-    const message={type:'inspection_screen_check',windowId:${windowId},page,pageVersion:initial.overview.page_version,viewId:initial.screen_observation.view_id};
+    const message={type:'inspection_screen_check',windowId:${windowId},page,pageVersion:initial.overview.page_version,viewId:initial.screen_observation.view_id,
+      claims:[{relation:'above',subject_id:initial.screen_observation.elements.find(e=>e.label==='Original heading').element_id,object_id:initial.screen_observation.elements.find(e=>e.label==='Visible sentence').element_id}]};
     const before=await queuePageWork(message);
     await chrome.scripting.executeScript({target:{tabId:page.tabId},func:()=>document.querySelector('h1').before(document.querySelector('p'))});
     const after=await queuePageWork(message);return {before,after};
@@ -331,7 +332,8 @@ test('correction after scroll preserves the original binding and rejects a repla
   const help=view.elements.find(item=>item.label==='Section help');
   const binding=await fixture.bind(view,paragraph,'adaptation');
   const helpBinding=await fixture.bind(view,help,'adaptation');
-  const description={pageVersion:view.page_version,viewId:view.view_id};
+  const description={pageVersion:view.page_version,viewId:view.view_id,
+   claims:[{relation:'present',subject_id:paragraph.element_id}]};
   assert.equal((await fixture.send('inspection_screen_check',description)).current,true);
   assert.equal((await fixture.preview(binding,1.25)).receipt.actual.factor,1.25);
   for(const [y,factor,font] of [[235,1.5,'24px'],[440,1.75,'28px']]){

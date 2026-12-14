@@ -7,7 +7,7 @@ import struct
 import zlib
 from typing import Annotated, Literal, Self
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from services.common.contracts import Contract, NonEmptyText, TextScaleFactor
 
@@ -329,7 +329,9 @@ class ScreenDescriptionDecision(Contract):
     kind: Literal['description']
     view_id: NonEmptyText
     language: Literal['en', 'he'] = 'en'
-    claims: Annotated[list[ScreenClaim], Field(min_length=1, max_length=12)]
+    # A longer list is cut to its first 12 claims; an empty list stays invalid.
+    claims: Annotated[list[ScreenClaim], BeforeValidator(lambda value: value[:12] if isinstance(value, list) else value),
+                      Field(min_length=1, max_length=12)]
 
 
 class ScreenClarification(Contract):

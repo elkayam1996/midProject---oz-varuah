@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, patch
 from pydantic import ValidationError
-from services.agent.page_descriptions import render_description
+from services.agent.page_descriptions import render_description, supported_claims
 from services.common.screen_contracts import ScreenObservation, ScreenDescriptionDecision
 from tests.unit.test_screen_contracts import observation_data
 from tests.unit.test_screen_workflow import request
@@ -21,11 +21,9 @@ class PageDescriptionTests(unittest.TestCase):
         self.assertIn('above', render_description(decision(), observed))
         observed.elements.reverse()
         self.assertIn('above', render_description(decision(), observed))
-        with self.assertRaises(ValueError):
-            render_description(decision('below'), observed)
+        self.assertEqual(supported_claims(decision('below'), observed), [])
         observed.elements[0].rects[0].y = 8
-        with self.assertRaises(ValueError):
-            render_description(decision(), observed)
+        self.assertEqual(supported_claims(decision(), observed), [])
 
     def test_unknown_covered_uncertain_and_cross_view_claims_are_rejected(self):
         for change in ['unknown', 'covered', 'uncertain', 'view']:
@@ -34,20 +32,22 @@ class PageDescriptionTests(unittest.TestCase):
             if change == 'unknown': chosen.claims[0].subject_id = 'doc:invented'
             elif change == 'view': chosen.view_id = 'old'
             else: observed.elements[0].visibility = change
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                render_description(chosen, observed)
+            with self.subTest(change=change):
+                if change == 'view':
+                    with self.assertRaises(ValueError): supported_claims(chosen, observed)
+                else:
+                    self.assertEqual(supported_claims(chosen, observed), [])
 
     def test_containment_requires_observed_group_and_enclosing_geometry(self):
         raw = observation_data()
-        with self.assertRaises(ValueError):
-            render_description(decision('contains'), ScreenObservation.model_validate(raw))
+        self.assertEqual(supported_claims(decision('contains'), ScreenObservation.model_validate(raw)), [])
         raw['elements'][0].update(kind='group', role='region', rects=[dict(x=0,y=0,width=80,height=45)])
         raw['elements'][1].pop('heading_id')
         raw['elements'][1]['group_id'] = 'doc:e1'
         observed = ScreenObservation.model_validate(raw)
         self.assertIn('contains', render_description(decision('contains'), observed))
         observed.elements[0].rects[0].height = 10
-        with self.assertRaises(ValueError): render_description(decision('contains'), observed)
+        self.assertEqual(supported_claims(decision('contains'), observed), [])
 
     def test_partial_screen_and_partial_label_are_explicit(self):
         raw = observation_data()
@@ -66,7 +66,7 @@ class PageDescriptionTests(unittest.TestCase):
         observed = ScreenObservation.model_validate(raw)
         text = render_description(decision('left_of',language='he'), observed)
         self.assertIn('חדשות', text); self.assertIn('תרבות', text); self.assertIn('משמאל', text)
-        with self.assertRaises(ValueError): render_description(decision('right_of',language='he'), observed)
+        self.assertEqual(supported_claims(decision('right_of',language='he'), observed), [])
 
     def test_control_with_unknown_name_is_described_as_a_control_not_quoted_page_text(self):
         raw = observation_data()
@@ -114,3 +114,60 @@ class ScreenDescriptionWorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply.kind,'description')
         self.assertIsNone(reply.recovery)
         self.assertNotIn('PRIVATE_',json.dumps(events)+reply.model_dump_json())
+
+
+class PartialClaimTests(unittest.IsolatedAsyncioTestCase):
+    def mixed(self, count=2):
+        """One supported claim (e1 above e2) followed by unsupported ones (e1 below e2)."""
+        return ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view',
+            claims=[dict(relation='above', subject_id='doc:e1', object_id='doc:e2')]
+            + [dict(relation='below', subject_id='doc:e1', object_id='doc:e2')] * (count - 1)))
+
+    async def test_unsupported_claim_is_dropped_and_only_kept_claims_are_reported(self):
+        chosen = self.mixed()
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=chosen.model_dump_json())), \
+             self.assertLogs('oz.telemetry', level='INFO') as captured:
+            reply = await InspectionWorkflow().start(request())
+        self.assertEqual(reply.status, 'complete')
+        self.assertEqual(reply.description_claims, chosen.claims[:1])
+        self.assertEqual(reply.coverage.covered, ['doc:e1', 'doc:e2'])
+        self.assertIn('above', reply.description)
+        self.assertNotIn('below', reply.description)
+        events = [json.loads(event.getMessage()) for event in captured.records]
+        dropped = next(event for event in events if event['outcome'] == 'claims_dropped')
+        self.assertEqual((dropped['claim_count'], dropped['dropped_count']), (2, 1))
+
+    async def test_text_and_coverage_use_only_kept_claims(self):
+        raw = observation_data()
+        raw['elements'].append(dict(raw['elements'][1], element_id='doc:e3', label='Third', rects=[dict(x=4, y=40, width=10, height=5)]))
+        raw['elements'][2].pop('heading_id')
+        original = request()
+        original.screen_observation = ScreenObservation.model_validate(raw)
+        chosen = ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view', claims=[
+            dict(relation='below', subject_id='doc:e1', object_id='doc:e3'),
+            dict(relation='above', subject_id='doc:e1', object_id='doc:e2')]))
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=chosen.model_dump_json())):
+            reply = await InspectionWorkflow().start(original)
+        self.assertEqual(reply.description_claims, chosen.claims[1:])
+        self.assertEqual(reply.coverage.covered, ['doc:e1', 'doc:e2'])
+        self.assertNotIn('Third', reply.description)
+
+    async def test_no_supported_claim_is_still_unavailable(self):
+        chosen = decision('below')
+        with patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=chosen.model_dump_json())):
+            reply = await InspectionWorkflow().start(request())
+        self.assertEqual(reply.status, 'context_unavailable')
+        self.assertIn('relationship', reply.missing[0])
+
+    def test_more_than_twelve_claims_are_cut_and_none_is_invalid(self):
+        many = [dict(relation='present', subject_id=f'doc:e{i}') for i in range(15)]
+        cut = ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view', claims=many))
+        self.assertEqual([claim.subject_id for claim in cut.claims], [f'doc:e{i}' for i in range(12)])
+        with self.assertRaises(ValidationError):
+            ScreenDescriptionDecision.model_validate(dict(kind='description', view_id='view', claims=[]))
+
+    def test_wrong_view_rejects_everything(self):
+        chosen = self.mixed()
+        chosen.view_id = 'old'
+        with self.assertRaises(ValueError):
+            supported_claims(chosen, ScreenObservation.model_validate(observation_data()))

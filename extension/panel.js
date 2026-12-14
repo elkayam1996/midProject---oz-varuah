@@ -1192,7 +1192,7 @@ async function continueInspection(reply) {
       if (run.correction) { run.replacement = reply; return; }
       if (reply.screen_view_id) {
         const fresh = await ask("inspection_screen_check", { page: run.page, pageVersion: run.identity.page_version,
-          viewId: reply.screen_view_id });
+          viewId: reply.screen_view_id, claims: reply.description_claims });
         if (!ownsPage(run)) return;
         if (fresh?.error || fresh?.current !== true) throw new Error(fresh?.error
           || "The visible page changed before its description was ready. Send the request again.");

@@ -27,7 +27,7 @@ test('full-page map retains boxless ancestry and only adaptation can bind origin
    const bound=map.bindScreenTargets(seen.view_id,[last],true,{intent:'adaptation'});
    const rootBound=map.bindScreenTargets(seen.view_id,[root],true,{intent:'adaptation'});
    document.querySelectorAll('p')[400].textContent='Updated offscreen ticker';
-   const descriptionCurrent=map.checkView(seen.view_id);
+   const descriptionCurrent=map.checkView(seen.view_id,[{relation:'present',subject_id:seen.elements.find(e=>e.label==='Article title').element_id}]);
    const exact=map.targetNodes(bound.binding_id)[0].node===document.querySelector('#last');
    document.querySelector('#last').replaceWith(document.querySelector('#last').cloneNode(true));
    let replacement;try{map.revalidate(bound.binding_id,true);}catch(error){replacement=error.code;}

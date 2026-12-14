@@ -404,7 +404,8 @@ observed names separately. Leave selectors, tag names, CSS, internal IDs and pix
 For controls with label_complete=false the label is only a role descriptor, not observed name text;
 their presence is known but exact named focus may remain unavailable. Clarify rather than guessing a name from a masked value.
 Do not choose a hidden duplicate or a surrounding headline instead of the sentence.
-For descriptions select only supported present/contains/above/below/left_of/right_of claims by ID. Never
+For descriptions choose at most 12 claims, most important first, and select only supported
+present/contains/above/below/left_of/right_of claims by ID. Never
 assert 'first story' or equate document order with visible order. Use English or Hebrew as requested.
 If more read-only context is necessary, request discovery with an explicit viewport or page scope and query;
 an optional area requests a readable redacted detail in document CSS coordinates.

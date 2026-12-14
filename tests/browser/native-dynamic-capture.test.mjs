@@ -23,7 +23,7 @@ test('capture tolerates ticker and nested scroll changes while masking motion an
       document.querySelector('#ticker').textContent='Ticker after';
       document.querySelector('#nested').scrollTop=20;
       await new Promise(requestAnimationFrame);
-      const dynamic=map.captureSafety(seen.view_id),descriptionCurrent=map.checkView(seen.view_id);
+      const dynamic=map.captureSafety(seen.view_id),descriptionCurrent=map.checkView(seen.view_id,[{relation:'present',subject_id:id}]);
       target.style.marginLeft='20px';
       const movedBinding=map.bindScreenTargets(seen.view_id,[id],true);
       let strictMovement,replacement;
@@ -42,7 +42,7 @@ test('capture tolerates ticker and nested scroll changes while masking motion an
         replacementRect,replacementMasks,returnedViewport,viewport:seen.viewport};
     })()`);
     assert.equal(result.dynamic.current,true,'unrelated ticker and nested scrolling must not reject capture');
-    assert.equal(result.descriptionCurrent,false,'description freshness still checks visible facts');
+    assert.equal(result.descriptionCurrent,true,'a ticker the description does not name must not refuse it');
     assert.equal(result.movedBinding.targets[0].element_id,result.id);
     assert.equal(result.strictMovement,'TARGET_CHANGED');
     assert.equal(result.replacement,'TARGET_CHANGED','a visually identical replacement is a different target');

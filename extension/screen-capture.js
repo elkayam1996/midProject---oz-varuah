@@ -259,13 +259,15 @@ async function collectScreenTargets(windowId, expected, version, viewId, targetI
   return injection.result;
 }
 
-/** Recheck the original visible facts immediately before displaying a delayed description. */
-async function checkScreenDescription(windowId, expected, version, viewId) {
+/** Inputs: window, expected page, observation version, view ID and the description's claims.
+ *  Work: recheck those claims on the live page immediately before a delayed description is displayed.
+ *  Output: { current: true } only if the page is unchanged and every claim still holds. */
+async function checkScreenDescription(windowId, expected, version, viewId, claims) {
   const page = await checkScreenPage(windowId, expected);
   if (page.observationVersion !== version) throw new Error(inspectionReplaced);
   const [checked] = await screenRead(chrome.scripting.executeScript({
-    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: 'ISOLATED', args: [viewId],
-    func: viewId => globalThis.ozPageCapture.checkScreenView(viewId),
+    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: 'ISOLATED', args: [viewId, claims],
+    func: (viewId, claims) => globalThis.ozPageCapture.checkScreenView(viewId, claims),
   }), 'checking the description view');
   const latest = await checkScreenPage(windowId, page);
   return { current: latest.observationVersion === version && checked?.documentId === page.chromeDocumentId

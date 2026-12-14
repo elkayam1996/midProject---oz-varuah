@@ -394,31 +394,40 @@
 
     /** Input: a full-page scan, whose names and rectangles are not cut off at the window's bottom edge.
      *  Work: keep the items that are visible or partly visible in the window.
-     *  Output: a Map from element ID to the item's kind, role, name, group ID and enclosing rectangle. */
+     *  Output: a Map from element ID to the item's kind, role, name and enclosing rectangle. */
     function windowItems(scanned) {
       return new Map(scanned.elements.filter(fact=>fact.in_viewport&&['visible','partial'].includes(fact.visibility))
-        .map(fact=>[fact.element_id,{kind:fact.kind,role:fact.role,name:fact.label,group:fact.group_id,box:envelope(fact.rects)}]));
+        .map(fact=>[fact.element_id,{kind:fact.kind,role:fact.role,name:fact.label,box:envelope(fact.rects)}]));
     }
 
-    /** Input: the view ID of the described observation.
-     *  Work: check that what was described is still in the window, without replacing the original bindings.
-     *  The window height is ignored, because Chrome's debugger bar changes it when it closes.
-     *  Output: true only if the page version, window width and zoom are unchanged, every described item is still
-     *  visible with the same kind, role, name and group, and each pair keeps its order above/below and
-     *  left/right and whether one of the two fits inside the other. */
-    function checkView(viewId) {
+    /** Inputs: the view ID of the described observation, and the claims the description was built from.
+     *  Work: check the view, window width and zoom (the window height is ignored, because Chrome's debugger bar
+     *  changes it when it closes), then check each claim on the live page: every item it names is still in the
+     *  window with the same kind, role and name, and its relation still holds. The relations are those of the
+     *  service's render_description; contains means group ancestry plus an enclosing box. Half a pixel is allowed.
+     *  Output: true only if the page version and view are unchanged, there is at least one claim and all claims hold. */
+    function checkView(viewId,claims) {
       if(!active||active.result.view_id!==viewId||domIndex.observe().page_version!==active.result.page_version)return false;
       const now=viewport();
       if(['width','device_pixel_ratio','visual_scale'].some(key=>now[key]!==active.result.viewport[key]))return false;
-      // Passing the described IDs keeps them in the scan even when a very large page is summarized.
-      const current=windowItems(scan(active.query,true,new Set(active.described.keys())));
-      const pairs=[...active.described].map(([id,was])=>[was,current.get(id)]);
-      if(pairs.some(([was,is])=>!is||was.kind!==is.kind||was.role!==is.role||was.name!==is.name||was.group!==is.group))return false;
-      return pairs.every(([was,is],index)=>pairs.slice(index+1).every(([otherWas,otherIs])=>
-        side(was.box,otherWas.box,'y','height')===side(is.box,otherIs.box,'y','height')
-        &&side(was.box,otherWas.box,'x','width')===side(is.box,otherIs.box,'x','width')
-        // A description may say that one item contains another.
-        &&fits(was.box,otherWas.box)===fits(is.box,otherIs.box)&&fits(otherWas.box,was.box)===fits(otherIs.box,is.box)));
+      if(!Array.isArray(claims)||!claims.length)return false;
+      // Passing the named IDs keeps them in the scan even when a very large page is summarized.
+      const named=new Set(claims.flatMap(claim=>[claim?.subject_id,claim?.object_id]).filter(Boolean));
+      const scanned=scan(active.query,true,named),current=windowItems(scanned);
+      const groups=new Map(scanned.elements.map(fact=>[fact.element_id,fact.group_id]));
+      const same=id=>{const was=active.described.get(id),is=current.get(id);
+        return Boolean(was&&is&&was.kind===is.kind&&was.role===is.role&&was.name===is.name);};
+      const axes={above:['y','height',-1],below:['y','height',1],left_of:['x','width',-1],right_of:['x','width',1]};
+      return claims.every(({relation,subject_id,object_id}={})=>{
+        if(!same(subject_id))return false;
+        if(relation==='present')return true;
+        if(!same(object_id))return false;
+        const subject=current.get(subject_id),other=current.get(object_id);
+        if(relation!=='contains')return Boolean(axes[relation])&&side(subject.box,other.box,axes[relation][0],axes[relation][1])===axes[relation][2];
+        let parent=groups.get(object_id);const visited=new Set();
+        while(parent&&parent!==subject_id&&!visited.has(parent)){visited.add(parent);parent=groups.get(parent);}
+        return subject.kind==='group'&&parent===subject_id&&fits(other.box,subject.box);
+      });
     }
 
     /** Check pixel coordinates and cover protected surfaces across capture without requiring a static page. */

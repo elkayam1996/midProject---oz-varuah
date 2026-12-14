@@ -116,7 +116,7 @@
   }
 
   globalThis.ozPageCapture = { observeScreen, observeScreenTargets, requireScreenBinding, waitForScreenViewport,
-    checkScreenView: viewId => screen?.checkView(viewId),
+    checkScreenView: (viewId, claims) => screen?.checkView(viewId, claims),
     screenCaptureSafety: viewId => screen?.captureSafety(viewId),
     screenDetailContext: viewId => screen?.detailContext(viewId),
     beginScreenCapture: viewId => screen?.beginPixelCapture(viewId),
