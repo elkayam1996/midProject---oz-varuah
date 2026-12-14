@@ -42,6 +42,8 @@ test("every set and size keeps large text, a thick outline and no movement", () 
       const outline = /\.oz-ring\s*\{[^}]*?\sborder:\s*([^;]+)/.exec(css);
       assert.ok(outline && pixels(outline[1], factor) >= 4, `${name}: outline`);
       assert.doesNotMatch(css, /transition|animation|@keyframes/, `${name}: nothing moves`);
+      // Without !important, a page rule such as div:empty { display: none } hides the whole helper.
+      assert.match(css, /:host\s*\{\s*all:\s*initial\s*!important;/, `${name}: page rules cannot hide the help`);
     }
   }
   assert.throws(() => style.css({ set: "pink", step: "standard" }), RangeError);

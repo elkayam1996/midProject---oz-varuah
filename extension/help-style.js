@@ -41,7 +41,7 @@
       ? "color: var(--oz-text); text-decoration: underline 3px; text-underline-offset: 4px;"
       : "color: var(--oz-accent);";
     // In .oz-ring the last shadow dims the rest of the page. .oz-card::before is the pointer joining the card to the item.
-    return `:host { all: initial; }
+    return `:host { all: initial !important; }
 .oz { --oz-surface: ${colours.surface}; --oz-text: ${colours.text}; --oz-accent: ${colours.accent}; --oz-keyline: ${colours.keyline}; --oz-dim: ${colours.dim}; --oz-step: ${pick(steps, step, "size step")};
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", sans-serif; }
 .oz-ring { position: fixed; box-sizing: border-box; pointer-events: none;
