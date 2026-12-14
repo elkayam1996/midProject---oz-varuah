@@ -5,7 +5,7 @@ from decimal import Decimal
 from hashlib import sha256
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import (
     AnyHttpUrl,
@@ -14,7 +14,6 @@ from pydantic import (
     Field,
     StringConstraints,
     TypeAdapter,
-    field_validator,
     model_validator,
 )
 
@@ -74,29 +73,6 @@ class Instruction(Contract):
     scope: Scope
 
 
-class Asset(Contract):
-    """Carry one captured stylesheet or script with its associated URL."""
-
-    url: str
-    text: str
-
-
-class PageSnapshot(Contract):
-    """Carry the complete HTML, CSS and required JavaScript of the current page."""
-
-    url: str
-    html: NonEmptyText
-    css: list[Asset]
-    javascript: list[Asset]
-
-    @field_validator("url")
-    @classmethod
-    def check_url(cls, url: str) -> str:
-        """Check the page URL without changing its original text."""
-        page_origin(url)
-        return url
-
-
 class TextScale(Contract):
     """Describe the reviewed operation and exact browser-issued targets for a measured preview."""
 
@@ -152,26 +128,6 @@ class Action(Contract):
     selector: NonEmptyText
 
 
-class AgentRequest(Contract):
-    """Carry a user request, its original snapshot and optional revision context."""
-
-    request_id: UUID = Field(default_factory=uuid4)
-    session_id: UUID = Field(default_factory=uuid4)
-    page_version: NonEmptyText = Field(default_factory=lambda: f"{uuid4()}:0")
-    snapshot: PageSnapshot
-    instructions: list[Instruction]
-    text: NonEmptyText
-    previous: Adaptation | None = None
-    feedback: NonEmptyText | None = None
-
-    @model_validator(mode="after")
-    def check_feedback(self) -> Self:
-        """Require a prior adaptation when feedback is supplied."""
-        if self.feedback is not None and self.previous is None:
-            raise ValueError("Feedback requires a previous adaptation.")
-        return self
-
-
 class RequestIdentity(Contract):
     """Correlate backend messages with the original request and observation."""
 
@@ -195,33 +151,3 @@ class AgentResponse(RequestIdentity):
         if results != [self.kind]:
             raise ValueError("The result must match its kind.")
         return self
-
-
-class ValidationRequest(Contract):
-    """Carry the original request and the current adaptation attempt."""
-
-    request: AgentRequest
-    adaptation: Adaptation
-    attempt: Attempt
-
-
-class CheckResult(Contract):
-    """Carry a pass or fail decision with findings when a check fails."""
-
-    passed: bool
-    findings: list[NonEmptyText]
-
-    @model_validator(mode="after")
-    def check_findings(self) -> Self:
-        """Reject a pass with findings or a failure without findings."""
-        if self.passed == bool(self.findings):
-            raise ValueError("Only a failed check report contains findings.")
-        return self
-
-
-class CheckReport(CheckResult):
-    """Bind a check result to one adaptation attempt."""
-
-    request_id: UUID
-    version: Version
-    attempt: Attempt

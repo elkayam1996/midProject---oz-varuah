@@ -7,7 +7,7 @@ import httpx
 from pydantic import ValidationError
 
 from services.common.context_contracts import ContextRequest, ResolveTarget, ScopedCheckReport, ScopedValidationRequest
-from services.common.contracts import CheckReport, Contract, NonEmptyText, ValidationRequest
+from services.common.contracts import Contract, NonEmptyText
 from services.common.errors import ServiceError
 from services.common.settings import VALIDATION_TIMEOUT
 
@@ -87,23 +87,6 @@ def _invalid_response() -> ServiceError:
         502, "INVALID_VALIDATION_RESPONSE", "The Validation service returned an unexpected response.",
         "Check the Validation service and retry.",
     )
-
-
-async def validate_adaptation(base_url: str, proposal: ValidationRequest) -> CheckReport:
-    """Send a legacy proposal and verify the report matches the request, version and attempt."""
-    request_id = proposal.request.request_id
-    body = await _post_validation(
-        base_url, "validate", proposal.model_dump_json(exclude_none=True).encode("utf-8"), request_id,
-    )
-    try:
-        report = CheckReport.model_validate_json(body)
-    except ValidationError:
-        raise _invalid_response() from None
-    if (report.request_id, report.version, report.attempt) != (
-        request_id, proposal.adaptation.version, proposal.attempt,
-    ):
-        raise _invalid_response()
-    return report
 
 
 async def validate_scoped_adaptation(base_url: str, proposal: ScopedValidationRequest) -> ScopedCheckReport:

@@ -7,11 +7,9 @@ from uuid import UUID
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from services.agent.agent_workflow import workflow
 from services.agent.context_workflow import InspectionWorkflow
 from services.agent.validation_client import validation_is_healthy, validation_supports_inspection
 from services.common.context_contracts import ClarificationAnswerRequest, ContinueInspectionRequest, InspectionReply, StartInspectionRequest, ScreenTargetsRequest, EffectReceiptRequest
-from services.common.contracts import AgentRequest, AgentResponse
 from services.common.errors import (
     ServiceError, error_response, read_payload, register_error_handlers,
 )
@@ -55,21 +53,6 @@ async def inspection_capabilities(verified_focus: bool = False) -> JSONResponse:
         "The Validator is unavailable or serves an older inspection contract.",
         "Start or restart the Validation service from the current project and select Send again.",
     )
-
-
-@agent_api.post("/requests", response_model_exclude_none=True)
-async def submit_request(http_request: Request) -> AgentResponse:
-    """Process a bounded request and return its checked adaptation, action or description."""
-    try:
-        async with asyncio.timeout(REQUEST_TIMEOUT):
-            request = await read_payload(http_request, AgentRequest)
-            http_request.state.request_id = request.request_id
-            result = await workflow.ainvoke({"request": request})
-    except TimeoutError:
-        raise ServiceError(
-            504, "REQUEST_TIMEOUT", "The Agent request timed out.", "Retry the request.",
-        ) from None
-    return result["response"]
 
 
 @asynccontextmanager

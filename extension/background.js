@@ -71,7 +71,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const { type, windowId, page, pageVersion, requests } = message;
   let work;
   if (type === "inspect") work = inspect(windowId);
-  else if (type === "capture") work = capture(windowId, page);
   else if (["inspection_overview", "inspection_screen", "inspection_screen_targets", "inspection_screen_detail", "inspection_screen_check", "preview_undo", "preview_status", "text_target_summary", "describe_focus_target"].includes(type)) {
     work = queuePageWork(message);
   }
@@ -233,37 +232,6 @@ async function acquireInspectionCss(sender, version, ids) {
   }
 }
 
-/** Given a CSS token, decode its escapes according to CSS string and identifier syntax. */
-function cssUnescape(value) {
-  return value.replace(/\\(?:([\da-f]{1,6})(?:\r\n|[\t\n\f\r ])?|(\r\n|[\n\r\f])|([\s\S]))/gi,
-    (_match, hex, newline, character) => {
-      if (newline) return "";
-      if (!hex) return character;
-      const point = Number.parseInt(hex, 16);
-      return String.fromCodePoint(point && point <= 0x10ffff
-        && !(point >= 0xd800 && point <= 0xdfff) ? point : 0xfffd);
-    });
-}
-
-/** Given complete CSS source, extract top-level import URLs without following strings or comments. */
-function cssImports(text) {
-  const tokens = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@(?:[\w-]|\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[\s\S]))+|\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[\s\S])|[{}()]/gi;
-  const importSource = /^(?:[\t\n\f\r ]|\/\*[\s\S]*?\*\/)*(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)'|url\((?:[\t\n\f\r ]|\/\*[\s\S]*?\*\/)*(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)'|((?:\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[^\r\n\f])|[^\s"'()\\])+))(?:[\t\n\f\r ]|\/\*[\s\S]*?\*\/)*\))/i;
-  const urls = [];
-  let depth = 0;
-  for (const token of text.matchAll(tokens)) {
-    const value = token[0];
-    if (value === "{" || value === "(") depth++;
-    if (value === "}" || value === ")") depth = Math.max(0, depth - 1);
-    if (depth || value[0] !== "@" || cssUnescape(value).toLowerCase() !== "@import") continue;
-
-    const source = importSource.exec(text.slice(token.index + value.length));
-    if (!source) throw new Error("A stylesheet has an import URL that could not be read. Try another page.");
-    urls.push(cssUnescape(source.slice(1).find((part) => part !== undefined)));
-  }
-  return urls;
-}
-
 /** Fetch and decode a complete permitted stylesheet. */
 async function download(url, signal) {
   try {
@@ -286,96 +254,5 @@ async function download(url, signal) {
   } catch (error) {
     if (signal.aborted) throw new Error("Page resources took too long to load. Try again.");
     throw new Error(`A required resource could not be read from ${url.origin}. Open a page whose resources load without signing in or redirecting, then try again.`);
-  }
-}
-
-/** Given CSS and its captured applicability, include both as text in the existing asset schema. */
-function stylesheetText(text, asset) {
-  if (!asset.disabled && !asset.media) return text;
-  const state = [
-    asset.disabled ? "This stylesheet is disabled." : "",
-    asset.media ? `Media query ${JSON.stringify(asset.media).replaceAll("*/", "* /")}.` : "",
-  ].filter(Boolean).join(" ");
-  return `${text}\n/* ${state} */`;
-}
-
-/** Given copied HTML and CSS references, collect complete stylesheets or list missing hosts. */
-async function collect(raw, signal) {
-  const pageUrl = httpUrl(raw.url);
-  const snapshot = { url: pageUrl.href, html: raw.html, css: [], javascript: [] };
-  const missing = new Map();
-  const seen = new Set();
-  for (const asset of raw.css) {
-    if (asset.linked) {
-      const url = httpUrl(asset.url);
-      url.hash = "";
-      seen.add(url.href);
-    }
-  }
-  /** Given a stylesheet, add its source and follow any unseen imports. */
-  async function add(asset) {
-    const url = httpUrl(asset.url);
-    const isLinked = asset.text === undefined;
-    if (isLinked) {
-      url.hash = "";
-      if (seen.has(url.href)) return;
-      seen.add(url.href);
-
-      // A site's assets must not borrow the Agent's built-in loopback host permission.
-      if (url.origin === AGENT_ORIGIN
-        || (url.protocol === "http:" && url.hostname === "127.0.0.1" && url.origin !== pageUrl.origin)) {
-        throw new Error("A page resource uses a protected local address. Open a page with resources from its own site or a public host.");
-      }
-      const pattern = hostPattern(url);
-      if (!await chrome.permissions.contains({ origins: [pattern] })) {
-        missing.set(url.origin, pattern);
-        return;
-      }
-    }
-
-    const text = isLinked ? await download(url, signal) : asset.text;
-    snapshot.css.push({ url: url.href, text: stylesheetText(text, asset) });
-
-    if (!asset.importsCaptured) {
-      for (const href of cssImports(text)) {
-        await add({ url: new URL(href, url).href });
-      }
-    }
-  }
-
-  for (const asset of raw.css) await add(asset);
-  if (missing.size) {
-    return { missingOrigins: [...missing.keys()], patterns: [...new Set(missing.values())] };
-  }
-  return { snapshot };
-}
-
-/** Given the original page, capture that document, recheck it after asset reads and return the snapshot. */
-async function capture(windowId, expected) {
-  const page = await inspect(windowId);
-  if (!samePage(expected, page) || !page.chromeDocumentId) throw new Error(changed);
-
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] },
-    world: "ISOLATED",
-    func: () => globalThis.ozPageCapture.capture(),
-  }).catch(() => { throw new Error(changed); });
-
-  const raw = injection?.result;
-  if (raw?.error) return { error: raw.error };
-  if (injection?.documentId !== page.chromeDocumentId || raw?.documentId !== page.documentId || raw.url !== page.url) {
-    throw new Error(changed);
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), CAPTURE_TIMEOUT);
-  try {
-    const collected = await collect(raw, controller.signal);
-    const id = await sessionId();
-    const latest = await inspect(windowId);
-    if (!samePage(expected, latest)) throw new Error(changed);
-    return { ...collected, sessionId: id, pageVersion: raw.pageVersion };
-  } finally {
-    clearTimeout(timeout);
   }
 }

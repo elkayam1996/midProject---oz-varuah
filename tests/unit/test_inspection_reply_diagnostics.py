@@ -2,7 +2,6 @@
 
 from collections import deque
 import json
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -12,13 +11,12 @@ from httpx import ASGITransport, AsyncClient
 from services.agent import agent_api, agent_workflow, context_workflow
 from services.agent.context_workflow import InspectionWorkflow
 from services.agent.prompts import (
-    AGENT_PROMPT, PROGRAMMER_PROMPT, SCOPED_DESCRIPTION_PROMPT, SCOPED_PROGRAMMER_PROMPT, SCOPE_PROMPT,
+    SCOPED_DESCRIPTION_PROMPT, SCOPED_PROGRAMMER_PROMPT, SCOPE_PROMPT,
     SCOPE_REFINEMENT_PROMPT,
 )
 from services.common.context_contracts import InspectHtml, InspectStyles, ListRegions
 from services.common.settings import BEDROCK_MODELS
 from services.validation import validation_api
-from services.validation.prompts import REVIEWER_PROMPT
 from test_context_workflow import ARTICLE, OBSERVATION, SIDEBAR, listing, markup, plan, start, styles
 
 
@@ -26,11 +24,10 @@ DIAGNOSTIC_LOGGER = "services.common.bedrock_client"
 START_PATH = "/inspection-requests"
 HAIKU = "us.anthropic.claude-haiku-5-5"
 SONNET = "us.anthropic.claude-sonnet-5-5"
-LEGACY_EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "adaptation_request.json"
 
 
 class StructuredOutputSchemaTests(unittest.TestCase):
-    """Check the eight provider schemas used by the current workflows."""
+    """Check five provider schemas used by the current workflows."""
 
     def assert_closed_schema(self, schema):
         """Check each schema node and count the optional properties Bedrock must compile."""
@@ -60,7 +57,6 @@ class StructuredOutputSchemaTests(unittest.TestCase):
             (context_workflow._DIRECT_OUTPUT_SCHEMAS["action"], [("kind", "action"), ("status", "needs_clarification")]),
             (context_workflow._DIRECT_OUTPUT_SCHEMAS["description"],
              [("kind", "description"), ("status", "needs_clarification")]),
-            (agent_workflow._ROUTE_OUTPUT_SCHEMA, [("kind", "adaptation"), ("kind", "action"), ("kind", "description")]),
         )
         for output_schema, expected_decisions in cases:
             with self.subTest(decisions=expected_decisions):
@@ -71,15 +67,6 @@ class StructuredOutputSchemaTests(unittest.TestCase):
                     key, field = next(iter(branch["properties"].items()))
                     decisions.append((key, field["const"]))
                 self.assertEqual(decisions, expected_decisions)
-
-        for output_schema, expected_fields in (
-            (agent_workflow._GENERATED_CODE_OUTPUT_SCHEMA, ["code", "required_selectors"]),
-            (validation_api._CHECK_OUTPUT_SCHEMA, ["passed", "findings"]),
-        ):
-            with self.subTest(fields=expected_fields):
-                schema = json.loads(output_schema)
-                self.assertEqual(self.assert_closed_schema(schema), 0)
-                self.assertEqual(list(schema["properties"]), expected_fields)
 
     def test_scope_schema_includes_adaptation_target_selector(self):
         """Allow the Agent to issue a group selector in its structured plan."""
@@ -371,28 +358,6 @@ class InspectionReplyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(private_reference, logs.output[0])
         self.assertNotIn(private_reference, final.text)
         self.assertEqual(self.model_schemas, [context_workflow._SCOPE_OUTPUT_SCHEMA, agent_workflow._PROGRAMMER_OUTPUT_SCHEMA])
-        self.assertFalse(self.script)
-
-    async def test_legacy_adaptation_constrains_the_route_generation_and_review(self):
-        """Run both legacy HTTP endpoints with three distinct SDK output schemas."""
-        request = json.loads(LEGACY_EXAMPLE.read_text())
-        code = "async function applyAdaptation(context) { context.setStyle(document.querySelector('#hours'), 'fontSize', '28px'); }"
-        self.script.extend([
-            ("agent", AGENT_PROMPT, True, '{"kind":"adaptation"}', "end_turn"),
-            ("programmer", PROGRAMMER_PROMPT, True,
-             json.dumps({"code": code, "required_selectors": ["#hours"]}), "end_turn"),
-            ("reviewer", REVIEWER_PROMPT, True, '{"passed":true,"findings":[]}', "end_turn"),
-        ])
-        transport = ASGITransport(app=validation_api.validation_api)
-        with patch("services.agent.validation_client.httpx.AsyncClient",
-                   side_effect=lambda **options: AsyncClient(transport=transport, **options)):
-            response = await self.client.post("/requests", json=request)
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["adaptation"]["code"], code)
-        self.assertEqual(self.model_schemas, [
-            agent_workflow._ROUTE_OUTPUT_SCHEMA, agent_workflow._GENERATED_CODE_OUTPUT_SCHEMA,
-            validation_api._CHECK_OUTPUT_SCHEMA,
-        ])
         self.assertFalse(self.script)
 
     async def test_direct_description_stopped_at_output_limit_is_rejected(self):

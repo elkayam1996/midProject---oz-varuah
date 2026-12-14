@@ -9,17 +9,15 @@ from services.common.bedrock_client import InvalidModelOutput, complete, structu
 from services.common.context_contracts import (
     CheckExecutionError, ReviewerOutcome, ReviewerRevision, ReviewerCoverageMismatch, ScopedCheckReport, ScopedValidationRequest,
 )
-from services.common.contracts import CheckReport, CheckResult, ValidationRequest
 from services.common.errors import ServiceError, read_payload, register_error_handlers
 from services.common.telemetry import request_trace, span
 from services.common.settings import INSPECTION_CAPABILITIES
-from services.validation.checks import scoped_static_result, static_findings
-from services.validation.prompts import REVIEWER_PROMPT, SCOPED_REVIEWER_PROMPT
+from services.validation.checks import scoped_static_result
+from services.validation.prompts import SCOPED_REVIEWER_PROMPT
 
 validation_api = FastAPI()
 register_error_handlers(validation_api)
 reviewer_outcome = TypeAdapter(ReviewerOutcome)
-_CHECK_OUTPUT_SCHEMA = structured_output_schema(TypeAdapter(CheckResult))
 _REVIEWER_OUTPUT_SCHEMA = structured_output_schema(reviewer_outcome, omit_fields={"cursor"})
 
 
@@ -33,34 +31,6 @@ async def health() -> dict[str, str]:
 async def inspection_capabilities() -> dict[str, str | bool]:
     """Report which inspection and validation contracts this process serves."""
     return INSPECTION_CAPABILITIES
-
-
-async def review(proposal: ValidationRequest) -> CheckResult:
-    """Send the original request and proposal to the Reviewer and parse its verdict."""
-    result = await complete(
-        "reviewer", REVIEWER_PROMPT, proposal.model_dump_json(exclude_none=True), output_schema=_CHECK_OUTPUT_SCHEMA,
-    )
-    try:
-        return CheckResult.model_validate_json(result)
-    except ValidationError:
-        raise InvalidModelOutput("reviewer") from None
-
-
-@validation_api.post("/validate")
-async def validate(http_request: Request) -> CheckReport:
-    """Check one submitted proposal in parallel and return its combined findings."""
-    proposal = await read_payload(http_request, ValidationRequest)
-    http_request.state.request_id = proposal.request.request_id
-    static, reviewer = await asyncio.gather(
-        asyncio.to_thread(static_findings, proposal), review(proposal)
-    )
-    return CheckReport(
-        request_id=proposal.request.request_id,
-        version=proposal.adaptation.version,
-        attempt=proposal.attempt,
-        passed=not static and reviewer.passed,
-        findings=static + reviewer.findings,
-    )
 
 
 async def review_scoped(proposal: ScopedValidationRequest) -> ReviewerOutcome:

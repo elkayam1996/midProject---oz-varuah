@@ -43,25 +43,6 @@ If Validation is unreachable, times out or returns an unexpected status or body,
 
 To use a different Validation address, set `VALIDATION_BASE_URL` in the Agent terminal before starting it. The default is `http://127.0.0.1:8004`, as shown in `.env.example`.
 
-## Try an accessibility request
-
-Use the [example request](examples/adaptation_request.json) to send a synthetic library page and ask for larger opening-hours text.
-
-```sh
-curl -i --max-time 250 -H 'Content-Type: application/json' \
-  --data-binary @examples/adaptation_request.json http://127.0.0.1:8005/requests
-```
-
-An HTTP 200 response includes the request, session and page version and exactly one result.
-
-- `adaptation` contains checked JavaScript, its origin, its SHA-256 version and the original-page selectors it requires. Both the static checks and the Reviewer must pass. The Programmer can make two corrections after the initial attempt.
-- `action` contains a `click` or `focus` action and a selector. The browser is responsible for checking the live target and executing the action.
-- `description` contains a description grounded in the supplied page. Ask “Describe this page” in the example's `text` field to try this route.
-
-Edit the example's `text`, HTML and captured assets to try other requests. This endpoint reads a full snapshot with each request. The extension sends locally redacted full-page overview and viewport images with a hierarchical map first, then reads code/styles and optional detail images for selected original regions. Both APIs validate their JSON message formats, and the backend parses generated JavaScript without executing it.
-
-Errors include a code, a message, a request ID and a next action. Invalid JSON or message fields return HTTP 422. A missing Bedrock key returns HTTP 503. An exhausted adaptation round returns HTTP 422 with `ATTEMPT_LIMIT`. A timed-out service or model call returns HTTP 504.
-
 ## Load the Chrome extension and preview a result
 
 Use Chrome 135 or newer. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select this project's `extension` directory. On Chrome 138 or newer, open the extension's **Details** and enable **Allow user scripts**. On Chrome 135–137, Developer mode supplies that access. Reload the extension after changing its files or access settings. [Chrome userScripts setup](https://developer.chrome.com/docs/extensions/reference/api/userScripts)

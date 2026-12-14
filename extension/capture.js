@@ -1,11 +1,11 @@
-// Runs the top-document maps in Chrome's isolated world, retaining the legacy snapshot facade.
+// Runs the page maps in Chrome's isolated world and exposes them to the extension worker.
 (() => {
   if (globalThis.ozPageCapture) return globalThis.ozPageCapture.identity();
 
   const cssIndex = globalThis.ozCssMap.buildCssMap(document,
     globalThis.chrome?.runtime?.id ? requestRestrictedStyles : null);
   const index = globalThis.ozDomMap.buildDomMap(document, cssIndex.overview);
-  const { current, overview, copyMarkup, cssRules } = index;
+  const { current, overview } = index;
   const screen = globalThis.ozVisibleMap?.buildVisibleMap(document, index);
   let screenInspectionVersion;
 
@@ -105,65 +105,6 @@
     return sources ? { url: document.URL, sources } : null;
   }
 
-  /** Write the live sheet's applicability onto its cloned style or link element. */
-  function copyStylesheetState(sheet, copy) {
-    const media = sheet.disabled ? "not all" : sheet.media.mediaText;
-    if (media !== (copy.getAttribute("media") ?? "")) copy.setAttribute("media", media);
-    if (!sheet.disabled && copy.localName === "link") copy.removeAttribute("disabled");
-  }
-
-  /** Given a stylesheet and base URL, return its active rules and reachable imported sheets. */
-  function captureStylesheet(sheet, url, linked, ancestors = new Set()) {
-    if (ancestors.has(url)) return [];
-    const source = { url, disabled: sheet?.disabled, media: sheet?.media.mediaText };
-    const rules = cssRules(sheet);
-    if (!rules) return [source];
-
-    source.text = rules.map((rule) => rule.cssText).join("\n");
-    source.importsCaptured = true;
-    source.linked = linked;
-    const visited = linked ? new Set([...ancestors, url]) : ancestors;
-    const imports = rules.filter((rule) => rule.type === CSSRule.IMPORT_RULE);
-    return [source, ...imports.flatMap((rule) => {
-      const href = rule.styleSheet?.href || new URL(rule.href, url).href;
-      return captureStylesheet(rule.styleSheet, href, true, visited);
-    })];
-  }
-
-  /** Given the current page, return its copied markup and inline or linked stylesheets. */
-  function capture() {
-    const page = current();
-    if (!document.documentElement || document.contentType !== "text/html") {
-      return { error: "This page is not an HTML document. Open an HTML page and try again." };
-    }
-    const clone = copyMarkup(document.documentElement);
-
-    const css = [];
-    const styles = "style, link[rel~='stylesheet' i]";
-    const copies = clone.querySelectorAll(styles);
-    for (const [index, element] of document.querySelectorAll(styles).entries()) {
-      if (element.sheet) copyStylesheetState(element.sheet, copies[index]);
-      if (element.localName === "link") {
-        css.push(...captureStylesheet(element.sheet, element.sheet?.href || element.href, true));
-      } else if (!element.type || element.type.toLowerCase() === "text/css") {
-        if (element.sheet) {
-          css.push(...captureStylesheet(element.sheet, element.baseURI, false));
-        } else {
-          css.push({ url: element.baseURI, text: element.textContent });
-        }
-      }
-    }
-    for (const sheet of document.adoptedStyleSheets) {
-      css.push(...captureStylesheet(sheet, document.baseURI, false));
-    }
-
-    const serializer = new XMLSerializer();
-    const html = Array.from(document.childNodes, (node) => node === document.documentElement
-      ? clone.outerHTML
-      : serializer.serializeToString(node)).join("");
-    return { ...page, html, css };
-  }
-
   /** Compare a received binding with the browser-owned original before validating its live nodes. */
   function requireScreenBinding(binding,allowLayoutChange=true,requireExposure=false) {
     const current=screen?.revalidate(binding?.binding_id,allowLayoutChange,requireExposure);
@@ -180,7 +121,7 @@
     screenDetailContext: viewId => screen?.detailContext(viewId),
     beginScreenCapture: viewId => screen?.beginPixelCapture(viewId),
     endScreenCapture: viewId => screen?.endPixelCapture(viewId),
-    revalidateScreenTargets: bindingId => screen?.revalidate(bindingId), current, capture, overview, inspect, stylesheetSources, identity, observeInspection,
+    revalidateScreenTargets: bindingId => screen?.revalidate(bindingId), current, overview, inspect, stylesheetSources, identity, observeInspection,
     bindTextScaleTargets: index.bindTextScaleTargets, describeInspectedFocusTarget: index.describeInspectedFocusTarget,
     focusInspectedTarget: index.focusInspectedTarget, verifyInspectedFocusTarget: index.verifyInspectedFocusTarget,
     readInspectedText: index.readInspectedText };

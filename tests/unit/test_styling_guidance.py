@@ -1,17 +1,14 @@
 """Check styling instructions at the model boundary using scripted Bedrock replies."""
 
 import json
-from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from httpx import ASGITransport, AsyncClient
-
-from services.agent.agent_workflow import generate_scoped, workflow as legacy_workflow
+from services.agent.agent_workflow import generate_scoped
 from services.agent.context_workflow import InspectionWorkflow
 from services.common.context_contracts import InspectHtml, TargetEvidence
-from services.common.contracts import AgentRequest, code_version
-from services.validation.validation_api import review_scoped, validation_api
+from services.common.contracts import code_version
+from services.validation.validation_api import review_scoped
 from tests.unit.test_context_workflow import ARTICLE, coverage, markup, plan, respond, result, start
 from tests.unit.test_general_adaptations import validation_request
 from tests.unit.test_screen_contracts import selection
@@ -19,7 +16,6 @@ from tests.unit.test_screen_workflow import request as screen_request, response 
 
 
 GUIDE_HEADING = "Styling guidance for adaptations only"
-LEGACY_REQUEST = Path(__file__).resolve().parents[2] / "examples" / "adaptation_request.json"
 
 
 class StylingGuidanceTests(unittest.IsolatedAsyncioTestCase):
@@ -40,21 +36,6 @@ class StylingGuidanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(provider.call_count, len(expected_counts))
         for call, count in zip(provider.call_args_list, expected_counts, strict=True):
             self.assertEqual(call.kwargs["system"][0]["text"].count(GUIDE_HEADING), count)
-
-    async def test_legacy_adaptation_dispatches_guide_to_all_three_roles(self):
-        """Exercise legacy routing, generation and the Validation HTTP handoff."""
-        code = "async function applyAdaptation(context) { context.setStyle('#hours', 'font-size', '28px'); }"
-        provider = self.scripted_provider(
-            {"kind": "adaptation"}, {"code": code, "required_selectors": ["#hours"]},
-            {"passed": True, "findings": []},
-        )
-        request = AgentRequest.model_validate_json(LEGACY_REQUEST.read_text())
-        transport = ASGITransport(app=validation_api)
-        with patch("services.agent.validation_client.httpx.AsyncClient",
-                   side_effect=lambda **options: AsyncClient(transport=transport, **options)):
-            state = await legacy_workflow.ainvoke({"request": request})
-        self.assertEqual(state["response"].adaptation.code, code)
-        self.assert_guide_delivery(provider, 1, 1, 1)
 
     async def test_scope_refinement_receives_one_copy_after_inspection(self):
         """Let inspected markup expose an unassigned region and trigger refinement."""

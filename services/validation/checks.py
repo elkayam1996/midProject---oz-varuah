@@ -5,14 +5,11 @@ import os
 import subprocess
 from pathlib import Path
 
-from bs4 import BeautifulSoup
-from soupsieve import SelectorSyntaxError
-
 from services.common.context_contracts import (
     CheckContextUnavailable, ContextRequest, InspectionResult, ResolveTarget, ReviewerPass, ReviewerRevision,
     ScopedValidationRequest, StaticOutcome, TargetEvidence, target_query_complete,
 )
-from services.common.contracts import Adaptation, TextScale, ValidationRequest, adaptation_version, page_origin
+from services.common.contracts import Adaptation, TextScale, adaptation_version, page_origin
 from services.common.errors import ServiceError
 
 PARSER_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check_javascript.mjs"
@@ -54,24 +51,6 @@ def _code_findings(adaptation: Adaptation, url: str) -> list[str]:
     if adaptation.version != adaptation_version(adaptation.code, adaptation.origin, adaptation.required_selectors, scale):
         findings.append("The adaptation version must match the SHA-256 hash of the reviewed artifact.")
     findings.extend(_javascript_findings(adaptation.code, scale))
-    return findings
-
-
-def static_findings(proposal: ValidationRequest) -> list[str]:
-    """Check a legacy proposal against its original full snapshot."""
-    adaptation = proposal.adaptation
-    snapshot = proposal.request.snapshot
-    findings = _code_findings(adaptation, snapshot.url)
-    if adaptation.text_scale is not None:
-        findings.append("Measured text scaling requires verified browser targets from scoped inspection.")
-    if adaptation.required_selectors:
-        page = BeautifulSoup(snapshot.html, "html.parser")
-        for selector in adaptation.required_selectors:
-            try:
-                if page.select_one(selector) is None:
-                    findings.append(f"Required selector {selector!r} matches no element in the original HTML.")
-            except (SelectorSyntaxError, NotImplementedError):
-                findings.append(f"Required selector {selector!r} is invalid or unsupported.")
     return findings
 
 
