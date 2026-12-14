@@ -67,7 +67,7 @@ test('the spotlight is drawn above an open dialog, refuses a target the dialog b
   assert.deepEqual(result, { blocked: 'BLOCKING_DIALOG', inDialog: [true, false], top: true, under: [true, true] });
 });
 
-test('the outline follows the target on scroll, and Escape, a press on the page, or removing the target clears it',native,async()=>{
+test('the outline follows the target on scroll, and Escape, a press on the page, or hiding or removing the target clears it',native,async()=>{
   const result=await inPage(`
     document.body.innerHTML = '<div style="height:900px"></div><button id="go">Continue</button><div style="height:3000px"></div>';
     const button = document.querySelector('#go');
@@ -78,10 +78,14 @@ test('the outline follows the target on scroll, and Escape, a press on the page,
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); const afterEscape = ozSpotlight.status().shown;
     show(); const press = new PointerEvent('pointerdown', { bubbles: true, cancelable: true }); button.dispatchEvent(press);
     const afterPress = ozSpotlight.status().shown, prevented = press.defaultPrevented;
-    show(); button.remove(); // no event: the highlight must notice this by itself
-    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-    return { follows, afterEscape, afterPress, prevented, afterRemoval: ozSpotlight.status().shown, left: overlay() };`);
-  assert.deepEqual(result, { follows: true, afterEscape: false, afterPress: false, prevented: false, afterRemoval: false, left: false });
+    const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    show(); button.style.display = 'none'; // no event: the highlight must notice this by itself
+    await frames(); const afterHiding = [ozSpotlight.status().shown, overlay()]; button.style.display = '';
+    show(); button.remove(); // no event here either
+    await frames();
+    return { follows, afterEscape, afterPress, prevented, afterHiding, afterRemoval: ozSpotlight.status().shown, left: overlay() };`);
+  assert.deepEqual(result, { follows: true, afterEscape: false, afterPress: false, prevented: false, afterHiding: [false, false],
+    afterRemoval: false, left: false });
 });
 
 test('a long Hebrew name stays inside the window and beside the target',native,async()=>{

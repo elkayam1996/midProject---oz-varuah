@@ -37,6 +37,16 @@
   }
 
   /**
+   * Input: the found element and the rectangle it is drawn in.
+   * Work: see whether the page no longer shows it: it left the document, takes no room (display: none, a closed
+   * dialog), or is invisible.
+   * Output: true when there is nothing to outline.
+   */
+  function hidden(node, rect) {
+    return !node.isConnected || (!rect.width && !rect.height) || getComputedStyle(node).visibility === 'hidden';
+  }
+
+  /**
    * Input: the found element and the window's height.
    * Work: see whether it, or a box around it, holds its place in the window while the page scrolls: a fixed box, or a
    * sticky box that is now at its sticking distance. A fixed box inside a transformed one scrolls with the page, and
@@ -79,15 +89,15 @@
    * Input: {bindingId, label, kind}: the binding of the one found element, its name, and optionally a short word for
    * what it is.
    * Work: replace any earlier highlight, scroll the element into the window, and draw the outline and the name card
-   * over the page until Escape, a press on the page, or the element's removal. The highlight stays on the element
-   * when the page moves it.
+   * over the page until Escape, a press on the page, or the page hiding or removing the element. The highlight stays
+   * on the element when the page moves it.
    * Output: the receipt {shown, element_id, scrolled, covered, enlarged, position, ring, card, label}; throws
-   * TARGET_CHANGED when the binding no longer names one element.
+   * TARGET_CHANGED, drawing nothing, when the binding no longer names one element that the page shows.
    */
   function show({ bindingId, label, kind }) {
     clear();
     const targets = globalThis.ozPageCapture.screenTargetNodes(bindingId);
-    if (targets.length !== 1) {
+    if (targets.length !== 1 || hidden(targets[0].node, drawnRect(targets[0].node))) {
       throw Object.assign(new Error('The highlighted item changed. Send the request again.'), { code: 'TARGET_CHANGED' });
     }
     const [{ element_id, node }] = targets;
@@ -134,12 +144,12 @@
     /**
      * Input: none; reads the element's current rectangle.
      * Work: put the outline around the element and the card below it, or above it when there is no room below,
-     * with the pointer at the element's centre. Removes the highlight if the element left the document.
+     * with the pointer at the element's centre. Removes the highlight if the page no longer shows the element.
      * Output: none; updates the receipt's ring and card.
      */
     function place() {
-      if (!node.isConnected) { clear(); return; }
       const target = drawnRect(node), view = windowSize();
+      if (hidden(node, target)) { clear(); return; }
       drawn = target;
       const { grow, cardGap, windowGap, pointerInset, pointerHalf, pointerEnd } = style.metrics(style.defaults.step);
       const x = target.x - grow, y = target.y - grow;
@@ -167,12 +177,12 @@
     /**
      * Input: none.
      * Work: once per frame, place the highlight again if the element moved or changed size without a scroll or
-     * resize (content loading late, a moving banner), or remove it if the element left the document.
+     * resize (content loading late, a moving banner), or remove it if the page no longer shows the element.
      * Output: none; asks for the next frame while the highlight is showing.
      */
     function follow() {
-      const now = node.isConnected && drawnRect(node);
-      if (!now || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
+      const now = drawnRect(node);
+      if (hidden(node, now) || ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side])) place();
       if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
     }
 
