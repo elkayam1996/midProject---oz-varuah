@@ -48,6 +48,7 @@ const undoPreview = document.querySelector("#undo-preview");
 const previewStatus = document.querySelector("#preview-status");
 const focusTarget = document.querySelector("#focus-target");
 const clearHighlight = document.querySelector("#clear-highlight");
+const showAgainButton = document.querySelector("#show-again");
 const readTarget = document.querySelector("#read-target");
 const retryTask = document.querySelector("#retry-task");
 const readingView = document.querySelector("#reading-view");
@@ -91,6 +92,7 @@ let ended = 0; // conversations ended in this panel: an answer still being added
 let entry = { draft: "", message: checking };
 let operation;
 let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
+let showingAgain = false; // a press on "Show it again" is being carried out
 let refreshId = 0;
 let polling = false;
 let lastCheck = 0;
@@ -499,6 +501,10 @@ function render() {
   focusTarget.hidden = !entry.result?.focus;
   clearHighlight.hidden = !entry.result?.locate?.shown;
   clearHighlight.disabled = previewBusy || Boolean(operation);
+  const item = lastFound()?.item;
+  showAgainButton.hidden = !item || item.page.site !== siteOrigin || grantedOrigin !== siteOrigin || clarifying
+    || Boolean(entry.result?.locate?.shown);
+  showAgainButton.disabled = previewBusy || Boolean(operation || choosing) || showingAgain;
   readTarget.hidden = !entry.result?.adaptation?.text_scale;
   retryTask.hidden = !entry.retry || !entry.task;
   readTarget.disabled = retryTask.disabled = previewBusy || Boolean(operation);
@@ -662,11 +668,15 @@ function kindWord(found) {
   return Object.hasOwn(byRole, found.role ?? "") ? byRole[found.role] : byKind[found.kind];
 }
 
-/** Input: a found item {label, kind, role?}. Work: quote its name and add its kind. A right-to-left name is isolated,
- *  so that its own punctuation stays with it inside the English sentence. Output: the text. */
+/** Input: a text from the page. Work: quote it. A right-to-left text is isolated, so that its own punctuation stays
+ *  with it inside the English sentence. Output: the quoted text. */
+function quoted(text) {
+  return `“${/[\u0590-\u08ff]/.test(text) ? `\u2068${text}\u2069` : text}”`;
+}
+
+/** Input: a found item {label, kind, role?}. Work: quote its name and add its kind. Output: the text. */
 function foundName(found) {
-  const label = /[\u0590-\u08ff]/.test(found.label) ? `\u2068${found.label}\u2069` : found.label;
-  return `“${label}” (${kindWord(found).toLowerCase()})`;
+  return `${quoted(found.label)} (${kindWord(found).toLowerCase()})`;
 }
 
 /** Build the sentences that say where the found element is and what state its highlight is in. Input:
@@ -1568,7 +1578,11 @@ async function continueInspection(reply) {
         const kind = entry.result?.clarification ? "question" : reply.status !== "complete" ? "unavailable"
           : { locate: "found", description: "description", adaptation: "change", action: "action" }[reply.kind];
         // run.prompt is the first request, also when this answers a question about it.
-        await remember(run.page, run.prompt, kind);
+        // A found item is described from its line in the list taken for this request, when it is there.
+        const line = reply.kind === "locate"
+          ? run.listing?.sources.findIndex(({ element_id }) => element_id === reply.locate.element_id) : undefined;
+        await remember(run.page, run.prompt, kind,
+          line >= 0 ? ozItemMemory.describe(run.listing.items, line + 1, run.page.url) : undefined);
       }
       if (operation === run) {
         recordPhase(run, "complete");
@@ -1625,6 +1639,14 @@ function quickItem(listing, n) {
     ...(inside ? { location: listing.sources[inside - 1].label } : {}) };
 }
 
+/** Inputs: a list from the page and the ID of the document it should be of. Output: true when the list is of that
+ *  document and has its lines, their sources and the view they came from. */
+function usableList(listing, documentId) {
+  return Boolean(listing && !listing.error && listing.document_id === documentId && textValue(listing.page_version)
+    && textValue(listing.view_id) && Array.isArray(listing.items) && listing.items.length
+    && listing.sources?.length === listing.items.length);
+}
+
 /** Check a quick reply against the request and the number of lines that were sent. Output: true when usable. */
 function validQuickReply(reply, count, run) {
   const line = (n) => Number.isInteger(n) && n >= 1 && n <= count;
@@ -1673,7 +1695,9 @@ async function chooseQuickItem(seen, choice) {
   choosing = asked;
   render();
   try {
-    if (await showQuickItem(seen, choice)) await remember(expected, selected.clarification.original, "found");
+    if (await showQuickItem(seen, choice)) {
+      await remember(expected, selected.clarification.original, "found", choice.item);
+    }
   } catch (error) {
     // A request sent meanwhile keeps the same question as its result, so check for it too.
     if (closed || operation || selected !== entry.result) return;
@@ -1717,9 +1741,8 @@ async function tryQuick(run) {
   if (!ownsPage(run)) return true;
   // The worker's error can be raw code text, so it is not shown: the full request runs and reports what it finds.
   if (listing?.error) return giveUp("list error");
-  if (listing?.document_id !== run.page.documentId || !textValue(listing.page_version) || !textValue(listing.view_id)
-    || !uuid(listing.sessionId) || !Array.isArray(listing.items) || !listing.items.length
-    || listing.sources?.length !== listing.items.length) return giveUp("unusable list");
+  if (!usableList(listing, run.page.documentId) || !uuid(listing.sessionId)) return giveUp("unusable list");
+  run.listing = listing; // a found item is described from its line here, also when the full request finds it
   if (listing.items.length > QUICK_LINES) return giveUp("long list");
   run.identity = { request_id: run.traceId, session_id: listing.sessionId, document_id: listing.document_id,
     page_version: listing.page_version };
@@ -1746,11 +1769,15 @@ async function tryQuick(run) {
   if (reply.status === "found") {
     if (!await requireCurrent(run)) return true;
     recordPhase(run, "page highlight");
-    if (await showQuickItem(listing, quickItem(listing, reply.item))) await remember(run.page, run.prompt, "found");
+    if (await showQuickItem(listing, quickItem(listing, reply.item))) {
+      await remember(run.page, run.prompt, "found", ozItemMemory.describe(listing.items, reply.item, run.page.url));
+    }
     return finish();
   }
   if (run.clarifications.length >= MAX_CLARIFICATION_ANSWERS) return giveUp("questions");
-  const choices = reply.choices.map((n) => quickItem(listing, n));
+  // Each choice keeps its description, for when it is pressed: the list is not kept with the question.
+  const choices = reply.choices.map((n) => ({ ...quickItem(listing, n),
+    item: ozItemMemory.describe(listing.items, n, run.page.url) }));
   // Two buttons that read the same cannot be chosen between; the full request shows where each item is.
   if (new Set(choices.map(({ label, location }) => JSON.stringify([label, location]))).size !== choices.length) {
     return giveUp("same buttons");
@@ -1764,6 +1791,52 @@ async function tryQuick(run) {
   await save();
   if (ownsPage(run)) await remember(run.page, run.prompt, "question");
   return finish();
+}
+
+/** Output: the last turn of the conversation whose answer was a found item, or undefined. */
+function lastFound() {
+  return conversation?.turns.findLast((turn) => turn.answer?.kind === "found");
+}
+
+/** Input: a press on "Show it again", which is about the last found item. Work: take a fresh list of the page and, when
+ *  fixed code is sure which line the item is, highlight it with no request to the service. Otherwise, on the page it was
+ *  found on, ask that turn's question again; on another page, say where it was. A request, another entry or another
+ *  page that comes meanwhile takes over. Output: none. */
+async function showAgain() {
+  if (showAgainButton.hidden || showAgainButton.disabled) return;
+  const turn = lastFound(), expected = page;
+  const { item } = turn;
+  showingAgain = true;
+  // No observation: the page check would take the new list for a newer inspection that replaced this entry's.
+  const asked = entry = { draft: entry.draft, message: "Looking at the page…", pending: true };
+  const overtaken = () => closed || Boolean(operation) || entry !== asked || !samePage(expected, page);
+  try {
+    await save();
+    if (overtaken()) return;
+    // The name goes as the query: on a very large page, what matches it is listed first.
+    const listing = await ask("inspection_items", { page: expected, query: item.name }).catch(() => null);
+    refreshId++; // Ignore a polling check begun before the new observation was recorded.
+    if (overtaken()) return;
+    const n = usableList(listing, expected.documentId) ? ozItemMemory.findAgain(listing.items, item) : null;
+    if (n) {
+      await showQuickItem(listing, quickItem(listing, n));
+    } else if (new URL(expected.url).pathname === item.page.path) {
+      return startInspection(turn.asked);
+    } else {
+      // On another page an answer of the service could be a different item, so it is not asked.
+      const { title } = turn.page;
+      entry = { draft: entry.draft,
+        message: `${quoted(item.name)} was on another page${title ? `: ${quoted(title)}` : ""}.` };
+      await save();
+    }
+  } catch (error) {
+    if (overtaken()) return;
+    entry = { draft: entry.draft, message: error.message, error: true };
+    await save();
+  } finally {
+    showingAgain = false;
+    render();
+  }
 }
 
 /** Emit safe stage timings locally; omit page addresses, selected text and user answers. */
@@ -1986,6 +2059,7 @@ clearHighlight.addEventListener("click", async () => {
   Object.assign(entry, { error: true, message: "I couldn't remove the highlight. Press Escape on the page." });
   await save().catch(console.error);
 });
+showAgainButton.addEventListener("click", () => showAgain().catch(console.error));
 retryTask.addEventListener("click", () => {
   if (!entry.retry || !entry.task || operation || previewBusy) return;
   input.value = entry.task.request;

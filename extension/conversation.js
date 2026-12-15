@@ -76,7 +76,7 @@
     const turns = (record?.turns ?? []).map((turn) => {
       const fields = turn.kind === "page" ? { page_title: turn.page.title }
         : { asked: turn.asked, answer: turn.answer.text, item_name: turn.item?.name, item_type: turn.item?.type,
-          item_section: turn.item?.section, page_title: turn.page.title };
+          item_section: turn.item?.sections?.[0], page_title: turn.page.title };
       const texts = Object.entries(fields).map(([name, value]) => [name, short(value)]).filter(([, text]) => text);
       return { kind: turn.kind, ...Object.fromEntries(texts) };
     });

@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const panelScript = readFileSync(resolve(__dirname, "../../extension/panel.js"), "utf8");
 const voiceScript = readFileSync(resolve(__dirname, "../../extension/voice.js"), "utf8");
 const conversationScript = readFileSync(resolve(__dirname, "../../extension/conversation.js"), "utf8");
+const itemMemoryScript = readFileSync(resolve(__dirname, "../../extension/item-memory.js"), "utf8");
 const loadWorker = require("./load-worker.cjs");
 const { shortList } = require("../../extension/item-list.js");
 const previewPort = require("./preview-port.cjs");
@@ -254,6 +255,7 @@ async function panel({
   });
   vm.runInContext(voiceScript, context);
   vm.runInContext(conversationScript, context);
+  vm.runInContext(itemMemoryScript, context);
   vm.runInContext(panelScript, context);
   if (ready) await waitFor(() => fields.page.textContent === initial.url);
   return { fields, storage, calls, transportCalls, messages, ports, log, context, timers, openedTabs, permissionCalls,
@@ -1557,6 +1559,8 @@ test('a quick question does not come back with buttons once the page was looked 
  assert.equal(app.storage['page:10'].result.clarification.choices,undefined);
 });
 
+/** What a later request says about the found Help link. */
+const helpItem={item_name:'Help',item_type:'link',item_section:'Support'};
 /** A quick panel that reads its list from whichever page is shown. The first request finds the Help link; later ones
  *  are answered with a question. */
 async function conversationPanel(){
@@ -1583,7 +1587,7 @@ test('a follow-up on the next page carries the earlier question, its answer and 
  await askAndRemember(app,'And the other one?');
  const [first,second]=app.calls.map(call=>call.payload);
  assert.equal(first.recent,undefined);
- assert.deepEqual(second.recent,[{kind:'request',asked:'Where is the help page?',answer,page_title:'Page A'},
+ assert.deepEqual(second.recent,[{kind:'request',asked:'Where is the help page?',answer,...helpItem,page_title:'Page A'},
   {kind:'page',page_title:'Page B'}]);
  assert.ok(!JSON.stringify(second.recent).includes('example.test'),'no address is sent');
  assert.equal(app.fields['task-name'].textContent,'Where is the help page?');
@@ -1645,7 +1649,7 @@ test('a move to a site that is not allowed offers Continue here and reads nothin
  assert.equal(app.fields['continue-here'].hidden,true);
  await askAndRemember(app,'And here?');
  assert.deepEqual(app.calls.at(-1).payload.recent,
-  [{kind:'request',asked:'Where is the help page?',answer,page_title:'Page A'},{kind:'page',page_title:'Pay'}]);
+  [{kind:'request',asked:'Where is the help page?',answer,...helpItem,page_title:'Page A'},{kind:'page',page_title:'Pay'}]);
 });
 
 test('saying no keeps the conversation and keeps saying so',async()=>{
@@ -1683,4 +1687,99 @@ test('without a conversation the button offers to allow the site',async()=>{
  assert.equal(app.fields['continue-here'].hidden,false);
  assert.equal(app.fields['continue-here'].textContent,'Allow on this site');
  assert.equal(app.fields['task-line'].hidden,true);
+});
+
+/** The same address in a new document, as after a reload. */
+const reloaded={...initialPage,documentId:'again',chromeDocumentId:'again-chrome',observationVersion:'again:inspection:1'};
+/** The list of another document: its lines and element IDs differ from the first one's. */
+const laterList=(page,names)=>({...quickList(),document_id:page.documentId,page_version:page.observationVersion,
+  items:[{n:1,type:'group',name:'News',inside:null,place:'screen'},{n:2,type:'group',name:'Support',inside:null,place:'screen'},
+    ...names.map((name,index)=>({n:index+3,type:'link',name,inside:2,place:'screen'}))],
+  sources:['News','Support',...names].map((label,index)=>({element_id:`${page.documentId}:${index}`,
+    kind:index<2?'group':'control',role:index<2?null:'link',label}))});
+/** Confirm whichever element of whichever list the panel asks for. */
+const boundAny=({page,pageVersion,viewId,targetIds})=>({regions:[],
+  binding:{document_id:page.documentId,page_version:pageVersion,view_id:viewId,binding_id:`binding-${page.documentId}`,
+    targets:[{element_id:targetIds[0],selector:'#help',owner_region_id:'article'}]},
+  evidence:{document_id:page.documentId,page_version:pageVersion,results:[]}});
+/** Input: the later list's link names and the service's answers; `pressed` makes the first answer a question and
+ *  presses "Help". Output: a panel whose first request on "Page A" found the Help link. */
+async function foundPanel({names,respond=quick({status:'found',item:2}),pressed=false}){
+ // A full capture is only taken after the reload.
+ const screen={...screenFixture,document_id:reloaded.documentId,page_version:reloaded.observationVersion};
+ const app=await quickPanel({initial:{...initialPage,title:'Page A'},screen,screenTargets:boundAny,respond,
+  items:({page})=>page.documentId===initialPage.documentId?quickList():laterList(page,names)});
+ app.edit('Where is the help page?');app.send();
+ if(pressed){
+  await waitFor(()=>app.fields['choice-answers'].children.length===2&&app.fields['cancel-request'].hidden===true);
+  app.fields['choice-answers'].children[0].emit('click');
+ }
+ await waitFor(()=>app.storage['conversation:10']?.turns.some(turn=>turn.answer?.kind==='found')
+  &&app.fields['cancel-request'].hidden===true);
+ assert.equal(app.fields['show-again'].hidden,true,'not offered while the highlight is shown');
+ return app;
+}
+/** Show another document in the tab and wait until the panel offers to show the item again. */
+async function showThen(app,next,type){
+ app.change(next,type);
+ await waitFor(()=>app.fields.status.textContent===''&&app.fields.result.hidden&&app.fields['show-again'].hidden===false);
+}
+
+test('Show it again after a reload highlights the same item without asking the service',async()=>{
+ for(const pressed of [false,true]){
+  const app=await foundPanel({names:['Contact','Help'],pressed,
+   ...(pressed?{respond:quick({status:'ask',question:'Help or Contact?',choices:[2,3]})}:{})});
+  await showThen(app,reloaded,'poll');
+  const before=app.messages.length;
+  app.fields['show-again'].emit('click');
+  await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+  const after=app.messages.slice(before);
+  assert.equal(after.filter(({type})=>type==='inspection_items').length,1);
+  assert.deepEqual(after.filter(({type})=>type==='inspection_screen_targets').map(({targetIds})=>targetIds),[['again:3']]);
+  assert.deepEqual(sentTo(app),['/quick-requests']);
+  assert.match(app.fields['result-text'].textContent,/It is highlighted on the page\.$/);
+  const shown=app.fields['result-text'].textContent;
+  app.change(reloaded,'poll');
+  for(let tick=0;tick<10;tick++)await new Promise(setImmediate);
+  assert.equal(app.fields['result-text'].textContent,shown);
+  assert.equal(app.fields.status.textContent,'I found it.');
+ }
+});
+
+test('Show it again asks the service when the code is not sure, and never picks',async()=>{
+ let app,asks=0,atPost;
+ app=await foundPanel({names:['Help','Help'],respond:request=>{
+  if(++asks===2)atPost=sent(app,'locate_target').length;
+  return quick({status:'found',item:asks===1?2:4})(request);
+ }});
+ await showThen(app,reloaded,'poll');
+ app.fields['show-again'].emit('click');
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ assert.equal(atPost,1,'nothing was highlighted before the service was asked');
+ const body=app.calls[1].payload;
+ assert.equal(body.text,'Where is the help page?');
+ assert.equal(body.recent[0].item_name,'Help');
+ assert.equal(body.recent[0].item_section,'Support');
+});
+
+test('an item that is gone is reported, not replaced',async()=>{
+ let asks=0;
+ const app=await foundPanel({names:['Contact'],respond:request=>{
+  if(request.url.endsWith('/quick-requests'))return quick(++asks===1?{status:'found',item:2}:{status:'missing'})(request);
+  return {...identity(request.payload),protocol_version,status:'context_unavailable',kind:'description',coverage,
+   missing:['No such item.'],recovery:'not_found'};
+ }});
+ await showThen(app,reloaded,'poll');
+ app.fields['show-again'].emit('click');
+ await waitFor(()=>app.fields.status.textContent==="I couldn't find it on this page.");
+ assert.equal(sent(app,'locate_target').length,1,'only the first find highlighted something');
+});
+
+test('on another page the panel says where the item was',async()=>{
+ const app=await foundPanel({names:['Contact']});
+ await showThen(app,{...nextArticle,title:'Page B'},'navigation');
+ app.fields['show-again'].emit('click');
+ await waitFor(()=>app.fields.status.textContent==='“Help” was on another page: “Page A”.');
+ assert.deepEqual(sentTo(app),['/quick-requests']);
+ assert.equal(sent(app,'locate_target').length,1);
 });
