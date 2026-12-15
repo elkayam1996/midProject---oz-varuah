@@ -1352,6 +1352,26 @@ test('a quick question offers the items; choosing one highlights it without aski
  assert.deepEqual(sentTo(app),['/quick-requests']);
 });
 
+test('while a chosen item is being shown the buttons wait and the status says so',async()=>{
+ let answer;
+ const app=await quickPanel({respond:quick({status:'ask',question:'Help or Contact?',choices:[2,3]}),
+  screenTargets:()=>new Promise(resolve=>{answer=resolve;})});
+ app.edit('Where is the support page?');app.send();
+ await waitFor(()=>app.fields['choice-answers'].children.length===2&&app.fields['cancel-request'].hidden===true);
+ const buttons=app.fields['choice-answers'].children;
+ buttons[0].emit('click');
+ await waitFor(()=>answer);
+ assert.equal(app.fields.status.textContent,'Finding it…');
+ assert.deepEqual(buttons.map(button=>button.disabled),[true,true]);
+ buttons[1].emit('click');
+ for(let tick=0;tick<5;tick++)await new Promise(setImmediate);
+ assert.equal(sent(app,'inspection_screen_targets').length,1);
+ // A failure gives the question back.
+ answer({error:'That item changed on the page before I could use it. Send the request again.'});
+ await waitFor(()=>/That item changed/.test(app.fields.status.textContent));
+ assert.deepEqual(buttons.map(button=>button.disabled),[false,false]);
+});
+
 test('a quick answer that cannot be used sends the full request',async()=>{
  const unusable=request=>({error:{code:'INVALID_MODEL_OUTPUT',message:'Bedrock returned an unusable agent response.',
   next_action:'Retry or revise the request.',request_id:request.payload.request_id}});

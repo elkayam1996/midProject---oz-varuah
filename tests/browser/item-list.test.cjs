@@ -25,6 +25,13 @@ test('only named things are listed, with their section and place', () => {
   assert.equal(cut, false);
 });
 
+// The service refuses a whole request that carries one, such as an emoji the page cut in the middle.
+test('half of a two-part character is never in a name', () => {
+  const {items, sources} = shortList([{element_id:'e1', kind:'control', role:'link', label:'Sale \ud83d today',
+    label_complete:true, in_viewport:true, visibility:'visible'}]);
+  assert.ok(items[0].name.isWellFormed() && sources[0].label.isWellFormed());
+});
+
 test('nothing but the five fields of an item leaves the element', () => {
   const {items} = shortList([{element_id:'e1', kind:'control', role:'textbox', label:'Password', label_complete:true,
     in_viewport:true, visibility:'visible', value:'hunter2', rects:[{x:1, y:2, width:3, height:4}]}]);

@@ -75,7 +75,8 @@
 
   /** Inputs: view ID, element IDs, the change's obligations and the intent.
    *  Work: bind the original observed nodes, then collect their implementation evidence. A locate request changes
-   *  nothing, so it only resolves each target.
+   *  nothing, so it only resolves each target and is not checked again here: showing it checks the binding anew
+   *  (checkedTargetNodes).
    *  Output: {binding, regions, evidence, effect_inventory?}. */
   async function observeScreenTargets(viewId, targetIds, obligations=[], intent=null) {
     const binding = screen.bindScreenTargets(viewId, targetIds, true, {intent});
@@ -106,7 +107,7 @@
           }] } };
       }
     }));
-    screen.revalidate(binding.binding_id, true);
+    if (!locate) screen.revalidate(binding.binding_id, true);
     const regions = index.screenRegions(binding.targets.map(target => target.owner_region_id));
     const inventory=!locate&&obligations.length&&globalThis.ozEffectCoverage?.inventory({targets:screen.targetNodes(binding.binding_id),obligations});
     return { binding, regions, evidence: { ...index.observe(), results },
@@ -129,7 +130,14 @@
     return current;
   }
 
-  globalThis.ozPageCapture = { observeScreen, observeItems, observeScreenTargets, requireScreenBinding, waitForScreenViewport,
+  /** Input: a received binding. Work: check it as requireScreenBinding does and hand over its original nodes, so one
+   *  check serves an effect that runs right away, before the page or anything else can act. Output: [{element_id, node}];
+   *  throws as requireScreenBinding does. */
+  function checkedTargetNodes(binding) {
+    return screen.nodesOf(requireScreenBinding(binding));
+  }
+
+  globalThis.ozPageCapture = { observeScreen, observeItems, observeScreenTargets, requireScreenBinding, checkedTargetNodes, waitForScreenViewport,
     checkScreenView: (viewId, lines) => screen?.checkView(viewId, lines),
     screenCaptureSafety: viewId => screen?.captureSafety(viewId),
     screenDetailContext: viewId => screen?.detailContext(viewId),

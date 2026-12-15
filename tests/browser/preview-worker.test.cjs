@@ -65,6 +65,11 @@ function worker() {
           state.bindingChecks.push({binding, allowLayoutChange});
           if (state.bindingError) throw new Error(state.bindingError);
           return binding;
+        },
+          checkedTargetNodes(binding) {
+          state.bindingChecks.push({binding});
+          if (state.bindingError) throw new Error(state.bindingError);
+          return (state.checkedNodes = [{ element_id: "document:help" }]);
         } },
         ozTextScale: { apply: options => { state.scale=options.text_scale;state.version=options.version;return {version:state.version}; } },
         ozSpotlight: { show: options => { state.spotlight = options; return state.receipt ?? { shown: true, element_id: "document:help" }; },
@@ -219,7 +224,9 @@ test("locate_target checks the binding, loads the packaged spotlight and returns
   const receipt = await send("locate_target", { screenBinding, label: "Help", kind: "Link" });
   assert.equal(receipt.shown, true);
   assert.ok(state.injected.includes("help-style.js") && state.injected.includes("spotlight.js"));
-  assert.deepEqual(state.bindingChecks.at(-1), { binding: screenBinding, allowLayoutChange: true });
+  // One check, and the highlight gets exactly the nodes that check handed over.
+  assert.deepEqual(state.bindingChecks, [{ binding: screenBinding }]);
+  assert.equal(state.spotlight.targets, state.checkedNodes);
   assert.equal(state.spotlight.bindingId, "binding");
   assert.equal(state.spotlight.label, "Help");
   assert.equal(state.spotlight.kind, "Link");

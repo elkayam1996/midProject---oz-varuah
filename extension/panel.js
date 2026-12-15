@@ -71,6 +71,7 @@ let grantedOrigin;
 let grantChanges = 0;
 let entry = { draft: "", message: checking };
 let operation;
+let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
 let refreshId = 0;
 let polling = false;
 let lastCheck = 0;
@@ -434,12 +435,15 @@ function render() {
   }
   if (clarifying) input.setAttribute("aria-describedby", "result-text");
   else input.removeAttribute("aria-describedby");
+  // Said while a chosen item is shown. It is not stored: a panel that closes meanwhile restores the question as it was.
+  const finding = choosing === entry;
+  const message = finding ? "Finding it…" : entry.message;
   // Announce the actual question once, while the visible status keeps the short instruction.
-  const announcement = clarifying && !operation && !entry.error ? entry.result.text : "";
+  const announcement = clarifying && !operation && !finding && !entry.error ? entry.result.text : "";
   status.setAttribute("aria-live", announcement ? "off" : "polite");
   if (questionAnnouncement.textContent !== announcement) questionAnnouncement.textContent = announcement;
-  if (status.textContent !== entry.message) status.textContent = entry.message;
-  status.toggleAttribute("data-error", Boolean(entry.error));
+  if (status.textContent !== message) status.textContent = message;
+  status.toggleAttribute("data-error", Boolean(entry.error && !finding));
   renderReply(clarifying);
   preview.hidden = !entry.result?.adaptation;
   preview.disabled = previewBusy || Boolean(operation) || Boolean(activeVersion && activeVersion !== entry.result?.adaptation?.version)
@@ -498,7 +502,7 @@ function renderChoices() {
       } else button.replaceChildren(title);
       const answer = choice.location ? `${choice.label} (${choice.location})` : choice.label;
       button.addEventListener("click", () => {
-        if (operation || previewBusy) return;
+        if (operation || previewBusy || choosing === entry) return;
         if (quick) chooseQuickItem(quick, choice).catch(console.error);
         else startInspection(answer, false, choice.element_id).catch(console.error);
       });
@@ -506,7 +510,7 @@ function renderChoices() {
     }));
   }
   choiceAnswers.hidden = choices.length === 0;
-  for (const button of choiceAnswers.children) button.disabled = Boolean(operation || previewBusy);
+  for (const button of choiceAnswers.children) button.disabled = Boolean(operation || previewBusy || choosing === entry);
 }
 
 /** Store a draft and status in order under the active tab's document identity. */
@@ -1450,9 +1454,12 @@ async function showQuickItem(seen, found) {
 }
 
 /** Input: a quick question's observation and the chosen item. Work: highlight it with no request to the service.
- *  A failure is shown and the question stays, so another choice can be pressed. Output: none. */
+ *  Until that is done the question's buttons wait and the status says the item is being found. A failure is shown and
+ *  the question stays, so another choice can be pressed. Output: none. */
 async function chooseQuickItem(seen, choice) {
-  const selected = entry.result;
+  const selected = entry.result, asked = entry;
+  choosing = asked;
+  render();
   try {
     await showQuickItem(seen, choice);
   } catch (error) {
@@ -1460,6 +1467,10 @@ async function chooseQuickItem(seen, choice) {
     if (closed || operation || selected !== entry.result) return;
     entry = interruptedEntry(entry.draft, error.message, selected);
     await save();
+  } finally {
+    // A choice pressed for a later question meanwhile is left waiting.
+    if (choosing === asked) choosing = undefined;
+    render();
   }
 }
 

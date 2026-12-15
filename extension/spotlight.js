@@ -552,8 +552,9 @@
   }
 
   /**
-   * Input: {bindingId, label, kind}: the binding of the one found element, its name, and optionally a short word for
-   * what it is.
+   * Input: {bindingId, label, kind, targets}: the binding of the one found element, its name, optionally a short word
+   * for what it is, and optionally the binding's nodes when the caller has checked it just now, with nothing run since.
+   * Without them the binding is checked here.
    * Work: replace any earlier highlight, scroll the element into the window, make it bigger when that can be done
    * cleanly, and draw the outline and the name card over the page until Escape, a press on the page, or the page hiding
    * or removing the element. The highlight stays on the element when the page moves it.
@@ -561,9 +562,9 @@
    * and throws TARGET_CHANGED when the binding no longer names that element, or HIDDEN_TARGET when the element is
    * still there but the page is not showing it.
    */
-  function show({ bindingId, label, kind }) {
+  function show({ bindingId, label, kind, targets: checked }) {
     clear();
-    const targets = globalThis.ozPageCapture.screenTargetNodes(bindingId);
+    const targets = checked ?? globalThis.ozPageCapture.screenTargetNodes(bindingId);
     if (targets.length !== 1) {
       throw Object.assign(new Error('The highlighted item changed. Send the request again.'), { code: 'TARGET_CHANGED' });
     }

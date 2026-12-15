@@ -5,10 +5,11 @@
   // The longest name the panel shows; the same as MAX_NAME of the full request (services/agent/page_descriptions.py).
   const SHOWN_LENGTH = 110;
 
-  /** Input: a label from the page map. Work: make each run of white space one space, trim, cut a long name.
+  /** Input: a label from the page map. Work: make each run of white space one space, trim, replace half of a two-part
+   *  character (the service refuses a whole request that carries one), cut a long name.
    *  Output: the name, at most 80 characters; '' when there is nothing to name. */
   function itemName(label) {
-    const name = String(label ?? '').replace(/\s+/g, ' ').trim();
+    const name = String(label ?? '').replace(/\s+/g, ' ').trim().toWellFormed();
     // Whole characters, as the service counts them: half of a two-part character, such as an emoji, is refused.
     const characters = Array.from(name);
     return characters.length > NAME_LENGTH ? `${characters.slice(0, NAME_LENGTH - 3).join('')}...` : name;
@@ -18,7 +19,7 @@
    *  services/agent/page_descriptions.py): whole words up to 110 characters, with "…" when cut or when the map did not
    *  read all of it. Output: the name. */
   function shownName(element) {
-    const name = String(element.label).replace(/\s+/g, ' ').trim();
+    const name = String(element.label).replace(/\s+/g, ' ').trim().toWellFormed();
     const characters = Array.from(name);
     if (characters.length <= SHOWN_LENGTH) return element.label_complete ? name : `${name}…`;
     let head = characters.slice(0, SHOWN_LENGTH).join('');

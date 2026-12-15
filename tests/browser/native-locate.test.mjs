@@ -239,3 +239,36 @@ test('what the page lays over the enlarged item stays over it and receives the p
   });
   assert.deepEqual(result, { first: true, lifted: { enlarged: false, width: 100 }, pressed: ['overlay'] });
 });
+
+test('the highlight refuses an item that changed or was replaced after it was confirmed',native,async()=>{
+  const browser=await openChrome(root,process.env.CHROME_FOR_TESTING_BIN);
+  try{
+    await until(()=>browser.evaluate(browser.siteSession,'document.readyState === "complete"'),'Fixture did not finish loading');
+    await browser.evaluate(browser.siteSession,
+      `document.body.innerHTML = '<button>Pay bill</button> <button>Cancel order</button> <button>Get help</button>'`);
+    // The worker's own route for a quick answer: list, confirm that element, then highlight it.
+    const result=await browser.evaluate(browser.workerSession,`(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }), windowId = tab.windowId, outcomes = [];
+      for (const [name, change] of [['Pay bill', 'replace'], ['Cancel order', 'rename'], ['Get help', 'none']]) {
+        const page = await inspect(windowId);
+        const listing = await queuePageWork({ type: 'inspection_items', windowId, page, query: 'find' });
+        const element_id = listing.sources[listing.items.findIndex(item => item.name === name)].element_id;
+        const { binding } = await queuePageWork({ type: 'inspection_screen_targets', windowId, page,
+          pageVersion: listing.page_version, viewId: listing.view_id, targetIds: [element_id], intent: 'locate' });
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [name, change], func: (name, change) => {
+          const button = [...document.querySelectorAll('button')].find(item => item.textContent === name);
+          if (change === 'replace') button.replaceWith(button.cloneNode(true));
+          if (change === 'rename') button.textContent = 'Delete account';
+        } });
+        const outcome = await queuePageWork({ type: 'locate_target', windowId, page, pageVersion: listing.page_version,
+          screenBinding: binding, label: name }).then(receipt => receipt.shown, error => error.message);
+        const [{ result: drawn }] = await chrome.scripting.executeScript({ target: { tabId: tab.id },
+          func: () => !!document.querySelector('[data-oz-spotlight]') });
+        outcomes.push([change, outcome, drawn]);
+      }
+      return outcomes;
+    })()`);
+    const changed='That item changed on the page before I could use it. Send the request again.';
+    assert.deepEqual(result,[['replace',changed,false],['rename',changed,false],['none',true,true]]);
+  }finally{await browser.close();}
+});

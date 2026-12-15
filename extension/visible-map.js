@@ -16,7 +16,9 @@
   const ITEM_CHANGED = 'That item changed on the page before I could use it. Send the request again.';
   const landmarkRoles = {dialog:'dialog',main:'main',nav:'navigation',header:'banner',footer:'contentinfo',form:'form',aside:'complementary'};
   const rect = ({x,y,width,height}) => ({x,y,width,height});
-  const compact = value => String(value ?? '').replace(/\s+/g,' ').trim();
+  // One space for each run of white space, trimmed. A page can hold half of a two-part character, such as a cut emoji,
+  // and the service refuses a whole request that carries one, so it is replaced.
+  const compact = value => String(value ?? '').replace(/\s+/g,' ').trim().toWellFormed();
   const overlap = (a,b) => {
     const x=Math.max(a.x,b.x), y=Math.max(a.y,b.y);
     return {x,y,width:Math.max(0,Math.min(a.x+a.width,b.x+b.width)-x),height:Math.max(0,Math.min(a.y+a.height,b.y+b.height)-y)};
@@ -598,12 +600,17 @@
       if(!active||active.result.view_id!==viewId||!captureSafety(viewId)?.current)return null;
       return {...active.result,document_bounds:documentBounds()};
     }
-    /** Expose only registered original target nodes to the local measurement inventory. */
-    function targetNodes(bindingId) {
-      const binding=revalidate(bindingId,true);
+    /** Input: a binding that revalidate() has just returned, with nothing run since. Work: look up the original nodes it
+     *  registered. Output: [{element_id, node}]. */
+    function nodesOf(binding) {
       return binding.targets.map(target=>({element_id:target.element_id,node:active.records.get(target.element_id).element}));
     }
-    return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,targetNodes,shows,beginPixelCapture,endPixelCapture};
+
+    /** Expose only registered original target nodes, checked first, to the measurement inventory and the highlight. */
+    function targetNodes(bindingId) {
+      return nodesOf(revalidate(bindingId,true));
+    }
+    return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,nodesOf,targetNodes,shows,beginPixelCapture,endPixelCapture};
   }
   globalThis.ozVisibleMap={buildVisibleMap,notShown:NOT_SHOWN,itemChanged:ITEM_CHANGED};
 })();

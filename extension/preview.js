@@ -166,8 +166,9 @@ async function handleLocate(message, requireCurrentTurn) {
     target, world: "ISOLATED", args: [screenBinding, label, kind ?? null],
     func: (binding, label, kind) => {
       try {
-        globalThis.ozPageCapture.requireScreenBinding(binding, true);
-        return globalThis.ozSpotlight.show({ bindingId: binding.binding_id, label, kind });
+        // One whole-page check serves the highlight: nothing can run between it and the drawing.
+        const targets = globalThis.ozPageCapture.checkedTargetNodes(binding);
+        return globalThis.ozSpotlight.show({ bindingId: binding.binding_id, label, kind, targets });
       } catch (error) {
         return { error: error.message };
       }
