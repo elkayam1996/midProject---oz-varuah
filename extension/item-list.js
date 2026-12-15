@@ -7,7 +7,9 @@
    *  Output: the name, at most 80 characters; '' when there is nothing to name. */
   function itemName(label) {
     const name = String(label ?? '').replace(/\s+/g, ' ').trim();
-    return name.length > NAME_LENGTH ? `${name.slice(0, NAME_LENGTH - 3)}...` : name;
+    // Whole characters, as the service counts them: half of a two-part character, such as an emoji, is refused.
+    const characters = Array.from(name);
+    return characters.length > NAME_LENGTH ? `${characters.slice(0, NAME_LENGTH - 3).join('')}...` : name;
   }
 
   /** Inputs: the elements of a full-page map, in page order, and the most lines to keep.

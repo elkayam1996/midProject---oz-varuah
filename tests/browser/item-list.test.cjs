@@ -40,4 +40,11 @@ test('a long page loses off-screen text first and never a control or heading', (
   assert.equal(cut, true);
   assert.deepEqual(items.at(-1), {n:5, type:'link', name:'Contact', inside:null, place:'scroll'});
   assert.deepEqual(items.slice(0, 4).map(item => item.name), ['text 0', 'text 1', 'text 2', 'text 3']);
+
+  // A page scrolled down: text above and below the window, and the text in it, which goes only when that is not enough.
+  const onScreen = index => ({...text(index), label:`on screen ${index}`, in_viewport:true, visibility:'visible'});
+  const group = {element_id:'g', kind:'group', label:'Services', label_complete:true, in_viewport:false, visibility:'uncertain'};
+  const heading = {element_id:'h', kind:'heading', label:'Opening hours', label_complete:true, in_viewport:false, visibility:'uncertain'};
+  const scrolled = shortList([text(0), onScreen(1), onScreen(2), text(3), text(4), group, heading, link], 4);
+  assert.deepEqual(scrolled.items.map(item => item.name), ['on screen 1', 'Services', 'Opening hours', 'Contact']);
 });
