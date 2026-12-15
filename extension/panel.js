@@ -2,6 +2,11 @@
 const AGENT_ORIGIN = "http://127.0.0.1:8005";
 const AGENT_URL = `${AGENT_ORIGIN}/inspection-requests`;
 const PROTOCOL = "context-v1";
+// The quick request: the names of the page's items only, answered before any picture is taken.
+const QUICK_URL = `${AGENT_ORIGIN}/quick-requests`;
+const QUICK_PROTOCOL = "quick-v1";
+const QUICK_WAIT = 10_000;
+const QUICK_LINES = 1200; // the service refuses a longer list
 const GRANT_PREFIX = "page-sharing:v3:";
 const REQUEST_TIMEOUT = 240_000;
 const MAX_CLARIFICATION_ANSWERS = 2;
@@ -471,7 +476,9 @@ function render() {
 function renderChoices() {
   const clarification = clarificationState(entry.result);
   const choices = clarification?.choices ?? [];
-  const key = JSON.stringify([clarification?.ticket?.question_id, choices]);
+  const quick = clarification?.quick;
+  // A later quick question can offer the same items; its view ID makes sure the buttons use that question's view.
+  const key = JSON.stringify([clarification?.ticket?.question_id, quick?.view_id, choices]);
   if (key !== choiceRenderKey) {
     choiceRenderKey = key;
     choiceAnswers.replaceChildren(...choices.map((choice) => {
@@ -491,7 +498,9 @@ function renderChoices() {
       } else button.replaceChildren(title);
       const answer = choice.location ? `${choice.label} (${choice.location})` : choice.label;
       button.addEventListener("click", () => {
-        if (!operation && !previewBusy) startInspection(answer, false, choice.element_id).catch(console.error);
+        if (operation || previewBusy) return;
+        if (quick) chooseQuickItem(quick, choice).catch(console.error);
+        else startInspection(answer, false, choice.element_id).catch(console.error);
       });
       return button;
     }));
@@ -1143,12 +1152,13 @@ async function requireCurrent(run) {
   return true;
 }
 
-/** Post one inspection message without credentials and read a JSON reply or correlated error. */
-async function post(run, url, payload) {
+/** Post one inspection message without credentials and read a JSON reply or correlated error. A service error
+ *  is thrown with its sentences as the message and its code as `code`. */
+async function post(run, url, payload, signal = run.controller.signal) {
   run.started = true;
   const response = await fetch(url, {
     method: "POST", credentials: "omit", redirect: "error", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload), signal: run.controller.signal,
+    body: JSON.stringify(payload), signal,
   });
   if (response.status === 404 || response.status === 405) {
     throw new Error("The Agent no longer serves this inspection route. Restart it from the current project and select Send again.");
@@ -1159,7 +1169,7 @@ async function post(run, url, payload) {
     if (error?.request_id !== run.identity.request_id || !textValue(error.message) || !textValue(error.next_action)) {
       throw new Error(invalidReply);
     }
-    throw new Error(`${error.message} ${error.next_action}`);
+    throw Object.assign(new Error(`${error.message} ${error.next_action}`), { code: error.code });
   }
   return value;
 }
@@ -1185,6 +1195,7 @@ async function requireInspectionService(run) {
     run.screenMode = capabilities.screen_observation_v1 === true;
     run.verifiedFocus = capabilities.verified_focus === true;
     run.resumableClarifications = capabilities.resumable_clarifications === true;
+    run.quickMode = capabilities.quick_requests_v1 === true;
   } finally {
     clearTimeout(timeout);
   }
@@ -1390,6 +1401,142 @@ async function continueInspection(reply) {
   }
 }
 
+/** Inputs: a list from the page and a line number. Output: that line as the panel uses it: the page's own name as
+ *  label, the element's kind and role, and the name of its section, when it has one, as location. */
+function quickItem(listing, n) {
+  const { name, inside } = listing.items[n - 1];
+  const { element_id, kind, role } = listing.sources[n - 1];
+  return { n, element_id, label: name, kind, ...(role ? { role } : {}),
+    ...(inside ? { location: listing.items[inside - 1].name } : {}) };
+}
+
+/** Check a quick reply against the request and the number of lines that were sent. Output: true when usable. */
+function validQuickReply(reply, count, run) {
+  const line = (n) => Number.isInteger(n) && n >= 1 && n <= count;
+  if (reply?.protocol_version !== QUICK_PROTOCOL || reply.request_id !== run.traceId) return false;
+  if (reply.status === "found") return line(reply.item);
+  if (reply.status === "ask") return textValue(reply.question) && Array.isArray(reply.choices)
+    && reply.choices.every(line) && new Set(reply.choices).size >= 2;
+  return reply.status === "missing" || reply.status === "other";
+}
+
+/** Input: the observation a list came from and one item of it. Work: ask Chrome to confirm that exact element,
+ *  then show stage 1's highlight. Nothing is shown if the page changed, or a new request or Cancel took over,
+ *  while Chrome was asked. Output: none. Throws the page code's own sentence when it cannot be confirmed. */
+async function showQuickItem(seen, found) {
+  const expected = page, owner = operation;
+  const details = await ask("inspection_screen_targets", { page: expected, pageVersion: seen.page_version,
+    viewId: seen.view_id, targetIds: [found.element_id], obligations: [], intent: "locate" });
+  if (closed || operation !== owner || !samePage(expected, page)) return;
+  if (details?.error) throw new Error(details.error);
+  const binding = details?.binding, target = binding?.targets?.[0];
+  if (binding?.document_id !== seen.document_id || binding.page_version !== seen.page_version
+    || binding.view_id !== seen.view_id || !textValue(binding.binding_id) || binding.targets?.length !== 1
+    || target.element_id !== found.element_id || !textValue(target.selector) || !textValue(target.owner_region_id)) {
+    throw new Error("That item changed on the page before I could use it. Send the request again.");
+  }
+  textEligibility = undefined;
+  recoveryDiagnosis = undefined;
+  // The same entry display() builds for a found item, so showing it is stage 1's code.
+  entry = { draft: entry.draft, task: entry.task, observation: seen.page_version, message: "I found it.",
+    result: { heading: "Found it", text: "Showing it on the page…", coverage: "", screenBinding: binding,
+      locate: { label: found.label, kind: found.kind, ...(found.role ? { role: found.role } : {}), shown: false } } };
+  await save();
+  await showLocated();
+}
+
+/** Input: a quick question's observation and the chosen item. Work: highlight it with no request to the service.
+ *  A failure is shown and the question stays, so another choice can be pressed. Output: none. */
+async function chooseQuickItem(seen, choice) {
+  const selected = entry.result;
+  try {
+    await showQuickItem(seen, choice);
+  } catch (error) {
+    // A request sent meanwhile keeps the same question as its result, so check for it too.
+    if (closed || operation || selected !== entry.result) return;
+    entry = interruptedEntry(entry.draft, error.message, selected);
+    await save();
+  }
+}
+
+/** Input: the run of a new request. Work: send the names of the page's items with the request to the quick route,
+ *  then highlight the item it names or show its question. No picture is taken.
+ *  Output: true when the caller must stop (the request was answered, or the run no longer owns the page); false
+ *  when the caller must send the full request, with the run as if this had not been tried. */
+async function tryQuick(run) {
+  /** Input: why the quick answer is not used. Work: note it and clear what this attempt put on the run, because the
+   *  quick route keeps nothing on the service. Output: false. */
+  function giveUp(reason) {
+    console.info("oz-inspection", JSON.stringify({ request_id: run.traceId, stage: "quick answer",
+      outcome: "fallback", reason }));
+    Object.assign(run, { identity: undefined, started: false, quickTried: true });
+    return false;
+  }
+
+  /** Input: none. Work: end the run after its answer is shown, unless something else took over. Output: true. */
+  function finish() {
+    if (operation === run) {
+      recordPhase(run, "complete");
+      operation = undefined;
+      render();
+    }
+    return true;
+  }
+
+  entry.message = "Looking at the page…";
+  recordPhase(run, "list capture");
+  render();
+  const listing = await ask("inspection_items", { page: run.page, query: run.prompt });
+  if (!ownsPage(run)) return true;
+  // The worker's error can be raw code text, so it is not shown: the full request runs and reports what it finds.
+  if (listing?.error) return giveUp("list error");
+  if (listing?.document_id !== run.page.documentId || !textValue(listing.page_version) || !textValue(listing.view_id)
+    || !uuid(listing.sessionId) || !Array.isArray(listing.items) || !listing.items.length
+    || listing.sources?.length !== listing.items.length) return giveUp("unusable list");
+  if (listing.items.length > QUICK_LINES) return giveUp("long list");
+  run.identity = { request_id: run.traceId, session_id: listing.sessionId, document_id: listing.document_id,
+    page_version: listing.page_version };
+  refreshId++; // Ignore a polling check begun before the new observation was recorded.
+  if (!await requireCurrent(run)) return true;
+
+  entry.message = "Finding it…";
+  recordPhase(run, "quick answer");
+  render();
+  let reply;
+  try {
+    // Only the items leave the browser; the element IDs and the rest of the list stay here.
+    reply = await post(run, QUICK_URL, { protocol_version: QUICK_PROTOCOL, request_id: run.traceId,
+      session_id: listing.sessionId, text: run.prompt, items: listing.items, clarifications: run.clarifications },
+    AbortSignal.any([run.controller.signal, AbortSignal.timeout(QUICK_WAIT)]));
+  } catch (error) {
+    if (error.name === "TimeoutError" && !run.controller.signal.aborted) return giveUp("slow");
+    if (["INVALID_MODEL_OUTPUT", "REQUEST_TIMEOUT"].includes(error.code)) return giveUp("service");
+    throw error;
+  }
+  if (!validQuickReply(reply, listing.items.length, run)) return giveUp("invalid");
+  if (reply.status === "missing" || reply.status === "other") return giveUp(reply.status);
+  if (reply.status === "found") {
+    if (!await requireCurrent(run)) return true;
+    recordPhase(run, "page highlight");
+    await showQuickItem(listing, quickItem(listing, reply.item));
+    return finish();
+  }
+  if (run.clarifications.length >= MAX_CLARIFICATION_ANSWERS) return giveUp("questions");
+  const choices = reply.choices.map((n) => quickItem(listing, n));
+  // Two buttons that read the same cannot be chosen between; the full request shows where each item is.
+  if (new Set(choices.map(({ label, location }) => JSON.stringify([label, location]))).size !== choices.length) {
+    return giveUp("same buttons");
+  }
+  if (!await requireCurrent(run)) return true;
+  const { document_id, page_version, view_id } = listing;
+  entry = { draft: entry.draft, task: entry.task, observation: page_version, message: "",
+    result: { heading: "A question for you", text: reply.question, clarification: { original: run.prompt,
+      answers: run.clarifications, choices, quick: { document_id, page_version, view_id } } } };
+  if (entry.draft.trim() === run.text) entry.draft = "";
+  await save();
+  return finish();
+}
+
 /** Emit safe stage timings locally; omit page addresses, selected text and user answers. */
 function recordPhase(run, next) {
   const now = Date.now();
@@ -1468,7 +1615,9 @@ async function startInspection(text, retrying = false, choiceId) {
       if (ownsPage(run)) await continueInspection(reply);
       return;
     }
-    entry.message = "Mapping the current page…";
+    if (run.quickMode && !feedback && await tryQuick(run)) return;
+    if (!ownsPage(run)) return;
+    entry.message = run.quickTried ? "Looking more closely…" : "Mapping the current page…";
     recordPhase(run, "page capture");
     render();
     const mapped = await ask("inspection_screen", { page: run.page, query: prompt });

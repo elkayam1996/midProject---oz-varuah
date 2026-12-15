@@ -85,7 +85,7 @@ const allStillTrue = ({ lines }) => ({ items: lines.flatMap(line => line.items).
 async function panel({
   respond = () => assert.fail("Unexpected POST"), storage = {}, detail,
   capabilities = () => ({ protocol_version, measured_text_scale: true, structured_clarifications: true }),
-  previewState = { version: null }, previewOperation, previewStatus, screen, screenTargets, screenDetail, screenFresh = allStillTrue,
+  previewState = { version: null }, previewOperation, previewStatus, screen, screenTargets, screenDetail, screenFresh = allStillTrue, items,
   textPreflight = () => ({ preview: { eligible: true }, reading: { eligible: true }, excerpts: ["Selected paragraph"] }),
   initial = initialPage, ready = true, overviewFields = {}, beforeRead, beforeWrite, beforeOverview, inspect = (page) => page,
   speechRecognition, tts,
@@ -116,7 +116,7 @@ async function panel({
     document: { querySelector: (selector) => fields[selector.slice(1)], createElement: () => element() },
     window: { addEventListener(name, listener) { windowEvents.set(name, listener); } },
     SpeechRecognition: speechRecognition,
-    crypto: { randomUUID }, AbortController, TextEncoder, URL, clearTimeout,
+    crypto: { randomUUID }, AbortController, AbortSignal, TextEncoder, URL, clearTimeout,
     setTimeout(callback, delay) { const handle = setTimeout(callback, delay); timers.push({ callback, delay }); return handle; },
     Date: { now: () => now },
     setInterval: (callback) => { poll = callback; },
@@ -187,6 +187,7 @@ async function panel({
           previewState.version = null;
           return { ...previewState };
         }
+        if (data.type === "inspection_items") return items ? items(message) : assert.fail('Unexpected list capture');
         if (data.type === "inspection_screen") {
           await beforeOverview?.();
           const observation={document_id:page.documentId,page_version:page.observationVersion};
@@ -1288,4 +1289,102 @@ test('the panel stops saying highlighted once the page no longer shows that high
  app.change(initialPage,'poll');
  await waitFor(()=>/The highlight is removed\./.test(app.fields['result-text'].textContent));
  assert.equal(app.fields['clear-highlight'].hidden,true);
+});
+
+const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true});
+const quickList=()=>({document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',sessionId,cut:false,
+  items:[{n:1,type:'group',name:'Support',inside:null,place:'screen'},{n:2,type:'link',name:'Help',inside:1,place:'screen'},
+         {n:3,type:'link',name:'Contact',inside:1,place:'scroll'}],
+  sources:[{element_id:'document:support',kind:'group',role:null},{element_id:'document:help',kind:'control',role:'link'},
+           {element_id:'document:contact',kind:'control',role:'link'}]});
+/** Answer the quick request with `reply`, and hand any other request to `full`. */
+const quick=(reply,full=()=>assert.fail('Unexpected full request'))=>request=>request.url.endsWith('/quick-requests')
+  ?{protocol_version:'quick-v1',request_id:request.payload.request_id,...reply}:full(request);
+/** A panel whose services have the quick route; the full path, when used, finds the Help link. */
+const quickPanel=options=>panel({capabilities:quickCapabilities,items:quickList,screen:screenFixture,screenTargets:boundHelp,...options});
+const sentTo=app=>app.calls.filter(call=>call.method==='POST').map(call=>new URL(call.url).pathname);
+const sent=(app,type)=>app.messages.filter(message=>message.type===type);
+
+test('a quick answer highlights the item with its name from the page and takes no picture',async()=>{
+ const app=await quickPanel({respond:quick({status:'found',item:2})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ assert.equal(app.fields['result-text'].textContent,'“Help” (link) is near the top of the page, on the right. It is highlighted on the page.');
+ assert.deepEqual(sentTo(app),['/quick-requests']);
+ const body=app.calls[0].payload;
+ assert.equal(body.items.length,3);assert.equal(body.screen_observation,undefined);
+ assert.ok(!JSON.stringify(body).includes('document:'),'element IDs stay in the browser');
+ assert.equal(sent(app,'inspection_screen').length,0);
+ const [confirmed]=sent(app,'inspection_screen_targets');
+ assert.deepEqual(confirmed.targetIds,['document:help']);assert.equal(confirmed.intent,'locate');
+ const shown=sent(app,'locate_target');
+ assert.equal(shown.length,1);assert.equal(shown[0].label,'Help');assert.equal(shown[0].kind,'Link');
+});
+
+test('missing and other send the full request',async()=>{
+ for(const status of ['missing','other']){
+  const app=await quickPanel({respond:quick({status},locateExchange())});
+  app.edit('Where is the help page?');app.send();
+  await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+  assert.equal(sent(app,'inspection_screen').length,1);
+  assert.deepEqual(sentTo(app).slice(0,2),['/quick-requests','/inspection-requests']);
+ }
+});
+
+test('a quick question offers the items; choosing one highlights it without asking again',async()=>{
+ const app=await quickPanel({respond:quick({status:'ask',question:'Help or Contact?',choices:[2,3]}),
+  screenTargets:message=>({...boundHelp(),binding:{...helpBinding,targets:[{...helpBinding.targets[0],element_id:message.targetIds[0]}]}})});
+ app.edit('Where is the support page?');app.send();
+ await waitFor(()=>app.fields['choice-answers'].children.length===2);
+ assert.equal(app.fields['result-text'].textContent,'Help or Contact?');
+ const buttons=app.fields['choice-answers'].children;
+ assert.deepEqual(buttons.map(button=>button.children.map(part=>part.textContent)),[['Help','Support'],['Contact','Support']]);
+ await waitFor(()=>app.storage['page:10']?.result?.clarification);
+ assert.ok(!JSON.stringify(app.storage['page:10']).includes('"items"'));
+ await waitFor(()=>app.fields['cancel-request'].hidden===true);
+ buttons[1].emit('click');
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ assert.deepEqual(sent(app,'inspection_screen_targets')[0].targetIds,['document:contact']);
+ assert.equal(sent(app,'locate_target')[0].label,'Contact');
+ assert.deepEqual(sentTo(app),['/quick-requests']);
+});
+
+test('a quick answer that cannot be used sends the full request',async()=>{
+ const unusable=request=>({error:{code:'INVALID_MODEL_OUTPUT',message:'Bedrock returned an unusable agent response.',
+  next_action:'Retry or revise the request.',request_id:request.payload.request_id}});
+ const refused=()=>{const full=locateExchange();return request=>request.url.endsWith('/quick-requests')?unusable(request):full(request);};
+ // Two lines that would be two buttons with the same name in the same section.
+ const alike=()=>{const list=quickList();list.items[2].name='Help';return list;};
+ for(const options of [{respond:quick({status:'found',item:9},locateExchange())},{respond:refused()},
+  {respond:quick({status:'ask',question:'Which help?',choices:[2,3]},locateExchange()),items:alike},
+  {respond:locateExchange(),items:()=>({error:'TypeError: x is not a function'})}]){
+  const app=await quickPanel(options);
+  app.edit('Where is the help page?');app.send();
+  await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+  assert.ok(sentTo(app).includes('/inspection-requests'));
+  assert.equal(sent(app,'locate_target').length,1);
+  assert.equal(app.fields['choice-answers'].children.length,0);
+  assert.doesNotMatch(app.fields.status.textContent,/TypeError/);
+ }
+});
+
+test('an item that cannot be confirmed shows the page code\'s own sentence and nothing else',async()=>{
+ const sentence='I found it, but the page is not showing it right now. Scroll to the top of the page, or open the menu that holds it, then ask again.';
+ const app=await quickPanel({respond:quick({status:'found',item:2}),screenTargets:()=>({error:sentence})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>app.fields.status.textContent===sentence);
+ assert.equal(sent(app,'locate_target').length,0);
+ assert.equal(app.fields['clear-highlight'].hidden,true);
+ assert.doesNotMatch(app.fields.status.textContent,/changed/);
+});
+
+test('a quick attempt that gave up leaves the request as if it had not run',async()=>{
+ let app;
+ app=await quickPanel({respond:quick({status:'missing'}),beforeOverview:()=>app.fields['cancel-request'].emit('click')});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>app.fields.status.textContent==='Request canceled.');
+ for(let tick=0;tick<5;tick++)await new Promise(setImmediate);
+ assert.equal(app.fields.status.textContent,'Request canceled.');
+ assert.equal(app.transportCalls.some(call=>call.method==='DELETE'),false);
+ assert.deepEqual(app.log,[]);
 });
