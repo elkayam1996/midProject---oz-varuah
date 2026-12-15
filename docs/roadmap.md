@@ -29,6 +29,30 @@ Speed today: in the 15 December 2026 check of stage 1b on real sites, the median
 
 Memory today: the helper forgets everything when the page changes, and needs a toolbar click on every new tab or site. Stage 1c changes that.
 
+## Known weak spots
+
+Recorded on 15 December 2026. None of these is fixed yet.
+
+**Safety. Fix before use on banking, health or government sites:**
+
+- On a button that can also be typed in (an unusual kind of page part), the typed text becomes the button's name and is sent to the AI.
+- The local services do not check who is calling. Any website open while they run could spend AI calls through them. It cannot read the answers.
+
+**Finding things:**
+
+- A page that repeats a link's name, for example in its header and footer, can send a request down the slow route: 9 to 12 seconds, with Chrome's debugging bar.
+- Large pages are slower. ynet took about 4.5 seconds in the 15 December check. The highlight step was made faster afterwards; the total time has not been measured again.
+- Items inside frames and web components are not found.
+
+**What the user sees:**
+
+- Hebrew requests get an English answer.
+- A box that opens after the outline is shown is not noticed.
+- The name card can cover the text just below the item.
+- "Move focus" refuses an item that is partly off the screen.
+- A name that is really page code, longer than 80 characters, can still be shown.
+- The rule that scrolls an item out from under a fixed bar was checked on a test page only.
+
 ## The stages
 
 | Stage | What | State |
