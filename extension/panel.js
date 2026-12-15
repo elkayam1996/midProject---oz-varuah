@@ -77,7 +77,10 @@ let grantChanges = 0;
 let allowedOrigin; // the current site, when Chrome holds the permission for it
 let siteDeclined = false; // the user said no for the current site, so Chrome is not asked again
 let asking = false; // Chrome's question is open
-let siteNote; // { origin, text }: the line about site access, shown only while the panel shows that site
+// { origin, text, moves? }: the line about site access, shown while the panel shows that site. The "stopped" line has
+// `moves` and also shows while no page can be read, until the user switches tabs or a page loads.
+let siteNote;
+let pageMoves = 0; // tab switches and page loads seen in this window
 let entry = { draft: "", message: checking };
 let operation;
 let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
@@ -431,7 +434,8 @@ function render() {
   send.disabled = !siteOrigin || previewBusy || asking || operation?.text === input.value.trim();
   stopSite.hidden = !siteOrigin || allowedOrigin !== siteOrigin;
   stopSite.disabled = Boolean(operation) || previewBusy;
-  const note = siteNote && siteNote.origin === siteOrigin ? siteNote.text : "";
+  const note = siteNote && (siteNote.origin === siteOrigin || (!siteOrigin && siteNote.moves === pageMoves))
+    ? siteNote.text : "";
   if (siteNoteLine.textContent !== note) siteNoteLine.textContent = note;
   newRequest.hidden = !clarifying;
   newRequest.disabled = Boolean(operation);
@@ -1065,7 +1069,7 @@ async function allowSite(origin) {
  *  may no longer reach it: undo an active change (and stop there if that fails) and remove the highlight. Then give up
  *  the site's permission and sharing agreement and empty the panel. Output: none. */
 async function stopHelping() {
-  const origin = siteOrigin, shown = page;
+  const origin = siteOrigin, shown = page, moves = pageMoves;
   if (!origin || operation || previewBusy) return;
   if (activeVersion) {
     await changePreview("preview_undo");
@@ -1073,12 +1077,14 @@ async function stopHelping() {
   }
   await ask("clear_locate", { page: shown }).catch(() => {});
   await chrome.permissions.remove({ origins: [sitePattern(origin)] });
+  // Set before anything else can happen: a page check may already find that the page can no longer be read.
+  siteNote = { origin, text: STOPPED_NOTE, moves };
+  render();
   await chrome.storage.session.remove(`${GRANT_PREFIX}${origin}`);
   if (closed || siteOrigin !== origin) return;
   // refresh() does not read these again for the same document.
   allowedOrigin = grantedOrigin = undefined;
   entry = { draft: "", message: "" };
-  siteNote = { origin, text: STOPPED_NOTE };
   await save();
   await refresh();
 }
@@ -1943,10 +1949,16 @@ function transitionPage() {
 }
 
 chrome.tabs.onActivated.addListener((info) => {
-  if (!closed && info.windowId === windowId) transitionPage();
+  if (closed || info.windowId !== windowId) return;
+  pageMoves++;
+  transitionPage();
 });
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
   if (closed || tab.windowId !== windowId || !tab.active) return;
+  if (change.status === "loading") {
+    pageMoves++;
+    render();
+  }
   if (change.url && page && !sameRoute(change.url, page.url)) transitionPage();
   else if (change.url) refresh().catch(console.error);
   else if (change.status) {

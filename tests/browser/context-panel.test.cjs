@@ -263,6 +263,7 @@ async function panel({
       page = replacement;
       if (type === "navigation") tabs.onUpdated.emit(page.tabId, { url: page.url }, { active: true, windowId: 7 });
       if (type === "loading") tabs.onUpdated.emit(page.tabId, { status: "loading" }, { active: true, windowId: 7 });
+      if (type === "switch") tabs.onActivated.emit({ tabId: page.tabId, windowId: 7 });
       if (type === "poll") {
         now += 3_000;
         poll();
@@ -1363,16 +1364,23 @@ test('the panel stops saying highlighted once the page no longer shows that high
 });
 
 test("Stop helping on this site cleans the page before it gives up the access", async () => {
-  const app = await panel({ allowed: new Set(sitePatterns.origins), capabilities: screenCapabilities,
-    screen: screenFixture, respond: locateExchange(), screenTargets: boundHelp });
+  const allowed = new Set(sitePatterns.origins), noAccess = "Chrome hasn’t granted access to this tab.";
+  // As in a tab whose toolbar button was never clicked: without the permission the page cannot be read.
+  const app = await panel({ allowed, inspect: (page) => allowed.size ? page : { error: noAccess },
+    capabilities: screenCapabilities, screen: screenFixture, respond: locateExchange(), screenTargets: boundHelp });
   app.edit("Where is the help page?");
   app.send();
   await waitFor(() => /highlighted/.test(app.fields["result-text"].textContent));
   app.fields["stop-site"].emit("click");
-  await waitFor(() => app.fields.send.textContent === "Allow and send");
+  await waitFor(() => app.fields.status.textContent === noAccess);
+  assert.equal(app.fields.send.textContent, "Allow and send");
+  assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site. Send a request to start again.");
   const removed = app.permissionCalls.filter(({ name }) => name === "remove");
   assert.deepEqual(removed.map(({ argument }) => argument), [sitePatterns]);
   assert.equal(app.messages.slice(0, removed[0].after).some(({ type }) => type === "clear_locate"), true);
+  app.change(initialPage, "switch");
+  await waitFor(() => app.fields.status.textContent === noAccess);
+  assert.equal(app.fields["site-note"].textContent, "");
 });
 
 const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true});
