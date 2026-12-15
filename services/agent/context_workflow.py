@@ -54,6 +54,11 @@ _HINTS = {
     "action": "Try naming the control or telling me where on the page you expect to find it.",
     "adaptation": "Tell me where the text appears or quote its first few words.",
     "description": "Try asking about a specific section or control on the page.",
+    # A screen choice that was refused. "unreadable" stands for every answer that could not be used at all.
+    "unavailable_target": "I can't move the keyboard there, because that item is not fully in view. Ask me where "
+                          "it is first, then ask again.",
+    "media_target": "I can make words bigger, but not a picture or a video. Name the words you want bigger.",
+    "unreadable": "I could not work out what to do with that. Say it another way, or name words you see on the page.",
 }
 
 Planner = Callable[[StartInspectionRequest], Awaitable[ScopeOutcome]]
@@ -2336,8 +2341,10 @@ class InspectionWorkflow:
             decision = await select_screen_targets(request, discovery=run.screen_evidence,
                 choice_id=run.screen_choice_id, **options)
             run.screen_images = None
-        except ValueError:
-            return unavailable("The response did not identify a supported target in the observed screen. Refresh or clarify the visible target.")
+        except ValueError as error:
+            refused = getattr(error, "refused", None)
+            return unavailable("The response did not identify a supported target in the observed screen. Refresh or clarify the visible target.",
+                               hint=_HINTS.get(refused, _HINTS["unreadable"]))
         if isinstance(decision, ScreenSelection):
             run.screen_decision = decision
             continuation = Continuation(**identity, continuation_id=uuid4(), resume_stage="agent")

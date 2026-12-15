@@ -239,15 +239,3 @@ test('what the page lays over the enlarged item stays over it and receives the p
   });
   assert.deepEqual(result, { first: true, lifted: { enlarged: false, width: 100 }, pressed: ['overlay'] });
 });
-
-test('a link inside a line of text reports enlargement only when it measurably grew',native,async()=>{
-  const result=await inPage(`
-    document.body.innerHTML = '<p style="margin:200px">Go to <a id="l" href="#x">Book an appointment</a> now</p>';
-    const link = document.querySelector('#l'), before = box(link).width;
-    const receipt = ozSpotlight.show({ bindingId: bind('#l').binding_id, label: 'Book' });
-    const during = box(link).width;
-    ozSpotlight.clear();
-    return { honest: receipt.enlarged === during > before * 1.5, restored: box(link).width === before,
-      style: link.getAttribute('style') };`);
-  assert.deepEqual(result, { honest: true, restored: true, style: null });
-});

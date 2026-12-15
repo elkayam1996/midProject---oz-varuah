@@ -1311,7 +1311,7 @@ async function continueInspection(reply) {
       if (details?.error) throw new Error(details.error);
       if (!validScreenBinding(run, details?.binding) || !details.evidence
         || details.evidence.document_id !== continuation.document_id || details.evidence.page_version !== continuation.page_version) {
-        throw new Error("The selected items changed before they could be confirmed. Refresh the request.");
+        throw new Error("That item changed on the page before I could use it. Send the request again.");
       }
       run.screenBinding = details.binding;
       if (!await requireCurrent(run)) return;
@@ -1580,8 +1580,13 @@ readTarget.addEventListener("click", () => usePageTarget("read_target").catch(co
 clearHighlight.addEventListener("click", async () => {
   const selected = entry.result;
   if (!selected?.locate?.shown || operation || previewBusy) return;
-  await ask("clear_locate", { page }).catch(() => {}); // a page that is gone has no highlight left
-  await markHighlightRemoved(selected);
+  const receipt = await ask("clear_locate", { page }).catch(() => null);
+  if (receipt?.shown === false) return markHighlightRemoved(selected);
+  // Not confirmed. A page that is gone takes its result with it, and one that no longer shows the highlight marks it.
+  await refresh();
+  if (selected !== entry.result || !selected.locate.shown) return;
+  Object.assign(entry, { error: true, message: "I couldn't remove the highlight. Press Escape on the page." });
+  await save().catch(console.error);
 });
 retryTask.addEventListener("click", () => {
   if (!entry.retry || !entry.task || operation || previewBusy) return;

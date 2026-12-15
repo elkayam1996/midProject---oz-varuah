@@ -34,7 +34,9 @@ def map_observation(metadata):
 
 
 async def select_screen_targets(request, *, discovery=None, choice_id=None, screen_map=None, images=(), repair=None):
-    """Send the ephemeral image and safe map in one Agent call, then check issued references."""
+    """Input: the request, its observation and any read-only evidence, choice or correction. Work: send the ephemeral
+    image and safe map in one Agent call, then check issued references. Output: the decision, or ValueError. When the
+    chosen item is one the request cannot be used on, the error's `refused` says which kind, else it has none."""
     observed=request.screen_observation if request.screen_observation is not None else map_observation(screen_map)
     payload={'text':request.text,'instructions':[i.model_dump(mode='json') for i in request.instructions],
              'url':request.overview.url,'observation':screen_map or observed.model_dump(mode='json',exclude_none=True),
@@ -70,7 +72,7 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
         raise ValueError('The model referred to a different screen observation.')
     if isinstance(decision,ScreenSelection):
         try:validate_selection(decision,observed)
-        except ValueError:
+        except ValueError as error:
             issued={item.element_id:item for item in observed.elements}
             unknown=sum(ref not in issued for ref in decision.target_ids)
             unavailable=sum(ref in issued and not issued[ref].is_exposed
@@ -79,6 +81,7 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
             detail='unissued_target' if unknown else 'unavailable_target' if unavailable else 'media_target'
             _log_selection_failure('invalid_reference','target_ids',detail,metadata,
                                    unknown_count=unknown,unavailable_count=unavailable,media_count=media)
+            error.refused=detail
             raise
         if choice_id and decision.target_ids!=[choice_id]:
             _log_selection_failure('invalid_reference','target_ids','chosen_target_mismatch',metadata)

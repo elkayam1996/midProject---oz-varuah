@@ -13,6 +13,7 @@
   const BEHIND_DIALOG = 'I found it, but a window on the page is in front of it. Close that window yourself, then ask again.';
   // For an item that was found but that the page is not showing now, such as a bar that hides while scrolling.
   const NOT_SHOWN = 'I found it, but the page is not showing it right now. Scroll to the top of the page, or open the menu that holds it, then ask again.';
+  const ITEM_CHANGED = 'That item changed on the page before I could use it. Send the request again.';
   const landmarkRoles = {dialog:'dialog',main:'main',nav:'navigation',header:'banner',footer:'contentinfo',form:'form',aside:'complementary'};
   const rect = ({x,y,width,height}) => ({x,y,width,height});
   const compact = value => String(value ?? '').replace(/\s+/g,' ').trim();
@@ -532,7 +533,7 @@
       const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
       if(!active||viewId!==active.result.view_id||domIndex.observe().page_version!==active.result.page_version
         ||!Array.isArray(targetIds)||!targetIds.length||new Set(targetIds).size!==targetIds.length)
-        fail('TARGET_CHANGED','The screen observation changed. Refresh the request.');
+        fail('TARGET_CHANGED',ITEM_CHANGED);
       const adaptation=options.intent==='adaptation',locate=options.intent==='locate';
       const anywhere=adaptation||locate;
       const compareLayout=!anywhere&&!allowLayoutChange;
@@ -541,7 +542,7 @@
       const targets=targetIds.map(id=>{
         const before=active.records.get(id),now=current.records.get(id);
         if(!before||!before.element.isConnected||now&&before.element!==now.element)
-          fail('TARGET_CHANGED','The selected visible target changed. Refresh the request.');
+          fail('TARGET_CHANGED',ITEM_CHANGED);
         if(!adaptation){
           const dialog=Array.from(document.querySelectorAll('dialog[open],[role="dialog"][aria-modal="true"]'))
             .find(el=>el.getClientRects().length&&!el.contains(before.element));
@@ -556,7 +557,7 @@
         }
         if(!now)fail('HIDDEN_TARGET',locate?NOT_SHOWN:'The selected target is no longer rendered. Refresh the request.');
         if(compareLayout?before.identity!==now.identity:before.meaning!==now.meaning)
-          fail('TARGET_CHANGED','The selected visible target changed. Refresh the request.');
+          fail('TARGET_CHANGED',ITEM_CHANGED);
         const selector=domIndex.screenSelector(now.element),owner_region_id=domIndex.screenOwner(now.element);
         if(!selector||!owner_region_id)throw new Error('This visible target cannot be bound to editable page code.');
         return {element_id:id,selector,owner_region_id};
@@ -604,5 +605,5 @@
     }
     return {observeVisible,checkView,captureSafety,bindScreenTargets,revalidate,detailContext,targetNodes,shows,beginPixelCapture,endPixelCapture};
   }
-  globalThis.ozVisibleMap={buildVisibleMap,notShown:NOT_SHOWN};
+  globalThis.ozVisibleMap={buildVisibleMap,notShown:NOT_SHOWN,itemChanged:ITEM_CHANGED};
 })();

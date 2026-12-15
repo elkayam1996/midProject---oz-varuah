@@ -679,27 +679,33 @@
       /**
        * Input: none.
        * Work: once per frame, place the highlight again if the element moved or changed size without a scroll or
-       * resize (content loading late, a moving banner), or remove it if the page no longer shows the element.
+       * resize (content loading late, a moving banner), or remove it if the page no longer shows the element. A
+       * highlight that cannot follow its element would point at the wrong place, so an error here removes it too.
        * Output: none; asks for the next frame while the highlight is showing.
        */
       function follow() {
-        if (changed && !held && shown.effect) {
-          changed = false;
-          moved = true;
-          if (!lookAgain()) { clear(); return; }
+        try {
+          if (changed && !held && shown.effect) {
+            changed = false;
+            moved = true;
+            if (!lookAgain()) { clear(); return; }
+          }
+          const now = drawnRect(node);
+          const shifted = ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side]);
+          moved ||= shifted;
+          if (!host.isConnected || hidden(node) || shifted) place();
+          // Looking costs a walk of the page, so it is not done every frame: soon after a change, else once a second.
+          if (!listeners.signal.aborted && !held && shown.effect && performance.now() - checkedAt > (moved ? 250 : 1000)) {
+            moved = false;
+            checkedAt = performance.now();
+            if (!lookAgain()) { clear(); return; } // something laid over the item without changing the page's markup
+            if (shown.effect && covering(node)) fit(shown.effect.factor); // shrink, or drop it; never grow on its own
+          }
+          if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
+        } catch (error) {
+          clear();
+          throw error;
         }
-        const now = drawnRect(node);
-        const shifted = ['x', 'y', 'width', 'height'].some(side => now[side] !== drawn[side]);
-        moved ||= shifted;
-        if (!host.isConnected || hidden(node) || shifted) place();
-        // Looking costs a walk of the page, so it is not done every frame: soon after a change, else once a second.
-        if (!listeners.signal.aborted && !held && shown.effect && performance.now() - checkedAt > (moved ? 250 : 1000)) {
-          moved = false;
-          checkedAt = performance.now();
-          if (!lookAgain()) { clear(); return; } // something laid over the item without changing the page's markup
-          if (shown.effect && covering(node)) fit(shown.effect.factor); // shrink, or drop it; never grow on its own
-        }
-        if (!listeners.signal.aborted) shown.frame = requestAnimationFrame(follow);
       }
 
       /**

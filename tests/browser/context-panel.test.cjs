@@ -91,6 +91,7 @@ async function panel({
   speechRecognition, tts,
   locate = () => ({ shown: true, element_id: 'document:help', scrolled: false, covered: false, enlarged: false,
     position: { vertical: 'top', horizontal: 'right' } }),
+  clearLocate = () => ({ shown: false }),
 } = {}) {
   // Older behavioral fixtures specify the semantic reply only. Supply the new browser-binding
   // exchange at this mocked HTTP boundary; explicit screen tests own every transport message.
@@ -180,7 +181,7 @@ async function panel({
         if (data.type === "text_target_summary") return textPreflight(message);
         if (data.type === "describe_focus_target") return { name: "Elevator status", role: "link" };
         if (data.type === "locate_target") return locate(message);
-        if (data.type === "clear_locate") return { shown: false };
+        if (data.type === "clear_locate") return clearLocate(message);
         if (data.type === "preview_undo") {
           if (previewOperation) return previewOperation(message, previewState);
           previewState.version = null;
@@ -1261,6 +1262,17 @@ test('a highlight that cannot be shown says so and offers no remove button',asyn
  await waitFor(()=>/could not be highlighted/.test(app.fields['result-text'].textContent));
  assert.match(app.fields.status.textContent,/highlighted item changed/);
  assert.equal(app.fields['clear-highlight'].hidden,true);
+});
+
+test('the panel does not say the highlight was removed when the page did not confirm it',async()=>{
+ const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),screenTargets:boundHelp,
+  inspect:page=>({...page,highlight:'binding'}),clearLocate:()=>({error:'Chrome could not finish the page request.'})});
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ app.fields['clear-highlight'].emit('click');
+ await waitFor(()=>/couldn't remove/.test(app.fields.status.textContent));
+ assert.match(app.fields['result-text'].textContent,/It is highlighted on the page\./);
+ assert.equal(app.fields['clear-highlight'].hidden,false);
 });
 
 test('the panel stops saying highlighted once the page no longer shows that highlight',async()=>{

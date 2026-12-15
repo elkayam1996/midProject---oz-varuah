@@ -118,7 +118,7 @@
     if (!current || ['document_id','page_version','view_id','binding_id'].some(key=>current[key]!==binding[key])
       || current.targets.length!==binding.targets?.length || current.targets.some(target=>!binding.targets.some(item=>
         item.element_id===target.element_id&&item.selector===target.selector&&item.owner_region_id===target.owner_region_id)))
-      throw Object.assign(new Error('The selected screen binding changed. Refresh the request.'),{code:'TARGET_CHANGED'});
+      throw Object.assign(new Error(globalThis.ozVisibleMap.itemChanged),{code:'TARGET_CHANGED'});
     return current;
   }
 
