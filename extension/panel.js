@@ -8,7 +8,7 @@ const QUICK_PROTOCOL = "quick-v1";
 const QUICK_WAIT = 10_000;
 const QUICK_LINES = 1200; // the service refuses a longer list
 const GRANT_PREFIX = "page-sharing:v3:";
-const DECLINED_PREFIX = "site-declined:"; // set when the user said no to Chrome's question, for this browser session
+const DECLINED_PREFIX = "site-declined:"; // set while the user's last answer to Chrome's question was no, for this browser session
 const DECLINED_NOTE = "The site was not allowed. The helper works only in this tab, and only until you leave the site.";
 const STOPPED_LINE = "The helper stopped on this site."; // all that is said while no request can be sent
 const STOPPED_NOTE = `${STOPPED_LINE} Send a request to start again.`;
@@ -1215,13 +1215,15 @@ async function showNoAccess(error, sequence) {
   const origin = /^https?:\/\//i.test(tab?.url) ? new URL(tab.url).origin : undefined;
   const blocked = Boolean(origin) && !await siteAllowed(origin);
   const record = blocked ? await ozConversation.load(tab.id).catch(() => null) : null;
+  // The "no" is read from the session, so it outlasts a page check with another error and a tab switch.
+  const key = `${DECLINED_PREFIX}${origin}`;
+  const declined = blocked && (await chrome.storage.session.get([key]).catch(() => ({})))[key] === true;
   if (closed || sequence !== refreshId) return;
   if (!blocked) {
     blockedSite = undefined;
     return showUnavailable(error);
   }
-  // A "no" lasts while the tab stays on that site, also over the repeated page checks.
-  const site = { origin, declined: blockedSite?.origin === origin && blockedSite.declined };
+  const site = { origin, declined };
   showUnavailable(blockedText(site, record));
   conversation = record;
   blockedSite = site;
@@ -2020,17 +2022,22 @@ for (const button of [answerHomepage, answerStory]) {
 stopSite.addEventListener("click", () => stopHelping().catch(console.error));
 
 /** Input: a press on "Continue here" or "Allow on this site". Work: ask Chrome to allow the helper on the tab's site,
- *  before any wait. Agreed: read the page. Refused: say so, and keep the conversation. Output: none. */
+ *  before any wait. A "no" is kept for this browser session, as on Send; an agreement ends an earlier one. Agreed: read
+ *  the page. Refused: say so, and keep the conversation. Output: none. */
 continueHere.addEventListener("click", async () => {
   if (!blockedSite || asking) return;
   const { origin } = blockedSite;
   const agreed = await askForSite(origin);
+  if (agreed === null) return;
+  const key = `${DECLINED_PREFIX}${origin}`;
+  await (agreed ? chrome.storage.session.remove(key) : chrome.storage.session.set({ [key]: true })).catch(console.error);
   if (closed) return;
+  if (siteOrigin === origin) siteDeclined = !agreed;
   if (agreed) {
     if (siteNote?.origin === origin) siteNote = undefined; // an earlier line about this site is over
     blockedSite = undefined;
     await refresh();
-  } else if (agreed === false && blockedSite?.origin === origin) {
+  } else if (blockedSite?.origin === origin) {
     blockedSite.declined = true;
     entry.message = blockedText(blockedSite, conversation);
     render();

@@ -1619,8 +1619,9 @@ const refused={error:'Chrome hasn’t granted access to this tab.',noAccess:true
  *  Then move the tab there and wait for `line`; `before` counts the worker messages sent until the move. */
 async function movedPanel(agree,line='Your task moved to pay.test. Continue here?'){
  const allowed=new Set(['https://example.test/*']);
+ const held={}; // set held.answer to make every page check answer with it
  const app=await quickPanel({allowed,agree,initial:{...initialPage,title:'Page A'},
-  inspect:page=>page.url===payPage.url&&!allowed.has('https://pay.test/*')?refused:page,
+  inspect:page=>held.answer??(page.url===payPage.url&&!allowed.has('https://pay.test/*')?refused:page),
   items:({page})=>({...quickList(),document_id:page.documentId,page_version:page.observationVersion}),
   respond:request=>quick(app.calls.length===1?{status:'found',item:2}
    :{status:'ask',question:'Help or Contact?',choices:[2,3]})(request)});
@@ -1628,7 +1629,7 @@ async function movedPanel(agree,line='Your task moved to pay.test. Continue here
  const answer=app.fields['result-text'].textContent,before=app.messages.length;
  app.change(payPage,'navigation');
  await waitFor(()=>app.fields.status.textContent===line);
- return {app,answer,before};
+ return {app,answer,before,held};
 }
 const readSince=(app,before)=>app.messages.slice(before).filter(({type})=>type.startsWith('inspection_'));
 
@@ -1648,7 +1649,7 @@ test('a move to a site that is not allowed offers Continue here and reads nothin
 });
 
 test('saying no keeps the conversation and keeps saying so',async()=>{
- const {app,before}=await movedPanel(false);
+ const {app,before,held}=await movedPanel(false);
  const line='The helper cannot see this site. Your task is kept.';
  app.fields['continue-here'].emit('click');
  await waitFor(()=>app.fields.status.textContent===line);
@@ -1656,7 +1657,21 @@ test('saying no keeps the conversation and keeps saying so',async()=>{
  // The line is right before the check too, so wait until the whole check has run.
  for(let tick=0;tick<25;tick++)await new Promise(setImmediate);
  assert.equal(app.fields.status.textContent,line);
- assert.equal(app.fields['continue-here'].hidden,false);
+ // A check that fails for another reason, as while a link loads, and then the refusal again.
+ const loading='The current page is loading. Wait for it to finish.';
+ held.answer={error:loading};
+ app.change(payPage,'poll');
+ await waitFor(()=>app.fields.status.textContent===loading);
+ delete held.answer;
+ app.change(payPage,'poll');
+ await waitFor(()=>app.fields.status.textContent!==loading);
+ assert.equal(app.fields.status.textContent,line);
+ // To another tab and back.
+ app.change({...nextArticle,tabId:11},'switch');
+ await waitFor(()=>app.fields.page.textContent===nextArticle.url);
+ app.change(payPage,'switch');
+ await waitFor(()=>app.fields['continue-here'].hidden===false);
+ assert.equal(app.fields.status.textContent,line);
  assert.equal(app.fields['task-line'].hidden,false);
  assert.equal(app.storage['conversation:10'].turns.length,1);
  assert.deepEqual(readSince(app,before),[]);
