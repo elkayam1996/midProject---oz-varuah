@@ -5,6 +5,7 @@ from time import monotonic
 
 from pydantic import TypeAdapter, ValidationError
 
+from services.agent.page_descriptions import code_like
 from services.agent.prompts import QUICK_PROMPT
 from services.common.bedrock_client import (
     InvalidModelOutput, complete, structured_output_schema, validation_output_details,
@@ -23,8 +24,19 @@ def item_lines(items: list[QuickItem]) -> str:
     )
 
 
+def unreadable(item: QuickItem) -> bool:
+    """Input: one line of the list. Work: apply the full request's naming rule to its name. Output: True if it
+    must not be shown."""
+    name = item.name
+    # The list marks a name it cut at 80 characters with "..."; the mark is not part of the page's name.
+    if len(name) == 80:
+        name = name.removesuffix("...").strip()
+    return code_like(name)
+
+
 def checked_reply(request: QuickRequest, answer: str) -> QuickReply:
     """Input: the request and the model's text. Work: parse it and check every line number against the list.
+    An answer that would show a code-like name is turned into "missing", so the full request runs.
     Output: the reply with only the fields of its result. Raises InvalidModelOutput when it cannot be used."""
     try:
         decision = QuickDecision.model_validate_json(answer)
@@ -51,6 +63,12 @@ def checked_reply(request: QuickRequest, answer: str) -> QuickReply:
         if len(choices) < 2 or any(choice not in lines for choice in choices):
             raise refused("choices")
         reply.update(question=decision.question, choices=choices)
+    # What the panel would show: the found item's name; for a question, each choice's name and its section's.
+    shown = [reply["item"]] if "item" in reply else reply.get("choices", [])
+    if "choices" in reply:
+        shown = [*shown, *(request.items[line - 1].inside for line in shown if request.items[line - 1].inside)]
+    if any(unreadable(request.items[line - 1]) for line in shown):
+        return QuickReply(protocol_version=request.protocol_version, request_id=request.request_id, status="missing")
     return QuickReply(**reply)
 
 

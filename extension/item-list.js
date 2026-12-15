@@ -2,6 +2,8 @@
 (() => {
   if (globalThis.ozItemList) return;
   const LIMIT = 1200, NAME_LENGTH = 80;
+  // The longest name the panel shows; the same as MAX_NAME of the full request (services/agent/page_descriptions.py).
+  const SHOWN_LENGTH = 110;
 
   /** Input: a label from the page map. Work: make each run of white space one space, trim, cut a long name.
    *  Output: the name, at most 80 characters; '' when there is nothing to name. */
@@ -12,11 +14,32 @@
     return characters.length > NAME_LENGTH ? `${characters.slice(0, NAME_LENGTH - 3).join('')}...` : name;
   }
 
+  /** Input: a listed element. Work: write its name as the full request shows a found item (plain_name in
+   *  services/agent/page_descriptions.py): whole words up to 110 characters, with "…" when cut or when the map did not
+   *  read all of it. Output: the name. */
+  function shownName(element) {
+    const name = String(element.label).replace(/\s+/g, ' ').trim();
+    const characters = Array.from(name);
+    if (characters.length <= SHOWN_LENGTH) return element.label_complete ? name : `${name}…`;
+    let head = characters.slice(0, SHOWN_LENGTH).join('');
+    // Cut back to the last whole word, unless the cut already falls exactly between two words.
+    if (characters[SHOWN_LENGTH] !== ' ' && head.includes(' ')) head = head.slice(0, head.lastIndexOf(' '));
+    return `${head.trimEnd()}…`;
+  }
+
+  /** Input: a listed element. Work: as used_role of the full request: a combobox is a search or text field if the user
+   *  types into it (the map's typing value), otherwise a list; any other role stays. Output: the role, or null. */
+  function usedRole(element) {
+    if (element.role !== 'combobox') return element.role ?? null;
+    return { search: 'searchbox', text: 'textbox' }[element.typing] ?? 'listbox';
+  }
+
   /** Inputs: the elements of a full-page map, in page order, and the most lines to keep.
    *  Work: list every named heading and text, and every group, control or media that the page itself named. Over the
    *  limit, leave out text only: first text outside the window, then text in it, each from the end of the page.
    *  Output: {items, sources, cut}. items[i] = {n, type, name, inside, place} is what is sent; sources[i] =
-   *  {element_id, kind, role} stays in the browser; cut says whether the limit removed lines. */
+   *  {element_id, kind, role, label} stays in the browser and is what the panel shows: the role as the item is used
+   *  and the name as it is read. cut says whether the limit removed lines. */
   function shortList(elements, limit = LIMIT) {
     const listed = elements.filter(element => itemName(element.label)
       && (element.kind === 'heading' || element.kind === 'text' || element.label_complete));
@@ -47,7 +70,8 @@
       inside: sectionOf(element),
       place: element.visibility === 'covered' ? 'covered' : element.in_viewport ? 'screen' : 'scroll',
     }));
-    const sources = kept.map(element => ({ element_id: element.element_id, kind: element.kind, role: element.role ?? null }));
+    const sources = kept.map(element => ({ element_id: element.element_id, kind: element.kind,
+      role: usedRole(element), label: shownName(element) }));
     return { items, sources, cut: dropped.size > 0 };
   }
 

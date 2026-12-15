@@ -61,6 +61,21 @@ class QuickWorkflowTests(unittest.IsolatedAsyncioTestCase):
         reply = await self.answer_with({"result": "ask", "item": None, "question": "Book or cancel?", "choices": [2, 3]})
         self.assertEqual((reply.status, reply.question, reply.choices), ("ask", "Book or cancel?", [2, 3]))
 
+    async def test_an_answer_that_would_show_a_code_like_name_is_missing(self):
+        """The full request is sent instead, so an identifier or a type word is never shown as a name."""
+        items = [*ITEMS, {"n": 4, "type": "group", "name": "footer", "inside": None, "place": "scroll"},
+                 {"n": 5, "type": "link", "name": "Contact us", "inside": 4, "place": "scroll"},
+                 {"n": 6, "type": "button", "name": "btn_primary", "inside": None, "place": "screen"},
+                 {"n": 7, "type": "text", "name": "x_" + "a" * 75 + "...", "inside": None, "place": "screen"}]
+        request = QuickRequest.model_validate_json(json.dumps({**BASE, "items": items}))
+        for decision in ({"result": "found", "item": 6, "question": None, "choices": []},
+                         {"result": "found", "item": 7, "question": None, "choices": []},
+                         {"result": "ask", "item": None, "question": "Which one?", "choices": [2, 6]},
+                         {"result": "ask", "item": None, "question": "Which one?", "choices": [2, 5]}):
+            self.complete.return_value = json.dumps(decision)
+            reply = await answer_quick(request)
+            self.assertEqual((reply.status, reply.item, reply.question, reply.choices), ("missing", None, None, None))
+
     async def test_an_answer_that_is_not_json_is_refused(self):
         """Unreadable model text ends as the service's usual error, so it is not logged with a traceback."""
         self.complete.return_value = "I think it is line 2."

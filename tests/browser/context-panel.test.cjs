@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const panelScript = readFileSync(resolve(__dirname, "../../extension/panel.js"), "utf8");
 const voiceScript = readFileSync(resolve(__dirname, "../../extension/voice.js"), "utf8");
 const loadWorker = require("./load-worker.cjs");
+const { shortList } = require("../../extension/item-list.js");
 const previewPort = require("./preview-port.cjs");
 const protocol_version = "context-v1";
 const sessionId = "e471d519-0a57-4f05-8f00-308625633247";
@@ -1205,14 +1206,15 @@ test('an image-only context request captures its document bounds and resumes wit
 const helpBinding={document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',
   binding_id:'binding',targets:[{element_id:'document:help',selector:'#help',owner_region_id:'article'}]};
 /** Answer a locate exchange for the Help link; `intent`, `targetId` and `binding` can be changed per test. */
-function locateExchange({intent='locate',targetId='document:help',binding=helpBinding}={}){
+function locateExchange({intent='locate',targetId='document:help',binding=helpBinding,
+  located={label:'Help',kind:'control',role:'link'}}={}){
   let initial;
   return request=>{
     if(request.url.endsWith('/inspection-requests')){initial=request.payload;
       return {protocol_version,status:'need_screen_targets',intent,view_id:'visible-view',target_ids:[targetId],outcome:'Show Help',
         continuation:{...identity(initial),continuation_id:randomUUID(),resume_stage:'agent'}};}
     return {...identity(initial),protocol_version,status:'complete',kind:'locate',coverage,
-      locate:{element_id:targetId,label:'Help',kind:'control',role:'link'},screen_binding:binding};
+      locate:{element_id:targetId,...located},screen_binding:binding};
   };
 }
 const boundHelp=()=>({binding:helpBinding,regions:[],evidence:{document_id:initialPage.documentId,page_version:initialPage.observationVersion,results:[]}});
@@ -1295,8 +1297,9 @@ const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true});
 const quickList=()=>({document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',sessionId,cut:false,
   items:[{n:1,type:'group',name:'Support',inside:null,place:'screen'},{n:2,type:'link',name:'Help',inside:1,place:'screen'},
          {n:3,type:'link',name:'Contact',inside:1,place:'scroll'}],
-  sources:[{element_id:'document:support',kind:'group',role:null},{element_id:'document:help',kind:'control',role:'link'},
-           {element_id:'document:contact',kind:'control',role:'link'}]});
+  sources:[{element_id:'document:support',kind:'group',role:null,label:'Support'},
+           {element_id:'document:help',kind:'control',role:'link',label:'Help'},
+           {element_id:'document:contact',kind:'control',role:'link',label:'Contact'}]});
 /** Answer the quick request with `reply`, and hand any other request to `full`. */
 const quick=(reply,full=()=>assert.fail('Unexpected full request'))=>request=>request.url.endsWith('/quick-requests')
   ?{protocol_version:'quick-v1',request_id:request.payload.request_id,...reply}:full(request);
@@ -1354,7 +1357,7 @@ test('a quick answer that cannot be used sends the full request',async()=>{
   next_action:'Retry or revise the request.',request_id:request.payload.request_id}});
  const refused=()=>{const full=locateExchange();return request=>request.url.endsWith('/quick-requests')?unusable(request):full(request);};
  // Two lines that would be two buttons with the same name in the same section.
- const alike=()=>{const list=quickList();list.items[2].name='Help';return list;};
+ const alike=()=>{const list=quickList();list.items[2].name=list.sources[2].label='Help';return list;};
  for(const options of [{respond:quick({status:'found',item:9},locateExchange())},{respond:refused()},
   {respond:quick({status:'ask',question:'Which help?',choices:[2,3]},locateExchange()),items:alike},
   {respond:locateExchange(),items:()=>({error:'TypeError: x is not a function'})}]){
@@ -1387,4 +1390,44 @@ test('a quick attempt that gave up leaves the request as if it had not run',asyn
  assert.equal(app.fields.status.textContent,'Request canceled.');
  assert.equal(app.transportCalls.some(call=>call.method==='DELETE'),false);
  assert.deepEqual(app.log,[]);
+});
+
+test('a quick answer names and types an item as the full request does',async()=>{
+ // A combobox the user types into, with a name longer than a line of the list (80) and than a shown name (110).
+ const label='Search for a benefit, a form, a tax code, a passport office or any other government service by its name or by its number';
+ const {items,sources}=shortList([{element_id:'document:help',kind:'control',role:'combobox',typing:'text',label,
+  label_complete:true,in_viewport:true,visibility:'visible'}]);
+ // What the service makes of the same element (plain_name and used_role).
+ const located={label:'Search for a benefit, a form, a tax code, a passport office or any other government service by its name or by…',
+  kind:'control',role:'textbox'};
+ const quickly=await quickPanel({items:()=>({...quickList(),items,sources}),respond:quick({status:'found',item:1})});
+ const fully=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange({located}),screenTargets:boundHelp});
+ const seen=[];
+ for(const app of [quickly,fully]){
+  app.edit('Where do I search?');app.send();
+  await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+  const [card]=sent(app,'locate_target');
+  seen.push({sentence:app.fields['result-text'].textContent,name:card.label,kind:card.kind});
+ }
+ assert.deepEqual(seen[0],seen[1]);
+ assert.equal(seen[0].kind,'Text field');
+ assert.equal(quickly.calls[0].payload.items[0].name,`${label.slice(0,77)}...`,'the model gets the same line as before');
+});
+
+test('a quick question does not come back with buttons once the page was looked at again',async()=>{
+ let looks=0,storedWhileLooking,app;
+ app=await quickPanel({respond:quick({status:'ask',question:'Help or Contact?',choices:[2,3]}),items:()=>{
+  // The second look is the typed answer's: note what a panel closing now would restore, then cancel.
+  if(++looks===2){storedWhileLooking=structuredClone(app.storage['page:10']);app.fields['cancel-request'].emit('click');}
+  return quickList();
+ }});
+ app.edit('Where is the support page?');app.send();
+ await waitFor(()=>app.fields['choice-answers'].children.length===2&&app.fields['cancel-request'].hidden===true);
+ app.edit('the second one');app.send();
+ await waitFor(()=>app.fields.status.textContent==='Request canceled.');
+ assert.equal(app.fields['result-text'].textContent,'Help or Contact?');
+ assert.equal(app.fields['choice-answers'].children.length,0);
+ assert.equal(app.fields['request-label'].textContent,'Your answer');
+ assert.equal(storedWhileLooking.result.clarification.choices,undefined);
+ assert.equal(app.storage['page:10'].result.clarification.choices,undefined);
 });

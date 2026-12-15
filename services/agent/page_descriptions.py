@@ -94,17 +94,22 @@ def used_role(item):
     return {'search': 'searchbox', 'text': 'textbox'}.get(item.typing, 'listbox') if item.role == 'combobox' else item.role
 
 
+def code_like(text):
+    """Input: a name with single spaces. Work: see whether it says nothing to a person: empty, only a type word, a
+    CSS measurement, an identifier-like token or code. Output: True if it must not be shown."""
+    return bool(not text or text.casefold() in TYPE_WORDS or CSS_MEASURE.match(text) or IDENTIFIER.match(text)
+                or any(pattern.match(text) for pattern in CODE))
+
+
 def plain_name(item):
-    """Input: an observed item. Work: collapse spaces and reject a label that is only a type word, a CSS
-    measurement, an identifier-like token or code, or a control's or group's incomplete label; cut a long
-    label at a word boundary and mark cut or incomplete text with an ellipsis. Output: the name without
-    quotes, or None if it is unusable."""
+    """Input: an observed item. Work: collapse spaces and reject a code-like label, or a control's or group's
+    incomplete label; cut a long label at a word boundary and mark cut or incomplete text with an ellipsis.
+    Output: the name without quotes, or None if it is unusable."""
     text = ' '.join(item.label.split())
     # A control's or group's label is a name only when the page gave it one; otherwise it is a tag or role descriptor.
     if item.kind in ('control', 'group') and not item.label_complete:
         return None
-    if (not text or text.casefold() in TYPE_WORDS or CSS_MEASURE.match(text) or IDENTIFIER.match(text)
-            or any(pattern.match(text) for pattern in CODE)):
+    if code_like(text):
         return None
     if len(text) > MAX_NAME:
         text = _cut(text, MAX_NAME)

@@ -1163,7 +1163,10 @@ async function post(run, url, payload, signal = run.controller.signal) {
   if (response.status === 404 || response.status === 405) {
     throw new Error("The Agent no longer serves this inspection route. Restart it from the current project and select Send again.");
   }
-  const value = await response.json().catch(() => { throw new Error(invalidReply); });
+  const value = await response.json().catch(() => {
+    signal.throwIfAborted(); // Time that ran out while the reply was read is a timeout, not a bad reply.
+    throw new Error(invalidReply);
+  });
   if (!response.ok) {
     const error = value?.error;
     if (error?.request_id !== run.identity.request_id || !textValue(error.message) || !textValue(error.next_action)) {
@@ -1402,12 +1405,13 @@ async function continueInspection(reply) {
 }
 
 /** Inputs: a list from the page and a line number. Output: that line as the panel uses it: the page's own name as
- *  label, the element's kind and role, and the name of its section, when it has one, as location. */
+ *  label, the element's kind and role, and the name of its section, when it has one, as location. Names and role are
+ *  the ones kept in the browser for showing, not the ones sent to the model. */
 function quickItem(listing, n) {
-  const { name, inside } = listing.items[n - 1];
-  const { element_id, kind, role } = listing.sources[n - 1];
-  return { n, element_id, label: name, kind, ...(role ? { role } : {}),
-    ...(inside ? { location: listing.items[inside - 1].name } : {}) };
+  const { inside } = listing.items[n - 1];
+  const { element_id, kind, role, label } = listing.sources[n - 1];
+  return { n, element_id, label, kind, ...(role ? { role } : {}),
+    ...(inside ? { location: listing.sources[inside - 1].label } : {}) };
 }
 
 /** Check a quick reply against the request and the number of lines that were sent. Output: true when usable. */
@@ -1421,13 +1425,13 @@ function validQuickReply(reply, count, run) {
 }
 
 /** Input: the observation a list came from and one item of it. Work: ask Chrome to confirm that exact element,
- *  then show stage 1's highlight. Nothing is shown if the page changed, or a new request or Cancel took over,
- *  while Chrome was asked. Output: none. Throws the page code's own sentence when it cannot be confirmed. */
+ *  then show stage 1's highlight. Nothing is shown if the page changed, a new request or Cancel took over, or the
+ *  panel moved on to another entry ("Start new request"), while Chrome was asked. Output: none. Throws the page code's own sentence when it cannot be confirmed. */
 async function showQuickItem(seen, found) {
-  const expected = page, owner = operation;
+  const expected = page, owner = operation, asked = entry;
   const details = await ask("inspection_screen_targets", { page: expected, pageVersion: seen.page_version,
     viewId: seen.view_id, targetIds: [found.element_id], obligations: [], intent: "locate" });
-  if (closed || operation !== owner || !samePage(expected, page)) return;
+  if (closed || operation !== owner || entry !== asked || !samePage(expected, page)) return;
   if (details?.error) throw new Error(details.error);
   const binding = details?.binding, target = binding?.targets?.[0];
   if (binding?.document_id !== seen.document_id || binding.page_version !== seen.page_version
@@ -1614,6 +1618,14 @@ async function startInspection(text, retrying = false, choiceId) {
       });
       if (ownsPage(run)) await continueInspection(reply);
       return;
+    }
+    if (previous?.clarification?.quick) {
+      // Looking at the page again ends the view a quick question's buttons point into. The question stays, without
+      // them, and is answered by typing; it is saved first, in case the panel closes during the look.
+      delete previous.clarification.choices;
+      delete previous.clarification.quick;
+      await save();
+      if (!ownsPage(run)) return;
     }
     if (run.quickMode && !feedback && await tryQuick(run)) return;
     if (!ownsPage(run)) return;
