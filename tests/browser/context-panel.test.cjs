@@ -1250,12 +1250,13 @@ test('locate may name an element that is not on screen; an action may not',async
  assert.equal(refused.messages.some(message=>message.type==='inspection_screen_targets'),false);
 });
 
-test('a covered element is reported as covered',async()=>{
+test('a covered element is not outlined and the panel says what to do',async()=>{
  const app=await panel({capabilities:screenCapabilities,screen:screenFixture,respond:locateExchange(),screenTargets:boundHelp,
-  locate:()=>({shown:true,element_id:'document:help',scrolled:false,covered:true,enlarged:false,position:{vertical:'bottom',horizontal:'center'}})});
+  locate:()=>({shown:false,element_id:'document:help',scrolled:false,covered:true,enlarged:false,position:{vertical:'bottom',horizontal:'center'}})});
  app.edit('Where is the help page?');app.send();
- await waitFor(()=>/covering it/.test(app.fields['result-text'].textContent));
- assert.equal(app.fields['result-text'].textContent,'“Help” (link) is near the bottom of the page, in the center. Something on the page is covering it. Close what is in front of it, then send the request again.');
+ await waitFor(()=>/under the site/.test(app.fields['result-text'].textContent));
+ assert.equal(app.fields['result-text'].textContent,"It's under the site's message. Close the message, then ask again.");
+ assert.equal(app.fields['clear-highlight'].hidden,true);
 });
 
 test('a highlight that cannot be shown says so and offers no remove button',async()=>{

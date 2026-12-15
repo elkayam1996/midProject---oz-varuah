@@ -634,14 +634,15 @@ function foundName(found) {
   return `“${label}” (${kindWord(found).toLowerCase()})`;
 }
 
-/** Build the sentence that says where the found element is and what state its highlight is in. Input:
- *  entry.result.locate, after the page has reported a position. Output: the two sentences. */
+/** Build the sentences that say where the found element is and what state its highlight is in. Input:
+ *  entry.result.locate, after the page has reported a position. Work: for a covered item nothing is outlined, so only
+ *  what to do is said. Output: the sentences. */
 function locateText(found) {
+  // The same words as BEHIND_DIALOG in visible-map.js.
+  if (found.covered) return "It's under the site's message. Close the message, then ask again.";
   const vertical = { top: "near the top of the page", middle: "around the middle of the page", bottom: "near the bottom of the page" };
   const horizontal = { left: "on the left", center: "in the center", right: "on the right" };
-  const state = !found.shown ? "The highlight is removed."
-    : found.covered ? "Something on the page is covering it. Close what is in front of it, then send the request again."
-    : "It is highlighted on the page.";
+  const state = found.shown ? "It is highlighted on the page." : "The highlight is removed.";
   return `${foundName(found)} is ${vertical[found.position.vertical]}, ${horizontal[found.position.horizontal]}. ${state}`;
 }
 
@@ -665,8 +666,8 @@ async function showLocated() {
   const receipt = await ask("locate_target", { page: expected, pageVersion, screenBinding: selected.screenBinding,
     label: found.label, kind: kindWord(found) }).catch(() => null);
   if (closed || !samePage(expected, page) || pageVersion !== entry.observation || selected !== entry.result) return;
-  if (receipt?.shown) {
-    Object.assign(found, { shown: true, covered: receipt.covered, position: receipt.position });
+  if (receipt?.shown || receipt?.covered) {
+    Object.assign(found, { shown: receipt.shown, covered: receipt.covered, position: receipt.position });
     selected.text = locateText(found);
   } else {
     entry.error = true;

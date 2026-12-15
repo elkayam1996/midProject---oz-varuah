@@ -169,3 +169,21 @@ The third failed in stage 1's check too. The screenshot shows the search box cut
 ## Limits of this check
 
 Ten requests, sent once each, on home pages, on one day, on one machine. The AI's choice can differ between runs, and public pages, their banners and their advertisements change. No quick question reached the user, so the question buttons were not checked here.
+
+## After the check: an item under a site's box (15 December 2026)
+
+The helper was changed after the check above. When something lies over the whole of the found item, nothing is outlined, dimmed or enlarged, and the panel says "It's under the site's message. Close the message, then ask again." The rule looks only at what is drawn over the item, so it names no site. An item already on screen under a bar fixed to the window is first scrolled to the middle and looked at again. The older refusal for an item behind an open pop-up window now says the same words.
+
+Re-run with the changed extension on public pages, one run each, nothing pressed (screenshots and records are in the scratch folder of that day's run only):
+
+| Request | Site | What the panel said | Anything drawn on the page | Time (s) |
+|---|---|---|---|---|
+| 9 (same sentence as before) | apnews.com | It's under the site's message. Close the message, then ask again. | no | 3.9 |
+| 10 (same sentence; the full request, as before) | apnews.com | the same words (the first run, before the pop-up refusal was reworded, said "a window on the page is in front of it") | no | 10.9 |
+| New: "Where is the sports section?" | spiegel.de | the same words; the consent box covers the page | no | 2.6 |
+| 6 (same sentence as before) | mta.info | "Fares & Tolls" highlighted, as before | yes, as before | 1.4 |
+
+- A fifth request, "Where is the sports section?" on lemonde.fr, was answered "I couldn't find it on this page." It is not a covered case and was not looked into.
+- The bar rule was checked on a test page only, not on a real site.
+- A box that opens after the highlight is shown is not noticed.
+- Tests: unit 101, HTTP 16, browser 115 and 1 skipped, real Chrome 57 of 57 (the five screenshot tests passed with the screen unlocked).

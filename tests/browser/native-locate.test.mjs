@@ -81,7 +81,7 @@ test('a locate binding accepts a target below the screen, and the spotlight scro
     cleared: { shown: false }, left: false, status: { shown: false } });
 });
 
-test('the spotlight is drawn above an open dialog, refuses a target the dialog blocks, and reports a covered target',native,async()=>{
+test('the spotlight is drawn above an open dialog, refuses a target the dialog blocks, and draws nothing over a covered target',native,async()=>{
   const result=await inPage(`
     document.body.innerHTML = '<button id="behind">Behind</button>'
       + '<dialog id="d" style="position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0"><button id="ok">Accept all</button></dialog>';
@@ -92,14 +92,20 @@ test('the spotlight is drawn above an open dialog, refuses a target the dialog b
     ozSpotlight.clear(); document.querySelector('#d').close();
     document.body.innerHTML = '<button id="under">Under</button><div style="position:fixed;inset:0;background:#fff"></div>';
     const under = ozSpotlight.show({ bindingId: bind('#under').binding_id, label: 'Under' });
+    const drawnUnder = Boolean(document.querySelector('[data-oz-spotlight]'));
+    // A bar that stays at the top of the window lies over an item that was already on screen: it is scrolled out from under.
+    document.body.innerHTML = '<div style="position:fixed;top:0;left:0;right:0;height:80px;background:#fff"></div><div style="height:500px"></div>'
+      + '<button id="bar">Under the bar</button><div style="height:3000px"></div>';
+    scrollTo(0, 470); // the button is now near the top of the window, under the bar
+    const bar = ozSpotlight.show({ bindingId: bind('#bar').binding_id, label: 'Under the bar' });
     // Parts of one control drawn over each other hide nothing: a see-through box over a button, a label over its field.
     const over = 'position:absolute;inset:0;width:100%;height:100%;margin:0';
     document.body.innerHTML = '<div style="position:relative;width:200px"><button id="more">More</button><input type="checkbox" style="' + over + ';opacity:0"></div>'
       + '<div style="position:relative;width:200px"><input id="name"><label for="name" style="' + over + ';background:#fff">Name</label></div>';
     const layered = ['#more', '#name'].map(id => ozSpotlight.show({ bindingId: bind(id).binding_id, label: id }).covered);
-    return { blocked, inDialog: [inDialog.shown, inDialog.covered], top, under: [under.shown, under.covered], layered };`);
-  assert.deepEqual(result, { blocked: 'BLOCKING_DIALOG', inDialog: [true, false], top: true, under: [true, true],
-    layered: [false, false] });
+    return { blocked, inDialog: [inDialog.shown, inDialog.covered], top, under: [under.shown, under.covered, drawnUnder], bar: [bar.shown, bar.covered], layered };`);
+  assert.deepEqual(result, { blocked: 'BLOCKING_DIALOG', inDialog: [true, false], top: true, under: [false, true, false],
+    bar: [true, false], layered: [false, false] });
 });
 
 test('the outline follows the target on scroll, and Escape, a press on the page, or hiding or removing the target clears it',native,async()=>{

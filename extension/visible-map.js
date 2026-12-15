@@ -10,7 +10,7 @@
   const ignoredSelector = 'script,style,template,noscript,svg,textarea,select,[contenteditable]:not([contenteditable="false"])';
   const LIMIT = 2000;
   // For an item that was found but that an open dialog is in front of.
-  const BEHIND_DIALOG = 'I found it, but a window on the page is in front of it. Close that window yourself, then ask again.';
+  const BEHIND_DIALOG = "It's under the site's message. Close the message, then ask again."; // the words the panel uses for a covered item
   // For an item that was found but that the page is not showing now, such as a bar that hides while scrolling.
   const NOT_SHOWN = 'I found it, but the page is not showing it right now. Scroll to the top of the page, or open the menu that holds it, then ask again.';
   const ITEM_CHANGED = 'That item changed on the page before I could use it. Send the request again.';

@@ -555,10 +555,13 @@
    * Input: {bindingId, label, kind, targets}: the binding of the one found element, its name, optionally a short word
    * for what it is, and optionally the binding's nodes when the caller has checked it just now, with nothing run since.
    * Without them the binding is checked here.
-   * Work: replace any earlier highlight, scroll the element into the window, make it bigger when that can be done
-   * cleanly, and draw the outline and the name card over the page until Escape, a press on the page, or the page hiding
+   * Work: replace any earlier highlight and scroll the element into the window. When something lies over the whole of
+   * it, such as a site's message box, nothing is made bigger or drawn: an outline would surround the box, not the item.
+   * An item already in the window is first scrolled to the middle, out from under a bar that stays at an edge.
+   * Otherwise make it bigger when that can be done cleanly, and draw the outline and the name card over the page until Escape, a press on the page, or the page hiding
    * or removing the element. The highlight stays on the element when the page moves it.
-   * Output: the receipt {shown, binding_id, element_id, scrolled, covered, enlarged, position, ring, card, label}. Draws nothing
+   * Output: the receipt {shown, binding_id, element_id, scrolled, covered, enlarged, position, ring, card, label}.
+   * For a covered item it is {shown: false, covered: true} with the same identity and position. Draws nothing
    * and throws TARGET_CHANGED when the binding no longer names that element, or HIDDEN_TARGET when the element is
    * still there but the page is not showing it.
    */
@@ -573,10 +576,11 @@
 
     const before = drawnRect(node), size = windowSize();
     // Also scrolled when a box inside the window cuts it off, such as a carousel or a scroll box.
-    const scrolled = !globalThis.ozPageCapture.screenShows(node, false)
+    let scrolled = !globalThis.ozPageCapture.screenShows(node, false)
       || before.left < 0 || before.top < 0 || before.right > size.width || before.bottom > size.height;
     // Scrolling to an element with no box does nothing, so its first child is brought into view instead.
     const anchor = getComputedStyle(node).display === 'contents' ? node.firstElementChild ?? node.parentElement : node;
+    scrolled ||= isCovered(node, before, size);
     if (scrolled) anchor.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const at = drawnRect(node);
     // Asked after scrolling, which can bring it out of a box. What is still outside the window cannot be shown.
@@ -591,6 +595,10 @@
       vertical: third(down, ['top', 'middle', 'bottom']),
       horizontal: third(centre.x / size.width, ['left', 'center', 'right']),
     };
+    const name = label.length > 120 ? `${label.slice(0, 120)}…` : label;
+    if (isCovered(node, at, size)) { // asked before anything is drawn over the page
+      return { shown: false, binding_id: bindingId, element_id, scrolled, covered: true, position, label: name };
+    }
 
     let look = ownLook(node);
     const grown = enlarge(node);
@@ -600,9 +608,7 @@
     try {
       host.setAttribute('data-oz-spotlight', '');
       host.popover = 'manual';
-      const covered = isCovered(node, drawnRect(node), size); // asked before the highlight itself is drawn
       const ring = make('div', 'oz-ring'), card = make('div', 'oz-card');
-      const name = label.length > 120 ? `${label.slice(0, 120)}…` : label;
       card.dir = 'auto';
       card.append(make('p', 'oz-name', name), ...(kind ? [make('p', 'oz-kind', kind)] : []));
       const layer = make('div', 'oz');
@@ -614,7 +620,7 @@
       // rectangle is already in window pixels, so the highlight cancels that zoom and draws in window pixels too.
       layer.style.zoom = String(1 / host.currentCSSZoom);
 
-      const receipt = { shown: true, binding_id: bindingId, element_id, scrolled, covered, enlarged: Boolean(effect),
+      const receipt = { shown: true, binding_id: bindingId, element_id, scrolled, covered: false, enlarged: Boolean(effect),
         position, label: name };
       shown.receipt = receipt;
       let drawn; // the element's rectangle that the highlight was last placed around
