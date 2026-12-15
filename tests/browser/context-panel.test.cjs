@@ -8,6 +8,7 @@ const vm = require("node:vm");
 
 const panelScript = readFileSync(resolve(__dirname, "../../extension/panel.js"), "utf8");
 const voiceScript = readFileSync(resolve(__dirname, "../../extension/voice.js"), "utf8");
+const conversationScript = readFileSync(resolve(__dirname, "../../extension/conversation.js"), "utf8");
 const loadWorker = require("./load-worker.cjs");
 const { shortList } = require("../../extension/item-list.js");
 const previewPort = require("./preview-port.cjs");
@@ -118,6 +119,8 @@ async function panel({
     permissionCalls.push({ name, argument: structuredClone(argument), after: messages.length });
   const timers = [];
   let page = { ...initial };
+  tabs.get = async () => ({ url: page.url, title: page.title });
+  tabs.query = async () => [await tabs.get()];
   let poll;
   let now = Date.now();
   const context = vm.createContext({
@@ -250,6 +253,7 @@ async function panel({
     },
   });
   vm.runInContext(voiceScript, context);
+  vm.runInContext(conversationScript, context);
   vm.runInContext(panelScript, context);
   if (ready) await waitFor(() => fields.page.textContent === initial.url);
   return { fields, storage, calls, transportCalls, messages, ports, log, context, timers, openedTabs, permissionCalls,
@@ -1371,8 +1375,10 @@ test("Stop helping on this site cleans the page before it gives up the access", 
   app.edit("Where is the help page?");
   app.send();
   await waitFor(() => /highlighted/.test(app.fields["result-text"].textContent));
+  await waitFor(() => app.storage["conversation:10"] && app.fields["cancel-request"].hidden === true);
   app.fields["stop-site"].emit("click");
   await waitFor(() => app.fields.status.textContent === noAccess);
+  assert.equal(app.storage["conversation:10"], undefined);
   assert.equal(app.fields.send.textContent, "Allow and send");
   assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site. Send a request to start again.");
   const removed = app.permissionCalls.filter(({ name }) => name === "remove");
@@ -1383,7 +1389,7 @@ test("Stop helping on this site cleans the page before it gives up the access", 
   assert.equal(app.fields["site-note"].textContent, "");
 });
 
-const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true});
+const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true,conversation_v1:true});
 const quickList=()=>({document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',sessionId,cut:false,
   items:[{n:1,type:'group',name:'Support',inside:null,place:'screen'},{n:2,type:'link',name:'Help',inside:1,place:'screen'},
          {n:3,type:'link',name:'Contact',inside:1,place:'scroll'}],
@@ -1540,4 +1546,60 @@ test('a quick question does not come back with buttons once the page was looked 
  assert.equal(app.fields['request-label'].textContent,'Your answer');
  assert.equal(storedWhileLooking.result.clarification.choices,undefined);
  assert.equal(app.storage['page:10'].result.clarification.choices,undefined);
+});
+
+/** A quick panel that reads its list from whichever page is shown. The first request finds the Help link; later ones
+ *  are answered with a question. */
+async function conversationPanel(){
+ const app=await quickPanel({initial:{...initialPage,title:'Page A'},
+  items:({page})=>({...quickList(),document_id:page.documentId,page_version:page.observationVersion}),
+  respond:request=>quick(app.calls.length===1?{status:'found',item:2}
+   :{status:'ask',question:'Help or Contact?',choices:[2,3]})(request)});
+ return app;
+}
+/** Send one request and wait until its answer is in the tab's conversation and the run is over. */
+async function askAndRemember(app,text,tabId=10){
+ const turns=()=>app.storage[`conversation:${tabId}`]?.turns.filter(turn=>turn.kind==='request').length??0;
+ const before=turns();
+ app.edit(text);app.send();
+ await waitFor(()=>turns()===before+1&&app.fields['cancel-request'].hidden===true);
+}
+
+test('a follow-up on the next page carries the earlier question, its answer and the new page',async()=>{
+ const app=await conversationPanel();
+ await askAndRemember(app,'Where is the help page?');
+ const answer=app.fields['result-text'].textContent;
+ app.change({...nextArticle,title:'Page B'},'navigation');
+ await waitFor(()=>app.fields.page.textContent===nextArticle.url&&app.fields['task-line'].hidden===false);
+ await askAndRemember(app,'And the other one?');
+ const [first,second]=app.calls.map(call=>call.payload);
+ assert.equal(first.recent,undefined);
+ assert.deepEqual(second.recent,[{kind:'request',asked:'Where is the help page?',answer,page_title:'Page A'},
+  {kind:'page',page_title:'Page B'}]);
+ assert.ok(!JSON.stringify(second.recent).includes('example.test'),'no address is sent');
+ assert.equal(app.fields['task-name'].textContent,'Where is the help page?');
+});
+
+test('Start new request ends the conversation',async()=>{
+ const app=await conversationPanel();
+ await askAndRemember(app,'Where is the help page?');
+ assert.equal(app.fields['new-request'].hidden,false);
+ app.fields['new-request'].emit('click');
+ await waitFor(()=>!app.storage['conversation:10']);
+ assert.equal(sent(app,'clear_locate').length,1);
+ assert.equal(app.fields['task-line'].hidden,true);
+ await askAndRemember(app,'Where is the contact page?');
+ assert.equal(app.calls[1].payload.recent,undefined);
+});
+
+test('each tab has its own conversation',async()=>{
+ const app=await conversationPanel();
+ await askAndRemember(app,'Where is the help page?');
+ app.change({...nextArticle,tabId:11},'switch');
+ await waitFor(()=>app.fields.page.textContent===nextArticle.url);
+ assert.equal(app.fields['task-line'].hidden,true);
+ await askAndRemember(app,'Where is the contact page?',11);
+ assert.equal(app.calls[1].payload.recent,undefined);
+ assert.equal(app.storage['conversation:10'].task,'Where is the help page?');
+ assert.equal(app.storage['conversation:11'].task,'Where is the contact page?');
 });

@@ -18,7 +18,8 @@ chrome.action.onClicked.addListener((tab) => {
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
-  chrome.storage.session.remove([`page:${tabId}`, `focus-result:${tabId}`]).catch(console.error);
+  chrome.storage.session.remove([`page:${tabId}`, `focus-result:${tabId}`, `conversation:${tabId}`])
+    .catch(console.error);
 });
 
 const pageEffectTypes = new Set(["preview_apply", "preview_recover", "focus_target", "read_target"]);

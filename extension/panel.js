@@ -1,4 +1,4 @@
-// Drives the side panel's consent, site access, document drafts and versioned Agent exchanges.
+// Drives the side panel's consent, site access, document drafts, conversation and versioned Agent exchanges.
 const AGENT_ORIGIN = "http://127.0.0.1:8005";
 const AGENT_URL = `${AGENT_ORIGIN}/inspection-requests`;
 const PROTOCOL = "context-v1";
@@ -20,6 +20,8 @@ const newRequest = document.querySelector("#new-request");
 const cancelRequest = document.querySelector("#cancel-request");
 const stopSite = document.querySelector("#stop-site");
 const siteNoteLine = document.querySelector("#site-note");
+const taskLine = document.querySelector("#task-line");
+const taskName = document.querySelector("#task-name");
 const pageLabel = document.querySelector("#page");
 const consentSite = document.querySelector("#consent-site");
 const status = document.querySelector("#status");
@@ -81,6 +83,8 @@ let asking = false; // Chrome's question is open
 // `moves` and also shows while no page can be read, until the user switches tabs or a page loads.
 let siteNote;
 let pageMoves = 0; // tab switches and page loads seen in this window
+let conversation = null; // the conversation record of the tab shown (conversation.js)
+let ended = 0; // conversations ended in this panel: an answer still being added when one ends is not kept
 let entry = { draft: "", message: checking };
 let operation;
 let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
@@ -437,8 +441,12 @@ function render() {
   const note = siteNote && (siteNote.origin === siteOrigin || (!siteOrigin && siteNote.moves === pageMoves))
     ? siteNote.text : "";
   if (siteNoteLine.textContent !== note) siteNoteLine.textContent = note;
-  newRequest.hidden = !clarifying;
-  newRequest.disabled = Boolean(operation);
+  taskLine.hidden = !conversation;
+  // Cut by whole characters, so an emoji is not split.
+  const task = conversation ? Array.from(conversation.task).slice(0, 80).join("") : "";
+  if (taskName.textContent !== task) taskName.textContent = task;
+  newRequest.hidden = !page || !(clarifying || conversation);
+  newRequest.disabled = Boolean(operation) || previewBusy;
   cancelRequest.hidden = !operation;
   homepageAnswers.hidden = clarificationState(entry.result)?.topic !== "homepage_article";
   renderChoices();
@@ -1065,9 +1073,43 @@ async function allowSite(origin) {
   render();
 }
 
+/** Input: a page the panel showed. Output: its tab's title, or '' when Chrome fails or the tab has moved on. */
+async function pageTitle(shown) {
+  const tab = await chrome.tabs.get(shown.tabId).catch(() => null);
+  return sameRoute(tab?.url, shown.url) ? tab.title ?? "" : "";
+}
+
+/** Input: the page of the answered request, the request's text, the kind of answer and, for a found item, its
+ *  description. Work: add the request and the answer the panel shows to that tab's conversation and show its task.
+ *  Nothing is added when the panel no longer shows that page, or when the conversation was ended meanwhile. A storage
+ *  failure goes to the console and never changes the answer. Output: none. */
+async function remember(expected, asked, kind, item) {
+  if (closed || !samePage(expected, page)) return;
+  const text = entry.result?.text ?? entry.message; // read now: the panel may move on while Chrome is asked
+  const endings = ended;
+  const title = await pageTitle(expected);
+  if (endings !== ended) return;
+  try {
+    const record = await ozConversation.addRequest(expected.tabId,
+      { page: { url: expected.url, title }, asked, answer: { kind, text }, ...(item ? { item } : {}) });
+    if (endings !== ended || page?.tabId !== expected.tabId) return;
+    conversation = record;
+    render();
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** Input: a tab. Work: forget its conversation, also an answer that is still being added to it. Output: none. */
+async function endConversation(tabId) {
+  ended++;
+  if (page?.tabId === tabId) conversation = null;
+  await ozConversation.end(tabId).catch(console.error);
+}
+
 /** Input: a press on "Stop helping on this site". Work: clean the page first, because without the access the helper
- *  may no longer reach it: undo an active change (and stop there if that fails) and remove the highlight. Then give up
- *  the site's permission and sharing agreement and empty the panel. Output: none. */
+ *  may no longer reach it: undo an active change (and stop there if that fails) and remove the highlight. Then end the
+ *  tab's conversation, give up the site's permission and sharing agreement and empty the panel. Output: none. */
 async function stopHelping() {
   const origin = siteOrigin, shown = page, moves = pageMoves;
   if (!origin || operation || previewBusy) return;
@@ -1075,7 +1117,8 @@ async function stopHelping() {
     await changePreview("preview_undo");
     if (activeVersion) return; // the panel already says what to do
   }
-  await ask("clear_locate", { page: shown }).catch(() => {});
+  // The conversation is that tab's, so it ends also when the panel has moved on during the press.
+  await Promise.all([ask("clear_locate", { page: shown }).catch(() => {}), endConversation(shown.tabId)]);
   await chrome.permissions.remove({ origins: [sitePattern(origin)] });
   // Set before anything else can happen: a page check may already find that the page can no longer be read.
   siteNote = { origin, text: STOPPED_NOTE, moves };
@@ -1135,6 +1178,7 @@ function showUnavailable(error) {
   siteOrigin = undefined;
   grantedOrigin = undefined;
   allowedOrigin = undefined;
+  conversation = null;
   entry = { draft: "", message: error, error: true };
   render();
 }
@@ -1195,13 +1239,15 @@ async function refresh() {
     if (!samePage(next, latest)) return refresh();
     next = latest;
   }
-  const allowed = await siteAllowed(origin);
+  const [allowed, remembered] = await Promise.all([siteAllowed(origin),
+    ozConversation.load(next.tabId).catch(() => null)]);
   if (closed || sequence !== refreshId) return;
   if (grantRevision !== grantChanges) return refresh();
   const superseded = operation && !samePage(operation.page, next) ? operation : undefined;
   if (superseded) void cancelInspection();
   resetPreview();
   page = next;
+  conversation = remembered;
   siteOrigin = origin;
   allowedOrigin = allowed ? origin : undefined;
   siteDeclined = records[declinedKey] === true;
@@ -1301,6 +1347,7 @@ async function requireInspectionService(run) {
     run.verifiedFocus = capabilities.verified_focus === true;
     run.resumableClarifications = capabilities.resumable_clarifications === true;
     run.quickMode = capabilities.quick_requests_v1 === true;
+    run.conversationMode = capabilities.conversation_v1 === true;
   } finally {
     clearTimeout(timeout);
   }
@@ -1461,6 +1508,12 @@ async function continueInspection(reply) {
       await explainFocusTarget();
       if (entry.result?.locate) recordPhase(run, "page highlight");
       await showLocated();
+      if (ownsPage(run)) {
+        const kind = entry.result?.clarification ? "question" : reply.status !== "complete" ? "unavailable"
+          : { locate: "found", description: "description", adaptation: "change", action: "action" }[reply.kind];
+        // run.prompt is the first request, also when this answers a question about it.
+        await remember(run.page, run.prompt, kind);
+      }
       if (operation === run) {
         recordPhase(run, "complete");
         operation = undefined;
@@ -1528,12 +1581,14 @@ function validQuickReply(reply, count, run) {
 
 /** Input: the observation a list came from and one item of it. Work: ask Chrome to confirm that exact element,
  *  then show stage 1's highlight. Nothing is shown if the page changed, a new request or Cancel took over, or the
- *  panel moved on to another entry ("Start new request"), while Chrome was asked. Output: none. Throws the page code's own sentence when it cannot be confirmed. */
+ *  panel moved on to another entry ("Start new request"), while Chrome was asked. Output: true when the panel still
+ *  shows that page and its found item, so there is an answer to remember, else false. Throws the page code's own
+ *  sentence when it cannot be confirmed. */
 async function showQuickItem(seen, found) {
   const expected = page, owner = operation, asked = entry;
   const details = await ask("inspection_screen_targets", { page: expected, pageVersion: seen.page_version,
     viewId: seen.view_id, targetIds: [found.element_id], obligations: [], intent: "locate" });
-  if (closed || operation !== owner || entry !== asked || !samePage(expected, page)) return;
+  if (closed || operation !== owner || entry !== asked || !samePage(expected, page)) return false;
   if (details?.error) throw new Error(details.error);
   const binding = details?.binding, target = binding?.targets?.[0];
   if (binding?.document_id !== seen.document_id || binding.page_version !== seen.page_version
@@ -1547,19 +1602,22 @@ async function showQuickItem(seen, found) {
   entry = { draft: entry.draft, task: entry.task, observation: seen.page_version, message: "I found it.",
     result: { heading: "Found it", text: "Showing it on the page…", coverage: "", screenBinding: binding,
       locate: { label: found.label, kind: found.kind, ...(found.role ? { role: found.role } : {}), shown: false } } };
+  const shown = entry.result;
   await save();
   await showLocated();
+  return !closed && samePage(expected, page) && entry.result === shown;
 }
 
 /** Input: a quick question's observation and the chosen item. Work: highlight it with no request to the service.
- *  Until that is done the question's buttons wait and the status says the item is being found. A failure is shown and
- *  the question stays, so another choice can be pressed. Output: none. */
+ *  Until that is done the question's buttons wait and the status says the item is being found. A shown item is
+ *  remembered as the answer to the first request. A failure is shown and the question stays, so another choice can be
+ *  pressed. Output: none. */
 async function chooseQuickItem(seen, choice) {
-  const selected = entry.result, asked = entry;
+  const selected = entry.result, asked = entry, expected = page;
   choosing = asked;
   render();
   try {
-    await showQuickItem(seen, choice);
+    if (await showQuickItem(seen, choice)) await remember(expected, selected.clarification.original, "found");
   } catch (error) {
     // A request sent meanwhile keeps the same question as its result, so check for it too.
     if (closed || operation || selected !== entry.result) return;
@@ -1619,7 +1677,8 @@ async function tryQuick(run) {
   try {
     // Only the items leave the browser; the element IDs and the rest of the list stay here.
     reply = await post(run, QUICK_URL, { protocol_version: QUICK_PROTOCOL, request_id: run.traceId,
-      session_id: listing.sessionId, text: run.prompt, items: listing.items, clarifications: run.clarifications },
+      session_id: listing.sessionId, text: run.prompt, items: listing.items, clarifications: run.clarifications,
+      ...(run.recent ? { recent: run.recent } : {}) },
     AbortSignal.any([run.controller.signal, AbortSignal.timeout(QUICK_WAIT)]));
   } catch (error) {
     if (error.name === "TimeoutError" && !run.controller.signal.aborted) return giveUp("slow");
@@ -1631,7 +1690,7 @@ async function tryQuick(run) {
   if (reply.status === "found") {
     if (!await requireCurrent(run)) return true;
     recordPhase(run, "page highlight");
-    await showQuickItem(listing, quickItem(listing, reply.item));
+    if (await showQuickItem(listing, quickItem(listing, reply.item))) await remember(run.page, run.prompt, "found");
     return finish();
   }
   if (run.clarifications.length >= MAX_CLARIFICATION_ANSWERS) return giveUp("questions");
@@ -1647,6 +1706,7 @@ async function tryQuick(run) {
       answers: run.clarifications, choices, quick: { document_id, page_version, view_id } } } };
   if (entry.draft.trim() === run.text) entry.draft = "";
   await save();
+  if (ownsPage(run)) await remember(run.page, run.prompt, "question");
   return finish();
 }
 
@@ -1736,6 +1796,17 @@ async function startInspection(text, retrying = false, choiceId) {
       await save();
       if (!ownsPage(run)) return;
     }
+    if (run.conversationMode && conversation) {
+      // The page is noted when the person asks something, not while they only browse: its title is settled by now,
+      // and pages they never asked about are not kept.
+      const title = await pageTitle(run.page);
+      const record = await ozConversation.addPage(run.page.tabId, { url: run.page.url, title })
+        .catch((error) => { console.error(error); return conversation; });
+      if (!ownsPage(run)) return;
+      conversation = record;
+      const recent = ozConversation.recent(record);
+      if (recent.length) run.recent = recent;
+    }
     if (run.quickMode && !feedback && await tryQuick(run)) return;
     if (!ownsPage(run)) return;
     entry.message = run.quickTried ? "Looking more closely…" : "Mapping the current page…";
@@ -1779,6 +1850,7 @@ async function startInspection(text, retrying = false, choiceId) {
       request_id: run.identity.request_id, session_id: sessionId, text: prompt, instructions: [], overview: compatibleOverview,
       structured_clarifications: true, clarifications,
       ...(run.screenMode ? { screen_observation } : {}),
+      ...(run.recent ? { recent: run.recent } : {}),
       ...(run.verifiedFocus ? { verified_focus: true } : {}),
       ...(run.resumableClarifications ? { resumable_clarifications: true } : {}),
       ...(feedback ? { preview_feedback: feedback.report } : {}) });
@@ -1893,9 +1965,11 @@ for (const button of [answerHomepage, answerStory]) {
 }
 stopSite.addEventListener("click", () => stopHelping().catch(console.error));
 newRequest.addEventListener("click", () => {
-  if (!entry.result?.clarification || operation) return;
+  if (!page || !(entry.result?.clarification || conversation) || operation || previewBusy) return;
   resetVoice();
   entry = { draft: "", message: "" };
+  void endConversation(page.tabId);
+  ask("clear_locate", { page }).catch(() => {});
   save().catch(console.error);
   input.focus();
 });
@@ -1943,6 +2017,7 @@ function transitionPage() {
   siteOrigin = undefined;
   grantedOrigin = undefined;
   allowedOrigin = undefined;
+  conversation = null;
   entry = { draft: "", message: checking };
   render();
   refresh().catch(console.error);
