@@ -158,8 +158,10 @@ test('the enlargement is skipped when a parent cuts it off or the item is large,
     document.body.innerHTML = '<div style="overflow:hidden;width:90px;height:28px;margin:200px">'
       + '<button id="c" style="width:90px;height:28px;padding:0;border:0">Clip</button></div>'
       + '<section id="big" style="width:90vw;height:70vh">Big section</section>'
-      // A button with another button 20 pixels to its right and a field's label 20 pixels to its left.
-      + '<button id="yes" ' + at(400, 100, 100) + '>Accept</button><button id="no" ' + at(520, 100, 100) + '>Reject</button>'
+      // A button with a link 20 pixels to its right and a field's label 20 pixels to its left. The link's own box is
+      // empty: what is pressed is its floated child.
+      + '<button id="yes" ' + at(400, 100, 100) + '>Accept</button><div id="no" ' + at(520, 100, 100) + '><a href="#x">'
+      + '<span style="float:left;width:100px;height:30px">Reject</span></a></div>'
       + '<label id="name" for="field" ' + at(280, 100, 100) + '>Name</label><input id="field" ' + at(280, 400, 100) + '>';
     const show = id => ozSpotlight.show({ bindingId: bind(id).binding_id, label: id });
     const clipped = show('#c'), clippedWidth = box(document.querySelector('#c')).width, big = show('#big');
@@ -174,6 +176,38 @@ test('the enlargement is skipped when a parent cuts it off or the item is large,
       squeezed: { width: box(yes).width, clear: clear(), shown: ozSpotlight.status().shown } };`);
   assert.deepEqual(result, { clipped: [true, false], clippedWidth: 90, big: [true, false], between: { width: 140, clear: true },
     squeezed: { width: 100, clear: true, shown: true } });
+});
+
+test('what the page lays over the enlarged item stays over it and receives the press',native,async()=>{
+  const result=await inPage(`
+    document.body.innerHTML = '<p style="margin:200px"><button id="pay" style="width:100px;height:30px">Pay</button></p>';
+    const button = document.querySelector('#pay');
+    const show = () => ozSpotlight.show({ bindingId: bind('#pay').binding_id, label: 'Pay' });
+    const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const lay = (where, css) => {
+      document.body.insertAdjacentHTML(where, '<div id="over" style="position:fixed;inset:0;background:#0008;' + css + '">'
+        + 'Session expired</div>');
+      return document.querySelector('#over');
+    };
+    // An overlay with no z-index, early in the page: nothing but the enlargement would bring the button above it.
+    const first = show().enlarged;
+    const early = lay('afterbegin', '');
+    await frames();
+    const lifted = { enlarged: ozSpotlight.status().enlarged, width: box(button).width };
+    early.remove(); ozSpotlight.clear();
+    show();
+    globalThis.pressed = [];
+    button.addEventListener('click', () => globalThis.pressed.push('button'));
+    lay('beforeend', 'z-index:1').addEventListener('click', () => globalThis.pressed.push('overlay'));
+    const r = box(button);
+    return { first, lifted, point: { x: r.x + r.width / 2, y: r.y + r.height / 2 } };`, async (browser, value) => {
+    const { point, ...rest } = value;
+    for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent',
+      { type, ...point, button: 'left', clickCount: 1 }, browser.siteSession);
+    await until(() => browser.evaluate(browser.siteSession, 'globalThis.pressed.length > 0'), 'no press');
+    return { ...rest, pressed: await browser.evaluate(browser.siteSession, 'globalThis.pressed') };
+  });
+  assert.deepEqual(result, { first: true, lifted: { enlarged: false, width: 100 }, pressed: ['overlay'] });
 });
 
 test('a link inside a line of text reports enlargement only when it measurably grew',native,async()=>{
