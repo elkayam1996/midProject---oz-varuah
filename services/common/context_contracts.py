@@ -773,6 +773,27 @@ class ClarificationTurn(Contract):
     topic: ClarificationTopic | None = None
 
 
+# A text of an earlier turn: never empty, and short, so a conversation adds little to a request.
+ShortText = Annotated[NonEmptyText, Field(max_length=200)]
+
+
+class ConversationTurn(Contract):
+    """One earlier turn of the conversation, as the panel remembers it: what was asked and answered, the item the
+    helper found, and the title of the page. A "page" turn records that the person reached another page."""
+
+    kind: Literal["request", "page"]
+    asked: ShortText | None = None
+    answer: ShortText | None = None
+    item_name: ShortText | None = None
+    item_type: ShortText | None = None
+    item_section: ShortText | None = None
+    page_title: ShortText | None = None
+
+
+# The turns one request may carry, oldest first.
+RecentTurns = Annotated[list[ConversationTurn], Field(max_length=6)]
+
+
 class ClarificationAnswerRequest(Observation):
     """Resume only the pending question for this session and browser observation."""
 
@@ -797,6 +818,7 @@ class StartInspectionRequest(Contract):
     structured_clarifications: bool = Field(default=False, exclude_if=lambda enabled: not enabled)
     verified_focus: bool = Field(default=False, exclude_if=lambda enabled: not enabled)
     resumable_clarifications: bool = Field(default=False, exclude_if=lambda enabled: not enabled)
+    recent: RecentTurns = Field(default_factory=list, exclude_if=lambda turns: not turns)
 
 
     @model_validator(mode="after")

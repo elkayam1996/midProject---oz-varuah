@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from services.common.context_contracts import ClarificationTurn
+from services.common.context_contracts import ClarificationTurn, RecentTurns
 from services.common.contracts import Contract, NonEmptyText
 
 QuickProtocol = Literal["quick-v1"]
@@ -26,7 +26,8 @@ class QuickItem(Contract):
 
 
 class QuickRequest(Contract):
-    """The person's request with the list of what is on the page and the earlier questions about it."""
+    """The person's request with the list of what is on the page, the earlier questions about it and the last turns
+    of the conversation."""
 
     protocol_version: QuickProtocol
     request_id: UUID
@@ -34,6 +35,7 @@ class QuickRequest(Contract):
     text: NonEmptyText
     items: Annotated[list[QuickItem], Field(min_length=1, max_length=1200)]
     clarifications: Annotated[list[ClarificationTurn], Field(max_length=2)] = Field(default_factory=list)
+    recent: RecentTurns = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_items(self) -> Self:

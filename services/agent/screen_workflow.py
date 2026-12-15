@@ -11,7 +11,7 @@ from services.common.contracts import Located
 from services.common.telemetry import record
 
 from services.agent.page_descriptions import found_name,used_role
-from services.agent.prompts import SCREEN_SELECTION_PROMPT
+from services.agent.prompts import RECENT_PROMPT,SCREEN_SELECTION_PROMPT
 
 _adapter=TypeAdapter(ScreenDecision)
 _SCHEMA=structured_output_schema(_adapter)
@@ -45,11 +45,15 @@ async def select_screen_targets(request, *, discovery=None, choice_id=None, scre
     if images:payload['detail_images']=[item.model_dump(mode='json',exclude_none=True) for item in images]
     if choice_id:payload['chosen_choice_id']=choice_id
     if repair:payload['selection_coverage_correction']=repair
+    prompt=SCREEN_SELECTION_PROMPT
+    if request.recent:
+        payload['recent']=[turn.model_dump(mode='json',exclude_none=True) for turn in request.recent]
+        prompt+=RECENT_PROMPT
     extra=list(images)
     if request.screen_observation is not None and observed.page_image is not None:extra.insert(0,observed.page_image)
     options={'image':observed.image} if request.screen_observation is not None else {}
     if extra:options['images']=extra
-    output=await complete('agent',SCREEN_SELECTION_PROMPT,json.dumps(payload,ensure_ascii=False),output_schema=_SCHEMA,**options)
+    output=await complete('agent',prompt,json.dumps(payload,ensure_ascii=False),output_schema=_SCHEMA,**options)
     try:decision=_adapter.validate_json(output)
     except ValidationError as error:
         reason,path=validation_output_details(error,safe_fields={

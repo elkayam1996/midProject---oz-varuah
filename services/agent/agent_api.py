@@ -48,7 +48,7 @@ async def inspection_capabilities(verified_focus: bool = False) -> JSONResponse:
     if await validation_supports_inspection(VALIDATION_BASE_URL, INSPECTION_CAPABILITIES):
         capabilities = {**INSPECTION_CAPABILITIES, "verified_focus": True, "resumable_clarifications": True,
             "screen_observation_v1": True, "full_page_observation_v1": True, "effect_coverage_v1": True,
-            "quick_requests_v1": True} if verified_focus else INSPECTION_CAPABILITIES
+            "quick_requests_v1": True, "conversation_v1": True} if verified_focus else INSPECTION_CAPABILITIES
         return JSONResponse(capabilities)
     return error_response(
         503,

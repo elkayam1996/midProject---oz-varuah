@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
 
+from services.agent.prompts import QUICK_PROMPT, RECENT_PROMPT
 from services.agent.quick_workflow import answer_quick
 from services.common.bedrock_client import InvalidModelOutput
 from services.common.quick_contracts import QuickRequest
@@ -82,6 +83,20 @@ class QuickWorkflowTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidModelOutput) as raised:
             await answer_quick(QuickRequest.model_validate_json(json.dumps({**BASE, "items": ITEMS})))
         self.assertEqual(raised.exception.code, "INVALID_MODEL_OUTPUT")
+
+    async def test_recent_turns_reach_the_model_and_a_seventh_is_refused(self):
+        """A follow-up is read with its earlier turns; a first request reads exactly the words it read before."""
+        turns = [{"kind": "request", "asked": "Where do I book?", "item_name": "Book appointment"},
+                 {"kind": "page", "page_title": "Bookings"}]
+        self.complete.return_value = json.dumps({"result": "missing", "item": None, "question": None, "choices": []})
+        for recent in (turns, []):
+            await answer_quick(QuickRequest.model_validate_json(
+                json.dumps({**BASE, "items": ITEMS, "recent": recent})))
+            _, prompt, payload = self.complete.await_args.args
+            self.assertEqual(prompt, QUICK_PROMPT + RECENT_PROMPT if recent else QUICK_PROMPT)
+            self.assertEqual(json.loads(payload).get("recent"), recent or None)
+        with self.assertRaises(ValidationError):
+            QuickRequest.model_validate_json(json.dumps({**BASE, "items": ITEMS, "recent": [turns[0]] * 7}))
 
     def test_a_list_whose_numbers_or_sections_do_not_add_up_is_refused(self):
         """A list the line numbers cannot be checked against never reaches the model."""

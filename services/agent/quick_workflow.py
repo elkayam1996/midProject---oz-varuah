@@ -6,7 +6,7 @@ from time import monotonic
 from pydantic import TypeAdapter, ValidationError
 
 from services.agent.page_descriptions import code_like
-from services.agent.prompts import QUICK_PROMPT
+from services.agent.prompts import QUICK_PROMPT, RECENT_PROMPT
 from services.common.bedrock_client import (
     InvalidModelOutput, complete, structured_output_schema, validation_output_details,
 )
@@ -78,12 +78,16 @@ async def answer_quick(request: QuickRequest) -> QuickReply:
     payload = {"request": request.text, "page_items": item_lines(request.items)}
     if request.clarifications:
         payload["clarifications"] = [turn.model_dump(exclude_none=True) for turn in request.clarifications]
+    prompt = QUICK_PROMPT
+    if request.recent:
+        payload["recent"] = [turn.model_dump(exclude_none=True) for turn in request.recent]
+        prompt += RECENT_PROMPT
     trace = request_trace.set(str(request.request_id))
     started = monotonic()
     outcome = None
     try:
         reply = checked_reply(request, await complete(
-            "agent", QUICK_PROMPT, json.dumps(payload, ensure_ascii=False), output_schema=QUICK_SCHEMA,
+            "agent", prompt, json.dumps(payload, ensure_ascii=False), output_schema=QUICK_SCHEMA,
         ))
         outcome = reply.status
         return reply

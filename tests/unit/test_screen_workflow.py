@@ -4,7 +4,10 @@ import json
 import unittest
 from unittest.mock import AsyncMock,patch
 
+from pydantic import ValidationError
+
 from services.agent.context_workflow import InspectionWorkflow,_scoped_page
+from services.agent.prompts import RECENT_PROMPT,SCREEN_SELECTION_PROMPT
 from services.agent.screen_workflow import select_screen_targets,confirm_located
 from services.common.context_contracts import (
     StartInspectionRequest,ScreenTargetsRequest,ClarificationAnswerRequest,
@@ -66,6 +69,23 @@ class ScreenWorkflowTests(unittest.IsolatedAsyncioTestCase):
         with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=answer)):
             reply=await InspectionWorkflow().start(original)
         self.assertEqual((reply.status,reply.recovery),('context_unavailable','not_found'))
+
+    async def test_recent_turns_reach_the_model_and_a_seventh_is_refused(self):
+        """A follow-up is read with its earlier turns; a first request reads exactly the words it read before."""
+        turns=[{'kind':'request','asked':'Where is the sentence?','item_name':'Visible sentence'},
+               {'kind':'page','page_title':'News'}]
+        def with_turns(recent):
+            """Input: the earlier turns. Output: the validated request that carries them."""
+            return StartInspectionRequest.model_validate({**request().model_dump(exclude={'screen_observation'}),
+                'screen_observation':observation_data(),'recent':recent})
+        for recent in (turns,[]):
+            with patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=selection().model_dump_json())) as provider:
+                await select_screen_targets(with_turns(recent))
+            _,prompt,payload=provider.await_args.args
+            self.assertEqual(prompt,SCREEN_SELECTION_PROMPT+RECENT_PROMPT if recent else SCREEN_SELECTION_PROMPT)
+            self.assertEqual(json.loads(payload).get('recent'),recent or None)
+        with self.assertRaises(ValidationError):
+            with_turns([turns[0]]*7)
 
     async def test_initial_selection_sends_image_and_visible_map_in_one_call(self):
         original=request()
