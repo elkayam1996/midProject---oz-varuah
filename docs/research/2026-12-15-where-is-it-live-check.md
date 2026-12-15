@@ -12,7 +12,7 @@ Date: 15 December 2026. Code: commit `b49d32b`.
 | Time from Send to the highlight, median | 7.3 seconds | at most 6 seconds: **missed** |
 | Fastest and slowest | 5.4 and 10.2 seconds | |
 
-The times cover the nine requests that ended in a highlight. No wrong item was highlighted. One request ended in an error instead. The 6-second target was proposed by the stage 1 plan and never agreed; the agreed target is 3 seconds for half of the requests, which stage 1b builds.
+The times cover the nine requests that ended in a highlight. One request ended in an error instead of a highlight. No wrong item was highlighted, if requests 8 and 10 are accepted as right. The 6-second target was proposed by the stage 1 plan and never agreed; the agreed target is 3 seconds for half of the requests, which stage 1b builds.
 
 Two of the nine "right" judgements can be argued (requests 8 and 10, explained below). A reader who rejects both would count 7 of 10, which is below the target.
 
@@ -44,8 +44,8 @@ Two of the nine "right" judgements can be argued (requests 8 and 10, explained b
 
 The arguable ones:
 
-- Request 8. The link leads to MDN's CSS page, which has a "Beginner's tutorials" section. The page also has a "CSS styling basics module" link inside a closed menu and a "Learn web development" link at the end.
-- Request 10. "Select store" is the store picker at the top. The page also has an "IKEA Store Locator" link at the very end. The picker was not opened during this check.
+- Request 8. Seen on a separate visit with no saved record: the link leads to MDN's CSS page, which has a "Beginner's tutorials" section, and the home page also holds a hidden "CSS styling basics module" link and a "Learn web development" link at the end.
+- Request 10. "Select store" is the store picker at the top. Seen on a separate visit with no saved record: the page also has an "IKEA Store Locator" link at the very end. The picker was not opened during this check.
 
 Cookie messages: gov.uk's sits above the page and pushes the content down, and IKEA's covers the lower left of the window. Neither covered a highlighted item.
 
@@ -55,12 +55,12 @@ The one AI call took 4.3 to 7.5 seconds (median of the ten requests: 6.3). Readi
 
 ## What failed
 
-**mta.info, "Where do I plan a trip?"** The AI chose an item, and Chrome's confirmation of that item failed. The panel showed "The selected visible target changed. Refresh the request." and highlighted nothing. The check refuses the answer if the page has replaced the item, or anything it recorded about the item differs a few seconds later, and it does not look for the item again. What changed was not found. A similar sentence, "Where do I plan my trip?", failed the same way during the enlargement task.
+**mta.info, "Where do I plan a trip?"** The AI chose an item, and Chrome's confirmation of that item failed. The panel showed "The selected visible target changed. Refresh the request." and highlighted nothing. The check refuses the answer if the page has replaced the item, or if details such as its name, text, link or place in the page's structure differ a few seconds later. Its position and visibility are recorded but not compared. The helper does not look for the item again. What changed was not found. A similar sentence, "Where do I plan my trip?", failed the same way during the enlargement task.
 
 Smaller things seen in the screenshots:
 
 - "Maps" (mta.info) and "Select store" (IKEA) sit at the top edge of the window, so the top side of the outline is off screen.
-- Wikipedia's language control is a button. The helper highlighted the words inside it and called them "Text".
+- Wikipedia's language control shows an icon, the words and an arrow. The helper outlined only the words and called them "Text".
 
 ## The older requests
 
@@ -72,7 +72,7 @@ One of each, on gov.uk, in one session.
 | Describe this page | Usual result: the cookie message, the main heading and the menu buttons were described | 7.0 |
 | Move focus to the search box | **Not the usual result:** "I couldn't do that. Try again." and no "Move focus" button | 5.4 |
 
-The third request was still understood as a request to move the keyboard, not as "Where is it?". It failed because moving the keyboard needs the item to be in the window, and the cookie message had pushed the search field to the bottom edge, mostly out of view. That rule is older than this feature. The panel's sentence does not say what to do, and trying again without scrolling would not help.
+The third request was still understood as a request to move the keyboard, not as "Where is it?". The service refused the item the AI chose, as not available in the window. Which item that was, and why it was not available, were not recorded. That check is older than this feature. The panel's sentence does not say what to do.
 
 ## Limits of this check
 

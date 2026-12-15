@@ -51,7 +51,7 @@ The design is [fast answers and task memory](superpowers/specs/2026-12-14-fast-a
 
 - **First user.** Proposed: an older person whose sight is getting worse. Not confirmed.
 - **Build order.** Proposed: 1 "Where is it?", 2 "What just happened?", 3 "Walk me through it", 4 "Make this work for my eyes", 5 "Same way every time". Not confirmed.
-- **Speed.** Measured on 15 December 2026 on 5 real sites: the median time to the highlight was 7.3 seconds (fastest 5.4, slowest 10.2). See the [results](research/2026-12-15-where-is-it-live-check.md). The agreed target is 3 seconds for half of the requests; stage 1b builds it.
+- **Speed.** Measured on 15 December 2026 on 5 real sites: over the nine highlighted requests, each sent once, the median time to the highlight was 7.3 seconds (fastest 5.4, slowest 10.2). See the [results](research/2026-12-15-where-is-it-live-check.md). The agreed target is 3 seconds for half of the requests; stage 1b builds it.
 - **Sensitive sites.** How the helper stays safe there is not designed yet. It is needed before stage 2.
 - **User evidence.** No one with poor eyesight has tried this idea yet.
 

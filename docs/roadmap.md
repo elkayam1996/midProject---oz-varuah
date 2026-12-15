@@ -12,19 +12,20 @@ What already works:
 - One AI call (the Agent) reads that and decides what the user asked for.
 - It can change how a page looks with checked code, show a preview, and undo it.
 - It can describe a page, and move keyboard focus to a control.
+- It can answer "Where is it?": find an item anywhere on the part of the page it can read, scroll to it, dim the rest, outline it, enlarge it when there is room, and say where it is.
 - The user can speak a request and hear the answer.
 
 What each feature still needs:
 
 | Feature | What exists today | What is missing |
 |---|---|---|
-| 1. "Where is it?" | Finds a button or link only if it is on screen. Nothing is highlighted. | Find anything, anywhere on the page. Scroll to it, highlight it, enlarge it. |
+| 1. "Where is it?" | Finds an item on screen or elsewhere on the page, scrolls to it, highlights it, enlarges it when there is room, and says where it is. | Faster answers (stage 1b). Follow-up questions (stage 1c). Items inside frames and web components are not found. |
 | 2. "What just happened?" | Nothing watches the page after an answer. | Notice what changed after a click and say it. |
 | 3. "Walk me through it." | Nothing. | A list of steps, one step shown at a time, a check before sending. |
 | 4. "Make this work for my eyes." | Page changes on request, checked, with undo. No eyesight profile. | Describe your eyesight once. One button per page. Contrast checks. Words where only color carries meaning. |
 | 5. "Same way every time." | Nothing is remembered between visits. | Remember each site and task. Re-check when the site changes. |
 
-Speed today: in the last recorded run on real sites, half of the requests answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). Four minutes is only the cut-off after which a request is cancelled. In the stage 1 demo of 14 December, a "Where is it?" answer took 5.3 to 14.5 seconds. A trial the same day showed that sending a short text list instead of pictures brings the AI call from 4 to 12 seconds down to about 1.3. Stage 1b builds that.
+Speed today: in the 15 December 2026 check of "Where is it?" on real sites, the median time to the highlight over the nine highlighted requests, each sent once, was 7.3 seconds (fastest 5.4, slowest 10.2). Source: [results](research/2026-12-15-where-is-it-live-check.md). Stage 1b's target is 3 seconds for half of the requests. Earlier, in the run of 13 December with other kinds of requests, half answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). Four minutes is only the cut-off after which a request is cancelled. In the stage 1 demo of 14 December, a "Where is it?" answer took 5.3 to 14.5 seconds. A trial the same day showed that sending a short text list instead of pictures brings the AI call from 4 to 12 seconds down to about 1.3. Stage 1b builds that.
 
 Memory today: the helper forgets everything when the page changes, and needs a toolbar click on every new tab or site. Stage 1c changes that.
 
@@ -76,11 +77,11 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **The style:** made for poor eyesight and meant to look good, not only to be visible. Strong light-against-dark contrast, dark cards and off-white text to keep glare low, thick shapes, large text, one accent colour, and the name card always touching the item. It comes in three sizes and three colour sets. Stage 1 uses the default (yellow, standard size). You approved the look on 14 December 2026: [help-style-preview.html](design/help-style-preview.html).
 - **Rules it keeps:** it never clicks, types or moves the keyboard. It only shows. The highlight has no animation and no flashing.
 - **Done when:** on 10 requests across 5 real sites it highlights the right thing at least 8 times, and we have measured how long it takes.
-- **Done:** 15 December 2026. The right item was highlighted in 9 of 10 requests (two of the nine are arguable), with a median of 7.3 seconds to the highlight. See the [results](research/2026-12-15-where-is-it-live-check.md).
+- **Done:** 15 December 2026. The right item was highlighted in 9 of 10 requests (two of the nine are arguable), with a median of 7.3 seconds to the highlight. Only 4 of the 10 requests ended with the item enlarged. See the [results](research/2026-12-15-where-is-it-live-check.md).
 
 ### Stage 1b. Fast answers
 
-- **Goal:** a "Where is it?" request is highlighted within about 3 seconds instead of 5 to 14.
+- **Goal:** a "Where is it?" request is highlighted within about 3 seconds. The 15 December median was 7.3 seconds.
 - **What the user sees:** the same answer and the same highlight as in stage 1, much sooner, and no debugger bar from Chrome.
 - **How:** the extension first sends the AI only a short list of the names of the things on the page, with no picture. If the AI answers that the item is not in the list, or that the request is not a find request, the helper does what it does today, with pictures.
 - **What we reuse:** the page scan, and stage 1's confirmation of the exact element, highlight and panel text.
@@ -92,7 +93,7 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 
 ### Try it with real people (recommended)
 
-Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, because a person then waits about 3 seconds for an answer instead of 5 to 14. This is your decision.
+Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, whose target is about 3 seconds for an answer; the 15 December median was 7.3 seconds. This is your decision.
 
 ### Stage 1c. Stay and remember
 
