@@ -9,7 +9,7 @@ The product is described in [product-direction.md](product-direction.md). This f
 What already works:
 
 - The extension captures the page: a picture of it and a list of the things on it (headings, text, buttons, links, fields).
-- One AI call (the Agent) reads that and decides what the user asked for.
+- One AI call (the Agent) reads that and decides what the user asked for. For a request to find something, a shorter call with only the names of the things on the page is tried first, with no picture.
 - It can change how a page looks with checked code, show a preview, and undo it.
 - It can describe a page, and move keyboard focus to a control.
 - It can answer "Where is it?": find an item anywhere on the part of the page it can read, scroll to it, dim the rest, outline it, enlarge it when there is room, and say where it is.
@@ -19,13 +19,13 @@ What each feature still needs:
 
 | Feature | What exists today | What is missing |
 |---|---|---|
-| 1. "Where is it?" | Finds an item on screen or elsewhere on the page, scrolls to it, highlights it, enlarges it when there is room, and says where it is. | Faster answers (stage 1b). Follow-up questions (stage 1c). Items inside frames and web components are not found. |
+| 1. "Where is it?" | Finds an item on screen or elsewhere on the page, scrolls to it, highlights it, enlarges it when there is room, and says where it is. | Follow-up questions (stage 1c). Items inside frames and web components are not found. |
 | 2. "What just happened?" | Nothing watches the page after an answer. | Notice what changed after a click and say it. |
 | 3. "Walk me through it." | Nothing. | A list of steps, one step shown at a time, a check before sending. |
 | 4. "Make this work for my eyes." | Page changes on request, checked, with undo. No eyesight profile. | Describe your eyesight once. One button per page. Contrast checks. Words where only color carries meaning. |
 | 5. "Same way every time." | Nothing is remembered between visits. | Remember each site and task. Re-check when the site changes. |
 
-Speed today: in the 15 December 2026 check of "Where is it?" on real sites, the median time to the highlight over the nine highlighted requests, each sent once, was 7.3 seconds (fastest 5.4, slowest 10.2). Source: [results](research/2026-12-15-where-is-it-live-check.md). Stage 1b's target is 3 seconds for half of the requests. Earlier, in the run of 13 December with other kinds of requests, half answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). Four minutes is only the cut-off after which a request is cancelled. In the stage 1 demo of 14 December, a "Where is it?" answer took 5.3 to 14.5 seconds. A trial the same day showed that sending a short text list instead of pictures brings the AI call from 4 to 12 seconds down to about 1.3. Stage 1b builds that.
+Speed today: in the 15 December 2026 check of stage 1b on real sites, the median time to the highlight over ten "Where is it?" requests, each sent once, was 2.9 seconds (fastest 1.5, slowest 12.4), and 5 of the 10 were highlighted within 3 seconds. Source: [results](research/2026-12-15-fast-answers-live-check.md). Before stage 1b, the median in [stage 1's check](research/2026-12-15-where-is-it-live-check.md) was 7.3 seconds. Earlier, in the run of 13 December with other kinds of requests, half answered within 5.7 seconds (fastest 2.9, slowest 23.6). Source: [beta real-site regression evidence](research/evidence/2026-12-13-beta-real-site-regression.json). Four minutes is only the cut-off after which a request is cancelled. In the stage 1 demo of 14 December, a "Where is it?" answer took 5.3 to 14.5 seconds. A trial the same day showed that sending a short text list instead of pictures brings the AI call from 4 to 12 seconds down to about 1.3. Stage 1b built that.
 
 Memory today: the helper forgets everything when the page changes, and needs a toolbar click on every new tab or site. Stage 1c changes that.
 
@@ -35,7 +35,7 @@ Memory today: the helper forgets everything when the page changes, and needs a t
 |---|---|---|
 | 0 | Remove the old unused code path | Done, 14 December 2026 |
 | 1 | "Where is it?" | Done, 15 December 2026 |
-| 1b | Fast answers | Planned in detail, not started |
+| 1b | Fast answers | Done, 15 December 2026 |
 | – | Try it with real people | Recommended, after stage 1b |
 | 1c | Stay and remember | Planned in detail, not started |
 | – | Design safety for sensitive sites | Needed before stage 2 |
@@ -81,7 +81,7 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 
 ### Stage 1b. Fast answers
 
-- **Goal:** a "Where is it?" request is highlighted within about 3 seconds. The 15 December median was 7.3 seconds.
+- **Goal:** a "Where is it?" request is highlighted within about 3 seconds. Stage 1's 15 December median was 7.3 seconds.
 - **What the user sees:** the same answer and the same highlight as in stage 1, much sooner, and no debugger bar from Chrome.
 - **How:** the extension first sends the AI only a short list of the names of the things on the page, with no picture. If the AI answers that the item is not in the list, or that the request is not a find request, the helper does what it does today, with pictures.
 - **What we reuse:** the page scan, and stage 1's confirmation of the exact element, highlight and panel text.
@@ -90,10 +90,11 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **First step:** measure how long the short list takes to build on the 7 real sites, and check that requests which are not find requests are recognised. If either fails, stop and report.
 - **Done when:** on 10 requests across 5 real sites the right item is highlighted at least 8 times and never a wrong one, half of the requests are highlighted within 3 seconds, and no debugger bar appears on the fast path.
 - **Plan:** [2026-12-14-fast-answers.md](superpowers/plans/2026-12-14-fast-answers.md).
+- **Done:** 15 December 2026. The right item was highlighted in 10 of 10 requests and never a wrong one, 5 of 10 within 3 seconds (median 2.9), with no debugger bar on the 8 answered by the quick path. Three of the ten judgements are arguable; without them the count is 7, below the target. Two requests fell back to the full request because the page repeats a link's name. See the [results](research/2026-12-15-fast-answers-live-check.md).
 
 ### Try it with real people (recommended)
 
-Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, whose target is about 3 seconds for an answer; the 15 December median was 7.3 seconds. This is your decision.
+Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I recommend doing it next, now that stage 1b is done: the median time to the highlight in its 15 December check was 2.9 seconds. This is your decision.
 
 ### Stage 1c. Stay and remember
 
@@ -194,7 +195,7 @@ Smaller points from the same review:
 ## Decided
 
 - **The look of on-page help.** Approved on 14 December 2026: [help-style-preview.html](design/help-style-preview.html).
-- **Speed target for "Where is it?".** 14 December 2026: half of the requests are highlighted within 3 seconds. Stage 1b builds and measures it.
+- **Speed target for "Where is it?".** 14 December 2026: half of the requests are highlighted within 3 seconds. Stage 1b built and measured it: 5 of 10 on 15 December 2026.
 - **Permission across sites.** 14 December 2026: Chrome asks once per site. The helper may see the address of every tab (Chrome's `tabs` permission), so it can offer "Continue here" on a new site.
 - **Conversation.** 14 December 2026: the helper remembers the conversation of a tab until "Start new request", closing the tab or closing the browser. The panel shows only the latest answer and one line naming the task.
 - **When the helper may ask the AI by itself.** 14 December 2026: you asked me to choose. I chose: only while a task is running, with the limits listed in stage 2. The other options were a switch per site, and always while the panel is open. This moves the sensitive-site design to before stage 2.
