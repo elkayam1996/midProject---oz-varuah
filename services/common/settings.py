@@ -17,3 +17,5 @@ MAX_COVERAGE_CORRECTIONS = 5
 MODEL_TIMEOUT = 125
 VALIDATION_TIMEOUT = 130
 REQUEST_TIMEOUT = 240
+# One small text-only call; the panel gives up after 10 seconds and sends the full request.
+QUICK_TIMEOUT = 15

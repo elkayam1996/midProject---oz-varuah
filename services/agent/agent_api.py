@@ -8,12 +8,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from services.agent.context_workflow import InspectionWorkflow
+from services.agent.quick_workflow import answer_quick
 from services.agent.validation_client import validation_is_healthy, validation_supports_inspection
 from services.common.context_contracts import ClarificationAnswerRequest, ContinueInspectionRequest, InspectionReply, StartInspectionRequest, ScreenTargetsRequest, EffectReceiptRequest
 from services.common.errors import (
     ServiceError, error_response, read_payload, register_error_handlers,
 )
-from services.common.settings import INSPECTION_CAPABILITIES, REQUEST_TIMEOUT, VALIDATION_BASE_URL
+from services.common.quick_contracts import QuickReply, QuickRequest
+from services.common.settings import INSPECTION_CAPABILITIES, QUICK_TIMEOUT, REQUEST_TIMEOUT, VALIDATION_BASE_URL
 
 agent_api = FastAPI()
 register_error_handlers(agent_api)
@@ -45,7 +47,8 @@ async def inspection_capabilities(verified_focus: bool = False) -> JSONResponse:
     """Allow the panel to verify the current Agent and Validation contracts without sharing page data."""
     if await validation_supports_inspection(VALIDATION_BASE_URL, INSPECTION_CAPABILITIES):
         capabilities = {**INSPECTION_CAPABILITIES, "verified_focus": True, "resumable_clarifications": True,
-            "screen_observation_v1": True, "full_page_observation_v1": True, "effect_coverage_v1": True} if verified_focus else INSPECTION_CAPABILITIES
+            "screen_observation_v1": True, "full_page_observation_v1": True, "effect_coverage_v1": True,
+            "quick_requests_v1": True} if verified_focus else INSPECTION_CAPABILITIES
         return JSONResponse(capabilities)
     return error_response(
         503,
@@ -64,6 +67,20 @@ async def _inspection_timeout():
     except TimeoutError:
         raise ServiceError(
             504, "REQUEST_TIMEOUT", "The Agent request timed out.", "Start a new inspection.",
+        ) from None
+
+
+@agent_api.post("/quick-requests", response_model_exclude_none=True)
+async def quick_request(http_request: Request) -> QuickReply:
+    """Read one quick request and return the checked choice. Nothing is kept afterwards."""
+    try:
+        async with asyncio.timeout(QUICK_TIMEOUT):
+            request = await read_payload(http_request, QuickRequest)
+            http_request.state.request_id = request.request_id
+            return await answer_quick(request)
+    except TimeoutError:
+        raise ServiceError(
+            504, "REQUEST_TIMEOUT", "The quick answer took too long.", "The full request is sent instead.",
         ) from None
 
 
