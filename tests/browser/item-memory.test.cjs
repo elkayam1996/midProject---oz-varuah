@@ -1,7 +1,7 @@
 // Check that a found item is found again in a fresh short list, and that a different item is never chosen.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { describe, findAgain } = require("../../extension/item-memory.js");
+const { describe, findAgain, onPage } = require("../../extension/item-memory.js");
 
 const list = [
   {n:1, type:'group', name:'Services', inside:null, place:'screen'},
@@ -16,7 +16,18 @@ const page = 'https://example.test/a?x=1#top';
 
 test('a description holds only the type, the name, the sections and the page', () => {
   const typed = list.map(item => ({...item, value:'050-1234567'}));
-  assert.deepEqual(describe(typed, 2, page), {type:'link', name:'Book appointment', sections:['Services'], page:{site:'https://example.test', path:'/a'}});
+  const described = describe(typed, 2, page);
+  // The query is kept only as a number.
+  assert.equal(typeof described.page.rest, 'number');
+  assert.deepEqual(described, {type:'link', name:'Book appointment', sections:['Services'], page:{site:'https://example.test', path:'/a', rest:described.page.rest}});
+});
+
+test('the item\'s page is the same site, path, query and route; a plain anchor does not count', () => {
+  const found = describe(list, 2, page);
+  assert.ok(onPage(found, 'https://example.test/a?x=1#details'));
+  assert.ok(!onPage(found, 'https://example.test/a?x=2#top'));
+  assert.ok(!onPage(found, 'https://example.test/a?x=1#/other'));
+  assert.ok(!onPage(found, 'https://example.test/b?x=1'));
 });
 
 test('the same item is found after the page reloads', () => {

@@ -40,7 +40,7 @@
     return writes.then(() => read(tabId));
   }
 
-  /** Input: a tab and a turn {page, asked, answer, item?}. Work: add it, starting a record when there is none; the
+  /** Input: a tab and a turn {page, asked, answer, item?, again?}. Work: add it, starting a record when there is none; the
    *  first request's text stays as the task. Output: the record. */
   function addRequest(tabId, turn) {
     return inTurn(async () => {
@@ -83,11 +83,25 @@
     return turns.filter((turn) => turn.kind !== "page" || turn.page_title).slice(-SENT);
   }
 
+  /** Inputs: a record and one of its request turns. Work: go back to where that request began: the questions asked about
+   *  it, and the earlier turns of a request that "Show it again" repeated (marked `again`). Output: the record with only
+   *  the turns before it. */
+  function before(record, turn) {
+    let start = record.turns.indexOf(turn);
+    for (let index = start - 1; index >= 0; index--) {
+      const earlier = record.turns[index], first = record.turns[start];
+      if (earlier.kind === "page") continue;
+      if (earlier.asked !== first.asked || !(earlier.answer.kind === "question" || first.again)) break;
+      start = index;
+    }
+    return { ...record, turns: record.turns.slice(0, start) };
+  }
+
   /** Input: a tab. Work: remove its conversation. Output: none. */
   function end(tabId) {
     return inTurn(() => chrome.storage.session.remove([keyOf(tabId)]));
   }
 
-  globalThis.ozConversation = { load, addRequest, addPage, recent, end };
+  globalThis.ozConversation = { load, addRequest, addPage, recent, before, end };
   if (typeof module !== "undefined") module.exports = globalThis.ozConversation;
 })();

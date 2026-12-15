@@ -49,6 +49,19 @@ test("only the last 6 turns are sent, only 20 are kept, and no text can make the
   }
 });
 
+test("a request that is asked again comes only after what was said before it was first asked", () => {
+  const turn = (asked, kind, more = {}) => ({ kind: "request", asked, answer: { kind, text: kind }, ...more });
+  const first = turn("Where is the help page?", "found"), other = { kind: "page", page: { title: "B" } };
+  const turns = [first, other, turn("And the other one?", "question"), other, turn("And the other one?", "found"),
+    turn("And the other one?", "found", { again: true })];
+  for (const last of [turns[4], turns[5]]) {
+    assert.deepEqual(conversation.before({ task: "t", turns }, last).turns, [first, other]);
+  }
+  // The same words typed again are a new request, with the earlier one before it.
+  const typed = [turns[4], turn("And the other one?", "found")];
+  assert.deepEqual(conversation.before({ task: "t", turns: typed }, typed[1]).turns, [typed[0]]);
+});
+
 test("ending a conversation removes it, and a page alone does not start one", async () => {
   await conversation.addRequest(7, { page: { url: "https://example.test/a", title: "A" }, asked: "Where?",
     answer: { kind: "found", text: "Here." } });

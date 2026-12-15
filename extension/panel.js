@@ -502,8 +502,8 @@ function render() {
   clearHighlight.hidden = !entry.result?.locate?.shown;
   clearHighlight.disabled = previewBusy || Boolean(operation);
   const item = lastFound()?.item;
-  showAgainButton.hidden = !item || item.page.site !== siteOrigin || grantedOrigin !== siteOrigin || clarifying
-    || Boolean(entry.result?.locate?.shown);
+  showAgainButton.hidden = !item || !page || !ozItemMemory.onPage(item, page.url) || grantedOrigin !== siteOrigin
+    || clarifying || Boolean(entry.result?.locate?.shown);
   showAgainButton.disabled = previewBusy || Boolean(operation || choosing) || showingAgain;
   readTarget.hidden = !entry.result?.adaptation?.text_scale;
   retryTask.hidden = !entry.retry || !entry.task;
@@ -668,15 +668,11 @@ function kindWord(found) {
   return Object.hasOwn(byRole, found.role ?? "") ? byRole[found.role] : byKind[found.kind];
 }
 
-/** Input: a text from the page. Work: quote it. A right-to-left text is isolated, so that its own punctuation stays
- *  with it inside the English sentence. Output: the quoted text. */
-function quoted(text) {
-  return `“${/[\u0590-\u08ff]/.test(text) ? `\u2068${text}\u2069` : text}”`;
-}
-
-/** Input: a found item {label, kind, role?}. Work: quote its name and add its kind. Output: the text. */
+/** Input: a found item {label, kind, role?}. Work: quote its name and add its kind. A right-to-left name is isolated,
+ *  so that its own punctuation stays with it inside the English sentence. Output: the text. */
 function foundName(found) {
-  return `${quoted(found.label)} (${kindWord(found).toLowerCase()})`;
+  const label = /[\u0590-\u08ff]/.test(found.label) ? `\u2068${found.label}\u2069` : found.label;
+  return `“${label}” (${kindWord(found).toLowerCase()})`;
 }
 
 /** Build the sentences that say where the found element is and what state its highlight is in. Input:
@@ -1039,6 +1035,12 @@ function requireDocument(expected, latest) {
   if (!samePage(expected, latest)) throw new Error(pageChanged);
 }
 
+/** Inputs: a found item's description and a page's address. Output: none; throws when that is not the page the item was
+ *  found on, which can happen with no new document. */
+function requirePlace(item, url) {
+  if (!ozItemMemory.onPage(item, url)) throw new Error(pageChanged);
+}
+
 /** Check that the run still owns the page and origin displayed in this panel. */
 function ownsPage(run) {
   return !closed && operation === run && run.origin === siteOrigin && samePage(run.page, page);
@@ -1106,12 +1108,14 @@ async function pageTitle(shown) {
 async function remember(expected, asked, kind, item) {
   if (closed || !samePage(expected, page)) return;
   const text = entry.result?.text ?? entry.message; // read now: the panel may move on while Chrome is asked
+  const repeated = Boolean(entry.task?.again); // "Show it again" asked this request a second time
   const endings = ended;
   const title = await pageTitle(expected);
   if (endings !== ended) return;
   try {
     const record = await ozConversation.addRequest(expected.tabId,
-      { page: { url: expected.url, title }, asked, answer: { kind, text }, ...(item ? { item } : {}) });
+      { page: { url: expected.url, title }, asked, answer: { kind, text }, ...(item ? { item } : {}),
+        ...(repeated ? { again: true } : {}) });
     if (endings !== ended || page?.tabId !== expected.tabId) return;
     conversation = record;
     render();
@@ -1259,6 +1263,7 @@ async function refresh() {
   if (samePage(previous, next)) {
     page = next;
     pageLabel.textContent = next.url;
+    if (previous.url !== next.url) render(); // the part after "#" changed, which can make it another page to "Show it again"
     // Escape, a press on the page and the page hiding the item all end the same way: the page shows no such highlight.
     if (highlighted && next.highlight !== undefined && next.highlight !== highlighted.screenBinding?.binding_id) {
       await markHighlightRemoved(highlighted);
@@ -1361,6 +1366,7 @@ async function requireCurrent(run) {
   const latest = await probePage();
   if (!ownsPage(run)) return false;
   requireDocument(run.page, latest);
+  if (run.onlyOn) requirePlace(run.onlyOn, latest.url);
   if (latest.observationVersion !== run.identity.page_version) throw new Error(inspectionReplaced);
   page = latest;
   return true;
@@ -1579,8 +1585,9 @@ async function continueInspection(reply) {
           : { locate: "found", description: "description", adaptation: "change", action: "action" }[reply.kind];
         // run.prompt is the first request, also when this answers a question about it.
         // A found item is described from its line in the list taken for this request, when it is there.
-        const line = reply.kind === "locate"
-          ? run.listing?.sources.findIndex(({ element_id }) => element_id === reply.locate.element_id) : undefined;
+        // The line must have the answer's name too: an element can get new text after the list was taken.
+        const line = reply.kind === "locate" ? run.listing?.sources.findIndex(({ element_id, label }) =>
+          element_id === reply.locate.element_id && label === reply.locate.label) : undefined;
         await remember(run.page, run.prompt, kind,
           line >= 0 ? ozItemMemory.describe(run.listing.items, line + 1, run.page.url) : undefined);
       }
@@ -1661,8 +1668,9 @@ function validQuickReply(reply, count, run) {
  *  then show stage 1's highlight. Nothing is shown if the page changed, a new request or Cancel took over, or the
  *  panel moved on to another entry ("Start new request"), while Chrome was asked. Output: true when the panel still
  *  shows that page and its found item, so there is an answer to remember, else false. Throws the page code's own
- *  sentence when it cannot be confirmed. */
-async function showQuickItem(seen, found) {
+ *  sentence when it cannot be confirmed. With `onlyOn` (a description), it also throws when the tab no longer shows
+ *  the page that item was found on. */
+async function showQuickItem(seen, found, onlyOn) {
   const expected = page, owner = operation, asked = entry;
   const details = await ask("inspection_screen_targets", { page: expected, pageVersion: seen.page_version,
     viewId: seen.view_id, targetIds: [found.element_id], obligations: [], intent: "locate" });
@@ -1673,6 +1681,13 @@ async function showQuickItem(seen, found) {
     || binding.view_id !== seen.view_id || !textValue(binding.binding_id) || binding.targets?.length !== 1
     || target.element_id !== found.element_id || !textValue(target.selector) || !textValue(target.owner_region_id)) {
     throw new Error("That item changed on the page before I could use it. Send the request again.");
+  }
+  if (onlyOn) {
+    const latest = await probePage();
+    if (closed || operation !== owner || entry !== asked) return false;
+    requireDocument(expected, latest);
+    page = latest;
+    requirePlace(onlyOn, latest.url);
   }
   textEligibility = undefined;
   recoveryDiagnosis = undefined;
@@ -1769,7 +1784,7 @@ async function tryQuick(run) {
   if (reply.status === "found") {
     if (!await requireCurrent(run)) return true;
     recordPhase(run, "page highlight");
-    if (await showQuickItem(listing, quickItem(listing, reply.item))) {
+    if (await showQuickItem(listing, quickItem(listing, reply.item), run.onlyOn)) {
       await remember(run.page, run.prompt, "found", ozItemMemory.describe(listing.items, reply.item, run.page.url));
     }
     return finish();
@@ -1798,14 +1813,17 @@ function lastFound() {
   return conversation?.turns.findLast((turn) => turn.answer?.kind === "found");
 }
 
-/** Input: a press on "Show it again", which is about the last found item. Work: take a fresh list of the page and, when
- *  fixed code is sure which line the item is, highlight it with no request to the service. Otherwise, on the page it was
- *  found on, ask that turn's question again; on another page, say where it was. A request, another entry or another
- *  page that comes meanwhile takes over. Output: none. */
+/** Input: a press on "Show it again", which is about the last found item and is offered only on its page. Work: take a
+ *  fresh list of the page and, when fixed code is sure which line the item is, highlight it with no request to the
+ *  service; otherwise ask that turn's question again, with only what was said before it was first asked. Nothing is
+ *  highlighted or sent when the tab has moved to another page meanwhile. A request, another entry or another document
+ *  that comes meanwhile takes over. Output: none. */
 async function showAgain() {
   if (showAgainButton.hidden || showAgainButton.disabled) return;
   const turn = lastFound(), expected = page;
   const { item } = turn;
+  // Read before the request adds to the conversation, so that a follow-up is understood as it was the first time.
+  const repeat = { item, recent: ozConversation.recent(ozConversation.before(conversation, turn)) };
   showingAgain = true;
   // No observation: the page check would take the new list for a newer inspection that replaced this entry's.
   const asked = entry = { draft: entry.draft, message: "Looking at the page…", pending: true };
@@ -1818,17 +1836,8 @@ async function showAgain() {
     refreshId++; // Ignore a polling check begun before the new observation was recorded.
     if (overtaken()) return;
     const n = usableList(listing, expected.documentId) ? ozItemMemory.findAgain(listing.items, item) : null;
-    if (n) {
-      await showQuickItem(listing, quickItem(listing, n));
-    } else if (new URL(expected.url).pathname === item.page.path) {
-      return startInspection(turn.asked);
-    } else {
-      // On another page an answer of the service could be a different item, so it is not asked.
-      const { title } = turn.page;
-      entry = { draft: entry.draft,
-        message: `${quoted(item.name)} was on another page${title ? `: ${quoted(title)}` : ""}.` };
-      await save();
-    }
+    if (!n) return startInspection(turn.asked, false, undefined, repeat);
+    await showQuickItem(listing, quickItem(listing, n), item);
   } catch (error) {
     if (overtaken()) return;
     entry = { draft: entry.draft, message: error.message, error: true };
@@ -1848,8 +1857,9 @@ function recordPhase(run, next) {
   run.stageStarted = now;
 }
 
-/** Start a request from the send button, recording first-time site agreement before capture. */
-async function startInspection(text, retrying = false, choiceId) {
+/** Start a request from the send button, recording first-time site agreement before capture. `repeat` {item, recent} is
+ *  given by "Show it again": only that conversation is sent, and nothing is sent or shown away from the item's page. */
+async function startInspection(text, retrying = false, choiceId, repeat) {
   if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
   resetVoice();
   previewMessage = activeVersion ? "A preview is active on this page." : "";
@@ -1863,9 +1873,11 @@ async function startInspection(text, retrying = false, choiceId) {
   const clarifications = retry?.clarifications ?? (clarification ? [...clarification.answers, {
     question: previous.text, answer: text, ...(clarification.topic ? { topic: clarification.topic } : {}),
   }] : feedback?.clarifications ?? []);
+  // A repeated request keeps its shorter conversation through "Try again" and an answer to its question.
+  const again = repeat ? { recent: repeat.recent } : (retry ?? (clarification ? entry.task : undefined))?.again;
   void cancelInspection();
   const run = { page, origin: siteOrigin, text, prompt, clarifications, startedAt:Date.now(), traceId: clarification?.ticket?.request_id ?? crypto.randomUUID(),
-    controller: new AbortController(), continuations: new Set(), issued: new Set() };
+    controller: new AbortController(), continuations: new Set(), issued: new Set(), onlyOn: repeat?.item };
   operation = run;
   recordPhase(run, "service checks");
   run.timeout = setTimeout(() => {
@@ -1880,7 +1892,7 @@ async function startInspection(text, retrying = false, choiceId) {
   targetExcerpts = [];
   textEligibility = undefined;
   focusDescription = undefined;
-  entry = { draft: input.value, task: { request: text, prompt, clarifications },
+  entry = { draft: input.value, task: { request: text, prompt, clarifications, ...(again ? { again } : {}) },
     message: "Checking the local services…", pending: true,
     ...(clarification ? { result: previous } : {}) };
   try {
@@ -1933,7 +1945,7 @@ async function startInspection(text, retrying = false, choiceId) {
         .catch((error) => { console.error(error); return conversation; });
       if (!ownsPage(run)) return;
       conversation = record;
-      const recent = ozConversation.recent(record);
+      const recent = again ? again.recent : ozConversation.recent(record);
       if (recent.length) run.recent = recent;
     }
     if (run.quickMode && !feedback && await tryQuick(run)) return;

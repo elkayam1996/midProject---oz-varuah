@@ -1749,17 +1749,26 @@ test('Show it again after a reload highlights the same item without asking the s
 test('Show it again asks the service when the code is not sure, and never picks',async()=>{
  let app,asks=0,atPost;
  app=await foundPanel({names:['Help','Help'],respond:request=>{
-  if(++asks===2)atPost=sent(app,'locate_target').length;
-  return quick({status:'found',item:asks===1?2:4})(request);
+  if(++asks===3)atPost=sent(app,'locate_target').length;
+  return quick({status:'found',item:asks<3?2:4})(request);
  }});
+ // A follow-up finds the link too. It is this one that is shown again.
+ app.fields['clear-highlight'].emit('click');
+ await askAndRemember(app,'And the other one?');
  await showThen(app,reloaded,'poll');
  app.fields['show-again'].emit('click');
- await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
- assert.equal(atPost,1,'nothing was highlighted before the service was asked');
- const body=app.calls[1].payload;
- assert.equal(body.text,'Where is the help page?');
- assert.equal(body.recent[0].item_name,'Help');
- assert.equal(body.recent[0].item_section,'Support');
+ await waitFor(()=>asks===3&&/highlighted/.test(app.fields['result-text'].textContent));
+ assert.equal(atPost,2,'nothing was highlighted before the service was asked');
+ const [,first,again]=app.calls.map(call=>call.payload);
+ assert.equal(again.text,'And the other one?');
+ assert.deepEqual(again.recent,first.recent);
+ assert.deepEqual(first.recent.map(turn=>turn.asked),['Where is the help page?']);
+ // Also the next time, when the conversation holds the repeated request as well.
+ await waitFor(()=>app.fields['cancel-request'].hidden===true);
+ await showThen(app,{...reloaded,documentId:'third',chromeDocumentId:'third-chrome',observationVersion:'third:inspection:1'},'poll');
+ app.fields['show-again'].emit('click');
+ await waitFor(()=>asks===4);
+ assert.deepEqual(app.calls[3].payload.recent,first.recent);
 });
 
 test('an item that is gone is reported, not replaced',async()=>{
@@ -1775,11 +1784,42 @@ test('an item that is gone is reported, not replaced',async()=>{
  assert.equal(sent(app,'locate_target').length,1,'only the first find highlighted something');
 });
 
-test('on another page the panel says where the item was',async()=>{
- const app=await foundPanel({names:['Contact']});
- await showThen(app,{...nextArticle,title:'Page B'},'navigation');
+test('on another page the button is hidden and nothing is highlighted or sent',async()=>{
+ const app=await foundPanel({names:['Contact','Help']});
+ app.change({...nextArticle,title:'Page B'},'navigation');
+ await waitFor(()=>app.fields.page.textContent===nextArticle.url&&app.fields.status.textContent===''&&app.fields.result.hidden);
+ assert.equal(app.fields['show-again'].hidden,true);
+ const before=app.messages.length;
  app.fields['show-again'].emit('click');
- await waitFor(()=>app.fields.status.textContent==='“Help” was on another page: “Page A”.');
+ for(let tick=0;tick<10;tick++)await new Promise(setImmediate);
+ assert.deepEqual(app.messages.slice(before),[]);
+ // A plain anchor is the same page; another route is not, also with no new document.
+ await showThen(app,{...reloaded,url:`${initialPage.url}#details`},'navigation');
+ app.change({...reloaded,url:`${initialPage.url}#/other`},'poll');
+ await waitFor(()=>app.fields['show-again'].hidden===true);
  assert.deepEqual(sentTo(app),['/quick-requests']);
  assert.equal(sent(app,'locate_target').length,1);
+});
+
+test('a press after the address moved to another page highlights and sends nothing',async()=>{
+ // Once where the code is sure of the line, once where it would ask the service.
+ for(const names of [['Contact','Help'],['Help','Help']]){
+  const app=await foundPanel({names});
+  await showThen(app,reloaded,'poll');
+  app.change({...reloaded,url:`${initialPage.url}#/other`}); // the panel has not looked at the page again yet
+  app.fields['show-again'].emit('click');
+  await waitFor(()=>/page or active tab changed/.test(app.fields.status.textContent)&&app.fields['cancel-request'].hidden===true);
+  assert.equal(app.fields['show-again'].hidden,true);
+  assert.deepEqual(sentTo(app),['/quick-requests']);
+  assert.equal(sent(app,'locate_target').length,1);
+ }
+});
+
+test('a full answer whose name the list does not have is not remembered as that line',async()=>{
+ for(const [label,kept] of [['Help',true],['Sign out',false]]){
+  const full=locateExchange({located:{label,kind:'control',role:'link'}});
+  const app=await quickPanel({respond:quick({status:'missing'},full)});
+  await askAndRemember(app,'Where is the help page?');
+  assert.equal(Boolean(app.storage['conversation:10'].turns[0].item),kept);
+ }
 });
