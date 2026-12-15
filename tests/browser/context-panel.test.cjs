@@ -120,7 +120,7 @@ async function panel({
   const timers = [];
   let page = { ...initial };
   tabs.get = async () => ({ url: page.url, title: page.title });
-  tabs.query = async () => [await tabs.get()];
+  tabs.query = async () => [{ id: page.tabId, ...await tabs.get() }];
   let poll;
   let now = Date.now();
   const context = vm.createContext({
@@ -1369,23 +1369,32 @@ test('the panel stops saying highlighted once the page no longer shows that high
 
 test("Stop helping on this site cleans the page before it gives up the access", async () => {
   const allowed = new Set(sitePatterns.origins), noAccess = "Chrome hasn’t granted access to this tab.";
+  const notAllowed = "The helper is not allowed on example.test yet.";
+  let clicked = false; // the toolbar button was clicked on this tab, so the page can be read without the permission
   // As in a tab whose toolbar button was never clicked: without the permission the page cannot be read.
-  const app = await panel({ allowed, inspect: (page) => allowed.size ? page : { error: noAccess },
+  const app = await panel({ allowed, inspect: (page) => allowed.size || clicked ? page : { error: noAccess, noAccess: true },
     capabilities: screenCapabilities, screen: screenFixture, respond: locateExchange(), screenTargets: boundHelp });
   app.edit("Where is the help page?");
   app.send();
   await waitFor(() => /highlighted/.test(app.fields["result-text"].textContent));
   await waitFor(() => app.storage["conversation:10"] && app.fields["cancel-request"].hidden === true);
   app.fields["stop-site"].emit("click");
-  await waitFor(() => app.fields.status.textContent === noAccess);
+  await waitFor(() => app.fields.status.textContent === notAllowed);
   assert.equal(app.storage["conversation:10"], undefined);
   assert.equal(app.fields.send.textContent, "Allow and send");
-  assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site. Send a request to start again.");
+  // No request can be sent from here, so the line does not ask for one.
+  assert.equal(app.fields["continue-here"].textContent, "Allow on this site");
+  assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site.");
   const removed = app.permissionCalls.filter(({ name }) => name === "remove");
   assert.deepEqual(removed.map(({ argument }) => argument), [sitePatterns]);
   assert.equal(app.messages.slice(0, removed[0].after).some(({ type }) => type === "clear_locate"), true);
+  clicked = true;
+  app.change(initialPage, "poll");
+  await waitFor(() => app.fields.page.textContent === initialPage.url);
+  assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site. Send a request to start again.");
+  clicked = false;
   app.change(initialPage, "switch");
-  await waitFor(() => app.fields.status.textContent === noAccess);
+  await waitFor(() => app.fields.status.textContent === notAllowed);
   assert.equal(app.fields["site-note"].textContent, "");
 });
 
@@ -1602,4 +1611,61 @@ test('each tab has its own conversation',async()=>{
  assert.equal(app.calls[1].payload.recent,undefined);
  assert.equal(app.storage['conversation:10'].task,'Where is the help page?');
  assert.equal(app.storage['conversation:11'].task,'Where is the contact page?');
+});
+
+const payPage={...nextArticle,url:'https://pay.test/checkout',title:'Pay'};
+const refused={error:'Chrome hasn’t granted access to this tab.',noAccess:true};
+/** A quick panel with one answered request on the first, allowed, site. pay.test cannot be read until it is allowed.
+ *  Then move the tab there and wait for `line`; `before` counts the worker messages sent until the move. */
+async function movedPanel(agree,line='Your task moved to pay.test. Continue here?'){
+ const allowed=new Set(['https://example.test/*']);
+ const app=await quickPanel({allowed,agree,initial:{...initialPage,title:'Page A'},
+  inspect:page=>page.url===payPage.url&&!allowed.has('https://pay.test/*')?refused:page,
+  items:({page})=>({...quickList(),document_id:page.documentId,page_version:page.observationVersion}),
+  respond:request=>quick(app.calls.length===1?{status:'found',item:2}
+   :{status:'ask',question:'Help or Contact?',choices:[2,3]})(request)});
+ await askAndRemember(app,'Where is the help page?');
+ const answer=app.fields['result-text'].textContent,before=app.messages.length;
+ app.change(payPage,'navigation');
+ await waitFor(()=>app.fields.status.textContent===line);
+ return {app,answer,before};
+}
+const readSince=(app,before)=>app.messages.slice(before).filter(({type})=>type.startsWith('inspection_'));
+
+test('a move to a site that is not allowed offers Continue here and reads nothing first',async()=>{
+ const {app,answer,before}=await movedPanel(true);
+ assert.equal(app.fields['continue-here'].hidden,false);
+ assert.equal(app.fields['continue-here'].textContent,'Continue here');
+ assert.deepEqual(readSince(app,before),[]);
+ app.fields['continue-here'].emit('click');
+ await waitFor(()=>app.fields.page.textContent===payPage.url);
+ assert.deepEqual(app.permissionCalls.filter(({name})=>name==='request').map(({argument})=>argument),
+  [{origins:['https://pay.test/*']}]);
+ assert.equal(app.fields['continue-here'].hidden,true);
+ await askAndRemember(app,'And here?');
+ assert.deepEqual(app.calls.at(-1).payload.recent,
+  [{kind:'request',asked:'Where is the help page?',answer,page_title:'Page A'},{kind:'page',page_title:'Pay'}]);
+});
+
+test('saying no keeps the conversation and keeps saying so',async()=>{
+ const {app,before}=await movedPanel(false);
+ const line='The helper cannot see this site. Your task is kept.';
+ app.fields['continue-here'].emit('click');
+ await waitFor(()=>app.fields.status.textContent===line);
+ app.change(payPage,'poll');
+ // The line is right before the check too, so wait until the whole check has run.
+ for(let tick=0;tick<25;tick++)await new Promise(setImmediate);
+ assert.equal(app.fields.status.textContent,line);
+ assert.equal(app.fields['continue-here'].hidden,false);
+ assert.equal(app.fields['task-line'].hidden,false);
+ assert.equal(app.storage['conversation:10'].turns.length,1);
+ assert.deepEqual(readSince(app,before),[]);
+});
+
+test('without a conversation the button offers to allow the site',async()=>{
+ const app=await panel({ready:false,initial:payPage,inspect:()=>refused});
+ await waitFor(()=>app.fields.status.textContent==='The helper is not allowed on pay.test yet.');
+ assert.equal(app.fields['continue-here'].hidden,false);
+ assert.equal(app.fields['continue-here'].textContent,'Allow on this site');
+ assert.equal(app.fields['task-line'].hidden,true);
 });

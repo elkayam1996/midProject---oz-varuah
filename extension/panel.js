@@ -10,7 +10,8 @@ const QUICK_LINES = 1200; // the service refuses a longer list
 const GRANT_PREFIX = "page-sharing:v3:";
 const DECLINED_PREFIX = "site-declined:"; // set when the user said no to Chrome's question, for this browser session
 const DECLINED_NOTE = "The site was not allowed. The helper works only in this tab, and only until you leave the site.";
-const STOPPED_NOTE = "The helper stopped on this site. Send a request to start again.";
+const STOPPED_LINE = "The helper stopped on this site."; // all that is said while no request can be sent
+const STOPPED_NOTE = `${STOPPED_LINE} Send a request to start again.`;
 const REQUEST_TIMEOUT = 240_000;
 const MAX_CLARIFICATION_ANSWERS = 2;
 const form = document.querySelector("#request-form");
@@ -19,6 +20,7 @@ const send = document.querySelector("#send");
 const newRequest = document.querySelector("#new-request");
 const cancelRequest = document.querySelector("#cancel-request");
 const stopSite = document.querySelector("#stop-site");
+const continueHere = document.querySelector("#continue-here");
 const siteNoteLine = document.querySelector("#site-note");
 const taskLine = document.querySelector("#task-line");
 const taskName = document.querySelector("#task-name");
@@ -79,6 +81,7 @@ let grantChanges = 0;
 let allowedOrigin; // the current site, when Chrome holds the permission for it
 let siteDeclined = false; // the user said no for the current site, so Chrome is not asked again
 let asking = false; // Chrome's question is open
+let blockedSite; // { origin, declined }: the tab is on a site the helper is not allowed on, so its page is not read
 // { origin, text, moves? }: the line about site access, shown while the panel shows that site. The "stopped" line has
 // `moves` and also shows while no page can be read, until the user switches tabs or a page loads.
 let siteNote;
@@ -438,8 +441,15 @@ function render() {
   send.disabled = !siteOrigin || previewBusy || asking || operation?.text === input.value.trim();
   stopSite.hidden = !siteOrigin || allowedOrigin !== siteOrigin;
   stopSite.disabled = Boolean(operation) || previewBusy;
+  continueHere.hidden = !blockedSite;
+  continueHere.disabled = asking;
+  if (blockedSite) {
+    const label = movedTo(conversation, blockedSite.origin) ? "Continue here" : "Allow on this site";
+    if (continueHere.textContent !== label) continueHere.textContent = label;
+  }
+  // Without a readable page only a "stopped" line shows, without its words about sending a request.
   const note = siteNote && (siteNote.origin === siteOrigin || (!siteOrigin && siteNote.moves === pageMoves))
-    ? siteNote.text : "";
+    ? (siteOrigin ? siteNote.text : STOPPED_LINE) : "";
   if (siteNoteLine.textContent !== note) siteNoteLine.textContent = note;
   taskLine.hidden = !conversation;
   // Cut by whole characters, so an emoji is not split.
@@ -1183,6 +1193,49 @@ function showUnavailable(error) {
   render();
 }
 
+/** Input: the tab's conversation or null, and a site. Output: true when its last page is on another site. */
+function movedTo(record, origin) {
+  return Boolean(record?.turns.length) && new URL(record.turns.at(-1).page.url).origin !== origin;
+}
+
+/** Input: a site the helper is not allowed on {origin, declined} and the tab's conversation or null. Output: the
+ *  panel's line about it. */
+function blockedText({ origin, declined }, record) {
+  if (declined) return `The helper cannot see this site.${record ? " Your task is kept." : ""}`;
+  const { host } = new URL(origin);
+  return movedTo(record, origin) ? `Your task moved to ${host}. Continue here?`
+    : `The helper is not allowed on ${host} yet.`;
+}
+
+/** Input: the worker's error for a tab it may not read, and the number of this page check. Work: when the tab is on an
+ *  http or https site that is not allowed, say so, keep that tab's conversation in view and offer the button; the tab's
+ *  address is used for nothing else. Any other case shows the error. Output: none. */
+async function showNoAccess(error, sequence) {
+  const [tab] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
+  const origin = /^https?:\/\//i.test(tab?.url) ? new URL(tab.url).origin : undefined;
+  const blocked = Boolean(origin) && !await siteAllowed(origin);
+  const record = blocked ? await ozConversation.load(tab.id).catch(() => null) : null;
+  if (closed || sequence !== refreshId) return;
+  if (!blocked) {
+    blockedSite = undefined;
+    return showUnavailable(error);
+  }
+  // A "no" lasts while the tab stays on that site, also over the repeated page checks.
+  const site = { origin, declined: blockedSite?.origin === origin && blockedSite.declined };
+  showUnavailable(blockedText(site, record));
+  conversation = record;
+  blockedSite = site;
+  render();
+}
+
+/** Input: a failed page check's answer and the number of that check. Work: show why the page cannot be used. Output:
+ *  none. */
+function showPageError({ error, noAccess }, sequence) {
+  if (noAccess) return showNoAccess(error, sequence);
+  blockedSite = undefined;
+  showUnavailable(error);
+}
+
 /** Drop old observations and restore only the matching document's draft and status. */
 async function refresh() {
   const sequence = ++refreshId;
@@ -1219,7 +1272,8 @@ async function refresh() {
     await save().catch(console.error);
     if (closed || sequence !== refreshId) return;
   }
-  if (next.error) return showUnavailable(next.error);
+  if (next.error) return showPageError(next, sequence);
+  blockedSite = undefined;
   await writes.catch(console.error);
   const key = `page:${next.tabId}`;
   const focusKey = `focus-result:${next.tabId}`;
@@ -1235,7 +1289,7 @@ async function refresh() {
     const latest = await probePage();
     if (closed || sequence !== refreshId) return;
     if (grantRevision !== grantChanges) return refresh();
-    if (latest.error) return showUnavailable(latest.error);
+    if (latest.error) return showPageError(latest, sequence);
     if (!samePage(next, latest)) return refresh();
     next = latest;
   }
@@ -1964,6 +2018,24 @@ for (const button of [answerHomepage, answerStory]) {
   });
 }
 stopSite.addEventListener("click", () => stopHelping().catch(console.error));
+
+/** Input: a press on "Continue here" or "Allow on this site". Work: ask Chrome to allow the helper on the tab's site,
+ *  before any wait. Agreed: read the page. Refused: say so, and keep the conversation. Output: none. */
+continueHere.addEventListener("click", async () => {
+  if (!blockedSite || asking) return;
+  const { origin } = blockedSite;
+  const agreed = await askForSite(origin);
+  if (closed) return;
+  if (agreed) {
+    if (siteNote?.origin === origin) siteNote = undefined; // an earlier line about this site is over
+    blockedSite = undefined;
+    await refresh();
+  } else if (agreed === false && blockedSite?.origin === origin) {
+    blockedSite.declined = true;
+    entry.message = blockedText(blockedSite, conversation);
+    render();
+  }
+});
 newRequest.addEventListener("click", () => {
   if (!page || !(entry.result?.clarification || conversation) || operation || previewBusy) return;
   resetVoice();
@@ -2017,6 +2089,7 @@ function transitionPage() {
   siteOrigin = undefined;
   grantedOrigin = undefined;
   allowedOrigin = undefined;
+  blockedSite = undefined;
   conversation = null;
   entry = { draft: "", message: checking };
   render();

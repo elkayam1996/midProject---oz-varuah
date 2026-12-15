@@ -265,3 +265,15 @@ test("a locate request for an older page observation is refused", async () => {
   assert.match(reply.error, /newer inspection replaced/i);
   assert.equal(state.spotlight, undefined);
 });
+
+test('only a page without access is marked as such', async () => {
+  const { chrome, send } = worker();
+  const refuse = (message) => { chrome.scripting.executeScript = async () => { throw new Error(message); }; };
+  refuse('Cannot access contents of url "https://pay.test/". Extension manifest must request permission to access this host.');
+  assert.equal((await send('inspect')).noAccess, true);
+  refuse('Frame with ID 0 was removed.');
+  const other = await send('inspect');
+  assert.ok(other.error);
+  assert.equal('noAccess' in other, false);
+});
+

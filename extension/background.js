@@ -79,7 +79,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   else if (type === "inspection_detail" && typeof pageVersion === "string"
     && Array.isArray(requests) && requests.length) work = collectInspection(windowId, page, pageVersion, requests);
   else return false;
-  work.then(reply, (error) => reply({ error: error.message }));
+  // Of an error's marks only this one is passed on: the panel reacts to any other code in a reply.
+  work.then(reply, (error) => reply({ error: error.message, ...(error.noAccess ? { noAccess: true } : {}) }));
   return true;
 });
 
@@ -117,7 +118,8 @@ function httpUrl(value) {
   return url;
 }
 
-/** Given a window ID, read the active top document's identity and revision without capturing it. */
+/** Given a window ID, read the active top document's identity and revision without capturing it. The error for a tab
+ *  Chrome has granted no access to is marked with noAccess. */
 async function inspect(windowId) {
   const tab = await activeTab(windowId);
   if (!Number.isInteger(tab?.id)) throw new Error("Open a web page to get started.");
@@ -133,7 +135,8 @@ async function inspect(windowId) {
     world: "ISOLATED",
   }).catch((error) => {
     if (/cannot access contents|host permission/i.test(error.message)) {
-      throw new Error("Chrome hasn’t granted access to this tab. Click the assistant’s toolbar button on this page and try again.");
+      const refused = new Error("Chrome hasn’t granted access to this tab. Click the assistant’s toolbar button on this page and try again.");
+      throw Object.assign(refused, { noAccess: true });
     }
     throw new Error("Chrome couldn’t check this page. Open the assistant from the toolbar and try again.");
   });
