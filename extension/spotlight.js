@@ -306,9 +306,11 @@
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
-  /** Input: a document or shadow root. Work: walk its elements and those of the shadow trees in it. Output: each. */
+  /** Input: a document or shadow root. Work: walk the page's elements and those of the shadow trees in it, leaving out
+   *  the highlight's own box and all it draws, which are not the page's. Output: each. */
   function* everything(root) {
     for (const element of root.querySelectorAll('*')) {
+      if (element.hasAttribute('data-oz-spotlight')) continue;
       yield element;
       const inner = shadowOf(element);
       if (inner) yield* everything(inner);

@@ -27,6 +27,33 @@ const setup = `document.head.querySelectorAll('style,link').forEach(el => el.rem
   const inside = r => r.x >= 0 && r.y >= 0 && r.x + r.width <= innerWidth && r.y + r.height <= innerHeight;
   const overlay = () => !!document.querySelector('[data-oz-spotlight]');`;
 
+/** Input: a test browser, after the page is written. Work: in the extension's own isolated world, where its closed
+ *  shadow roots can be opened, highlight the button and the see-through link, move each as a narrower window would, so
+ *  that the outline is still where the item was, and send a resize. Output: for each, whether it was enlarged and
+ *  whether it still is, at the same width. */
+async function acrossResize(browser) {
+  return browser.evaluate(browser.workerSession, `(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }), target = { tabId: tab.id };
+    await chrome.scripting.executeScript({ target, files: ['dom-map.js', 'visible-map.js', 'help-style.js', 'spotlight.js'] });
+    const [{ result }] = await chrome.scripting.executeScript({ target, func: () => {
+      const index = ozDomMap.buildDomMap(document), map = ozVisibleMap.buildVisibleMap(document, index);
+      globalThis.ozPageCapture = { screenTargetNodes: id => map.targetNodes(id), screenShows: (n, r) => map.shows(n, r) };
+      return ['#b', '#l'].map(selector => {
+        const item = document.querySelector(selector), seen = map.observeVisible('find', { fullPage: true });
+        const { binding_id } = map.bindScreenTargets(seen.view_id, [index.elementId(item)], true, { intent: 'locate' });
+        const { enlarged } = ozSpotlight.show({ bindingId: binding_id, label: selector });
+        const width = item.getBoundingClientRect().width;
+        item.parentElement.style.margin = '200px 260px'; // both sides, so it moves whichever way the text runs
+        dispatchEvent(new Event('resize'));
+        const kept = ozSpotlight.status().enlarged && Math.abs(item.getBoundingClientRect().width - width) < 1;
+        ozSpotlight.clear();
+        return { enlarged, kept };
+      });
+    } });
+    return result;
+  })()`);
+}
+
 /** Input: a page script that returns a value, and optionally a step that uses the browser afterwards. Work: run the
  *  script after the shared setup in a fresh browser, then the step. Output: the step's value, else the script's. */
 async function inPage(script, after) {
@@ -129,7 +156,8 @@ test('a long Hebrew name stays inside the window and beside the target',native,a
 
 test('a small control is enlarged without editing its markup, takes a press on its new edge once, and returns',native,async()=>{
   const result=await inPage(`
-    document.body.innerHTML = '<p style="margin:200px">Text <button id="b" style="width:80px;height:24px;padding:0">Book</button> more</p>';
+    document.body.innerHTML = '<p style="margin:200px">Text <button id="b" style="width:80px;height:24px;padding:0">Book</button> more</p>'
+      + '<p style="margin:200px"><a id="l" href="#x">Book an appointment</a></p>';
     const button = document.querySelector('#b'), watch = new MutationObserver(() => {});
     watch.observe(button, { attributes: true, childList: true, subtree: true });
     const show = () => ozSpotlight.show({ bindingId: bind('#b').binding_id, label: 'Book' });
@@ -145,10 +173,12 @@ test('a small control is enlarged without editing its markup, takes a press on i
     for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent',
       { type, ...edge, button: 'left', clickCount: 1 }, browser.siteSession);
     await until(() => browser.evaluate(browser.siteSession, '!document.querySelector("[data-oz-spotlight]")'), 'still shown');
-    return { ...first, clicks: await browser.evaluate(browser.siteSession, 'globalThis.clicks') };
+    const clicks = await browser.evaluate(browser.siteSession, 'globalThis.clicks');
+    // What the helper itself draws is not page content, so neither kind of item loses its size when the window changes.
+    return { ...first, clicks, resized: await acrossResize(browser) };
   });
   assert.deepEqual(result, { enlarged: true, gain: 1.6, edits: 0, style: 'width:80px;height:24px;padding:0', widthAfter: 80,
-    clicks: 1 });
+    clicks: 1, resized: [{ enlarged: true, kept: true }, { enlarged: true, kept: true }] });
 });
 
 test('the enlargement is skipped when a parent cuts it off or the item is large, and never covers a neighbour',native,async()=>{
