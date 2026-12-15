@@ -2,9 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Once the user allows a site, the helper works on every page of it without a toolbar click, follows the task to another site with one "Continue here" button, remembers the conversation so follow-up questions work, and can highlight a found item again after the page reloads.
+**Changed by the user on 16 December 2026. Read this before the task texts, which are left as they were written.**
 
-**Architecture:** Site access is asked once per site through Chrome's own permission question; Chrome's `tabs` permission lets the panel see which site a tab moved to. The conversation is one record per tab in the browser's session storage; its last 6 entries go with every request, and the Agent service keeps nothing. A found item gets a lasting description (type, name, sections, page); fixed code finds it again in a fresh short list, and when the code is not sure, the first question is asked again.
+- "Show it again" works only on the page where the item was found. It is hidden on any other page. So Task 5's "was on another page" answer and its test 4 do not exist.
+- "Show it again" sends only the quick request, never the full one. Task 5 step 3 point 6 says to call `startInspection`, which would also send the full request; that is not what was built.
+- Every different website starts a new conversation, for now. "Continue here" no longer exists; "Allow on this site" does. This replaces that part of Task 4, Review Focus 4 as first written, and check 4 of Task 6.
+
+Results on real sites: [live check](../../research/2026-12-16-stay-and-remember-live-check.md).
+
+**Goal:** Once the user allows a site, the helper works on every page of it without a toolbar click, offers "Allow on this site" on a new one, remembers the conversation of one website so follow-up questions work, and can highlight a found item again on the same page after it reloads.
+
+**Architecture:** Site access is asked once per site through Chrome's own permission question; Chrome's `tabs` permission lets the panel see which site a tab moved to. The conversation is one record per tab in the browser's session storage; its last 6 entries go with every request, and the Agent service keeps nothing. A found item gets a lasting description (type, name, sections, page); fixed code finds it again in a fresh short list, and when the code is not sure, the first question is asked again as one quick request.
 
 **Tech Stack:** Chrome MV3 extension in plain JavaScript with no build step; Python FastAPI and Pydantic services; Amazon Bedrock Converse (Agent role = Claude Sonnet 5.5). Tests use `unittest`, `node:test`, and Chrome for Testing for the `native-*.test.mjs` files.
 
@@ -27,13 +35,13 @@ From the design, word for word. These must never happen:
 - "Anything is sent to the AI without a request from the user."
 - "'Find again' highlights a different item from the one it was asked for. It must say it cannot find the item instead of guessing."
 - "A name shown or spoken to the user comes from the model instead of the page."
-- "The address of a tab is used for anything except offering 'Continue here' and naming the pages of the current conversation. Addresses are not sent anywhere on their own and are not kept after the conversation ends."
+- "The address of a tab is used for anything except offering 'Allow on this site', noticing that the tab moved to another website or page, and naming the pages of the current conversation. Addresses are not sent anywhere on their own and are not kept after the conversation ends."
 
 Also from the design:
 
 - The record "never holds what the user typed into a page, and never a picture."
 - At most 20 entries are kept; the last 6 are sent.
-- A conversation lasts until "Start new request", closing the tab, or closing the browser.
+- A conversation lasts until "Start new request", a move to a different website, closing the tab, or closing the browser.
 - The panel's buttons and layout will be redesigned later. Add controls and text plainly, with the existing classes. No layout or style work.
 
 Decided by the user while stages 1 and 1b were built:
@@ -59,7 +67,7 @@ Conditions the design implies and a person will meet. Each has a test in the tas
 1. **The item is gone after a reload, but another one with the same name is there** (a news page with many "Read more" links). The helper never highlights the other one. Task 5, item test 3.
 2. **The user clicks the highlighted item right after it appears.** The answer is already in the conversation, and neither entry overwrites the other. Task 3, conversation test 1.
 3. **The user says no to Chrome's question.** The request is still answered, and Chrome does not ask again in this browser session. Task 1, panel test 2.
-4. **The task moves to a site that is not allowed.** Nothing there is read before the user presses "Continue here"; saying no keeps the conversation and the panel keeps saying so. Task 4, panel tests 1 and 2.
+4. **The tab moves to a site that is not allowed.** Nothing there is read before the user presses "Allow on this site". The earlier conversation has ended. Saying no keeps the panel saying it cannot see the site.
 5. **Two tabs.** Each tab has its own conversation. Task 3, panel test 3.
 6. **The user ends the conversation.** The next request carries nothing from before. Task 3, panel test 2.
 7. **Text in the conversation that is not plain** (a page with no title, an emoji at the place where a text is cut). The service refuses a whole request that carries an empty text or half an emoji, so `recent` must never hold either. Task 3, conversation test 2.
@@ -109,7 +117,7 @@ Real sites: `https://www.gov.uk/`, `https://en.wikipedia.org/wiki/Main_Page`, `h
 | File | Task | Change |
 |---|---|---|
 | `extension/manifest.json` | 1 | Add the `tabs` permission |
-| `extension/panel.js`, `extension/panel.html` | 1, 3, 4, 5 | Site access; the conversation; "Continue here"; "Show it again" |
+| `extension/panel.js`, `extension/panel.html` | 1, 3, 4, 5 | Site access; the conversation; "Allow on this site"; "Show it again" |
 | `services/common/context_contracts.py`, `services/common/quick_contracts.py` | 2 | `ConversationTurn`; the `recent` field on both kinds of request |
 | `services/agent/prompts.py`, `quick_workflow.py`, `screen_workflow.py`, `agent_api.py` | 2 | Send `recent` to the model with one extra paragraph; say that the service accepts it |
 | `extension/conversation.js` (new) | 3 | The conversation record of one tab |
@@ -372,6 +380,8 @@ git commit -m "Remember the conversation of a tab and send its last turns"
 
 ### Task 4: "Continue here" on a new site
 
+*Changed on 16 December 2026: "Continue here" was removed. See the note at the top.*
+
 **Files:**
 - Modify: `extension/background.js`, `extension/panel.js`, `extension/panel.html`
 - Test: `tests/browser/context-panel.test.cjs`, `tests/browser/preview-worker.test.cjs`
@@ -430,6 +440,8 @@ git commit -m "Offer to continue a task on a site that is not allowed yet"
 ---
 
 ### Task 5: "Show it again"
+
+*Changed on 16 December 2026: same page only, quick request only. See the note at the top.*
 
 **Files:**
 - Create: `extension/item-memory.js`, `tests/browser/item-memory.test.cjs`
@@ -530,6 +542,8 @@ git commit -m "Find a found item again after the page reloads"
 ---
 
 ### Task 6: Real-site check and documents
+
+*Changed on 16 December 2026: check 4 is now "Allow on this site" and a new conversation. See the note at the top.*
 
 **Files:**
 - Create: `docs/research/<date of the run>-stay-and-remember-live-check.md`

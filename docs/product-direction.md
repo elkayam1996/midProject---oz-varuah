@@ -39,11 +39,13 @@ On the real page. Everything else dims, and the next step is enlarged where it a
 
 ## Decided after the architecture review (14 December 2026)
 
-- **The helper remembers the conversation.** Within one task it keeps what was asked, what it answered and what it found, across clicks, pages and sites. A follow-up such as "and where do I pick the day?" works on the next page. It forgets when the user presses "Start new request", closes the tab or closes the browser. Asking another question does not make it forget. Remembering between visits is feature 5.
-- **Site access is asked once per site.** After that the helper stays on that site while its panel is open. It may see the address of every tab, so it can offer "Continue here" when a task moves to another site.
+- **The helper remembers the conversation.** Within one task it keeps what was asked, what it answered and what it found, across clicks and pages of one website. A follow-up such as "and where do I pick the day?" works on the next page. It forgets when the user presses "Start new request", moves to a different website (decided on 16 December 2026, for now), closes the tab or closes the browser. Asking another question does not make it forget. Remembering between visits is feature 5.
+- **Site access is asked once per site.** After that the helper stays on that site while its panel is open. It may see the address of every tab, so it can offer "Allow on this site" on a new site and notice that the website changed.
 - **Speed target.** Half of the "Where is it?" requests are highlighted within 3 seconds.
-- **When the helper may ask the AI by itself.** Only while a task is running: from the user's first request until "Start new request", closing the tab or closing the browser. Then it may send what changed after the user's own click, and only the texts that changed. Outside a task it sends only when the user asks. The limits are in the [roadmap](roadmap.md), stage 2. The user left this choice to the planner.
+- **When the helper may ask the AI by itself.** Only while a task is running: from the user's first request until "Start new request", moving to a different website, closing the tab or closing the browser. Then it may send what changed after the user's own click, and only the texts that changed. Outside a task it sends only when the user asks. The limits are in the [roadmap](roadmap.md), stage 2. The user left this choice to the planner.
 - **The panel's look** will be redesigned later into one coherent design.
+- **"Show it again"** works only on the page where the item was found (16 December 2026).
+- **Measured on 16 December 2026** on 5 real sites, with stage 1c built: no toolbar click was needed; a follow-up question was answered correctly on 4 of 5 sites (the target exactly, and one of the four is arguable); "Show it again" highlighted the same item in 9 of 10 tries (the tenth could not be tried) and never a different one; a site that was not allowed was not read on 5 of 5. See the [results](research/2026-12-16-stay-and-remember-live-check.md).
 
 The design is [fast answers and task memory](superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md). The build order is in the [roadmap](roadmap.md), stages 1b and 1c.
 
