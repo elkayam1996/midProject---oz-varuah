@@ -33,7 +33,7 @@ Memory today: the helper forgets everything when the page changes, and needs a t
 | Stage | What | State |
 |---|---|---|
 | 0 | Remove the old unused code path | Done, 14 December 2026 |
-| 1 | "Where is it?" | In progress since 14 December 2026 |
+| 1 | "Where is it?" | Done, 15 December 2026 |
 | 1b | Fast answers | Planned in detail, not started |
 | – | Try it with real people | Recommended, after stage 1b |
 | 1c | Stay and remember | Planned in detail, not started |
@@ -76,6 +76,7 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **The style:** made for poor eyesight and meant to look good, not only to be visible. Strong light-against-dark contrast, dark cards and off-white text to keep glare low, thick shapes, large text, one accent colour, and the name card always touching the item. It comes in three sizes and three colour sets. Stage 1 uses the default (yellow, standard size). You approved the look on 14 December 2026: [help-style-preview.html](design/help-style-preview.html).
 - **Rules it keeps:** it never clicks, types or moves the keyboard. It only shows. The highlight has no animation and no flashing.
 - **Done when:** on 10 requests across 5 real sites it highlights the right thing at least 8 times, and we have measured how long it takes.
+- **Done:** 15 December 2026. The right item was highlighted in 9 of 10 requests (two of the nine are arguable), with a median of 7.3 seconds to the highlight. See the [results](research/2026-12-15-where-is-it-live-check.md).
 
 ### Stage 1b. Fast answers
 
