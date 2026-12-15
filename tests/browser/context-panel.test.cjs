@@ -1844,6 +1844,25 @@ test('what follows a repeated request stays on the page of its item',async()=>{
  }
 });
 
+test('the same words typed on another page are a new request',async()=>{
+ let asks=0;
+ const app=await foundPanel({names:['Help','Help'],respond:request=>quick({status:'found',item:++asks===1?2:4})(request)});
+ await showThen(app,reloaded,'poll');
+ app.fields['show-again'].emit('click');
+ await waitFor(()=>sentTo(app).length===2&&/highlighted/.test(app.fields['result-text'].textContent)
+  &&app.fields['cancel-request'].hidden===true);
+ // The site moves on without a new document; the panel keeps the request for "Try again".
+ app.change({...reloaded,url:`${initialPage.url}?page=2`},'navigation');
+ await waitFor(()=>app.fields.page.textContent.endsWith('?page=2')&&app.fields['retry-task'].hidden===false);
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>/highlighted/.test(app.fields['result-text'].textContent));
+ const third=app.calls[2].payload;
+ assert.equal(third.text,'Where is the help page?');
+ assert.deepEqual(third.recent.filter(turn=>turn.kind==='request').map(turn=>turn.asked),
+  ['Where is the help page?','Where is the help page?'],'the whole conversation, as for any new request');
+ assert.equal(sent(app,'locate_target').length,3);
+});
+
 test('a full answer whose name the list does not have is not remembered as that line',async()=>{
  for(const [label,kept] of [['Help',true],['Sign out',false]]){
   const full=locateExchange({located:{label,kind:'control',role:'link'}});

@@ -1861,7 +1861,8 @@ function recordPhase(run, next) {
 
 /** Start a request from the send button, recording first-time site agreement before capture. `repeat` {item, recent} is
  *  given by "Show it again": only that conversation is sent, and nothing is sent or shown away from the item's page.
- *  Both also hold for what follows that request: "Try again" and an answer to its question. */
+ *  Both also hold for what follows that request: "Try again" and an answer to its question. The same words typed and
+ *  sent keep them only on the item's page; elsewhere they are a new request. */
 async function startInspection(text, retrying = false, choiceId, repeat) {
   if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
   resetVoice();
@@ -1869,7 +1870,9 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
   previewError = false;
   const needsConsent = grantedOrigin !== siteOrigin;
   const feedback = entry.previewFeedback?.request === text ? entry.previewFeedback : undefined;
-  const retry = (retrying || entry.retry) && entry.task?.request === text ? entry.task : undefined;
+  const held = entry.task?.again?.item; // the page a repeated request stays on
+  const retry = entry.task?.request === text && (retrying || (entry.retry && (!held || ozItemMemory.onPage(held, page.url))))
+    ? entry.task : undefined;
   const previous = entry.result;
   const clarification = retry ? undefined : clarificationState(previous);
   const prompt = retry?.prompt ?? clarification?.original ?? feedback?.prompt ?? text;
