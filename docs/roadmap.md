@@ -9,7 +9,7 @@ The product is described in [product-direction.md](product-direction.md). This f
 What already works:
 
 - The extension captures the page: a picture of it and a list of the things on it (headings, text, buttons, links, fields).
-- One AI call (the Agent) reads that and decides what the user asked for. For a request to find something, a shorter call with only the names of the things on the page is tried first, with no picture.
+- One AI call (the Agent) reads that and decides what the user asked for. Every new request (except one that carries feedback about a preview) is first tried with a shorter call that holds the request and only the names of the things on the page, with no picture. Pictures are shared when that list is not enough.
 - It can change how a page looks with checked code, show a preview, and undo it.
 - It can describe a page, and move keyboard focus to a control.
 - It can answer "Where is it?": find an item anywhere on the part of the page it can read, scroll to it, dim the rest, outline it, enlarge it when there is room, and say where it is.
@@ -35,7 +35,7 @@ Memory today: the helper forgets everything when the page changes, and needs a t
 |---|---|---|
 | 0 | Remove the old unused code path | Done, 14 December 2026 |
 | 1 | "Where is it?" | Done, 15 December 2026 |
-| 1b | Fast answers | Done, 15 December 2026 |
+| 1b | Fast answers | Built and measured, 15 December 2026. Waiting for your judgement of requests 9 and 10 |
 | – | Try it with real people | Recommended, after stage 1b |
 | 1c | Stay and remember | Planned in detail, not started |
 | – | Design safety for sensitive sites | Needed before stage 2 |
@@ -90,11 +90,11 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **First step:** measure how long the short list takes to build on the 7 real sites, and check that requests which are not find requests are recognised. If either fails, stop and report.
 - **Done when:** on 10 requests across 5 real sites the right item is highlighted at least 8 times and never a wrong one, half of the requests are highlighted within 3 seconds, and no debugger bar appears on the fast path.
 - **Plan:** [2026-12-14-fast-answers.md](superpowers/plans/2026-12-14-fast-answers.md).
-- **Done:** 15 December 2026. The right item was highlighted in 10 of 10 requests and never a wrong one, 5 of 10 within 3 seconds (median 2.9), with no debugger bar on the 8 answered by the quick path. Three of the ten judgements are arguable; without them the count is 7, below the target. Two requests fell back to the full request because the page repeats a link's name. See the [results](research/2026-12-15-fast-answers-live-check.md).
+- **Built and measured, waiting for your judgement:** 15 December 2026. The right item was named in 10 of 10 requests and was highlighted and visible in 8 of 10: on requests 9 and 10 it could not be seen behind the site's own box, although the panel said something was covering it. No wrong item was named. 5 of 10 were highlighted within 3 seconds (median 2.9), and no debugger bar appeared on the 8 answered by the quick path. If "never a wrong one" is applied to what the person can see, 9 and 10 are two wrong items and that target is missed; this is your decision. Two requests fell back to the full request because the page repeats a link's name. See the [results](research/2026-12-15-fast-answers-live-check.md).
 
 ### Try it with real people (recommended)
 
-Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I recommend doing it next, now that stage 1b is done: the median time to the highlight in its 15 December check was 2.9 seconds. This is your decision.
+Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, which is built: the median time to the highlight in its 15 December check was 2.9 seconds. This is your decision.
 
 ### Stage 1c. Stay and remember
 
