@@ -1680,8 +1680,10 @@ test('an answer that arrives after the move starts no conversation on the new we
 test('saying no keeps saying that the site cannot be seen',async()=>{
  const {app,before,held}=await movedPanel({agree:false});
  const line='The helper cannot see this site.';
+ assert.equal(app.fields.status.attributes.has('data-error'),false);
  app.fields['continue-here'].emit('click');
  await waitFor(()=>app.fields.status.textContent===line);
+ assert.equal(app.fields.status.attributes.has('data-error'),false);
  app.change(payPage,'poll');
  // The line is right before the check too, so wait until the whole check has run.
  for(let tick=0;tick<25;tick++)await new Promise(setImmediate);
@@ -1790,17 +1792,51 @@ test('Show it again asks the service when the code is not sure, and never picks'
  assert.deepEqual(posts()[2].recent,first.recent);
 });
 
-test('an item that is gone is reported, not replaced',async()=>{
- let asks=0;
- const app=await foundPanel({names:['Contact'],respond:request=>{
-  if(request.url.endsWith('/quick-requests'))return quick(++asks===1?{status:'found',item:2}:{status:'missing'})(request);
-  return {...identity(request.payload),protocol_version,status:'context_unavailable',kind:'description',coverage,
-   missing:['No such item.'],recovery:'not_found'};
- }});
- await showThen(app,reloaded,'poll');
- app.fields['show-again'].emit('click');
- await waitFor(()=>app.fields.status.textContent==="I couldn't find it on this page.");
- assert.equal(sent(app,'locate_target').length,1,'only the first find highlighted something');
+test('a press of Show it again that finds nothing sends no full request, also on Try again',async()=>{
+ const gone="I couldn't find it on this page.",unseen="I couldn't show it again. Ask your question again.";
+ // The last answer is unusable, so nothing was searched to the end.
+ for(const [answer,line] of [[{status:'missing'},gone],[{status:'other'},gone],[{status:'found',item:99},unseen]]){
+  let asks=0;
+  const app=await foundPanel({names:['Contact'],respond:request=>quick(++asks===1?{status:'found',item:2}:answer)(request)});
+  await showThen(app,reloaded,'poll');
+  for(const [press,expected] of [['show-again',2],['retry-task',3]]){
+   app.fields[press].emit('click');
+   await waitFor(()=>asks===expected&&app.fields['cancel-request'].hidden===true);
+   assert.equal(app.fields.status.textContent,line);
+  }
+  assert.deepEqual(sentTo(app),Array(3).fill('/quick-requests'));
+  assert.equal(sent(app,'inspection_screen').length,0);
+  assert.equal(sent(app,'locate_target').length,1,'only the first find highlighted something');
+ }
+});
+
+test('Stop waits for a chosen item to be shown, and nothing is started while Stop runs',async()=>{
+ const target=deferred(),access=deferred();
+ let removes=0;
+ const app=await quickPanel({allowed:new Set(sitePatterns.origins),screenTargets:()=>target.promise,
+  respond:quick({status:'ask',question:'Help or Contact?',choices:[2,3]})});
+ const remove=app.context.chrome.permissions.remove;
+ app.context.chrome.permissions.remove=async argument=>{removes++;await access.promise;return remove(argument);};
+ await askAndRemember(app,'Where is the support page?');
+ app.fields['choice-answers'].children[0].emit('click');
+ assert.equal(app.fields['stop-site'].disabled,true);
+ app.fields['stop-site'].emit('click');
+ for(let tick=0;tick<10;tick++)await new Promise(setImmediate);
+ assert.equal(removes,0);
+ target.resolve(boundHelp());
+ await waitFor(()=>app.storage['conversation:10'].turns.length===2&&app.fields['stop-site'].disabled===false);
+ app.fields['stop-site'].emit('click');
+ await waitFor(()=>removes===1);
+ assert.equal(app.fields.send.disabled,true);
+ app.edit('Where is the contact page?');app.send();
+ app.fields['stop-site'].emit('click');
+ access.resolve();
+ await waitFor(()=>app.fields['stop-site'].hidden===true);
+ for(let tick=0;tick<10;tick++)await new Promise(setImmediate);
+ assert.equal(removes,1);
+ assert.deepEqual(sentTo(app),['/quick-requests']);
+ assert.equal(app.storage['conversation:10'],undefined);
+ assert.equal(app.fields['task-line'].hidden,true);
 });
 
 test('on another page the button is hidden and nothing is highlighted or sent',async()=>{
@@ -1839,9 +1875,6 @@ test('what follows a repeated request stays on the page of its item',async()=>{
  for(const answer of ['missing','ask']){
   let asks=0;
   const app=await foundPanel({names:['Help','Help','Contact'],respond:request=>{
-   if(!request.url.endsWith('/quick-requests'))
-    return {...identity(request.payload),protocol_version,status:'context_unavailable',kind:'description',coverage,
-     missing:['No such item.'],recovery:'not_found'};
    return quick(++asks===1?{status:'found',item:2}:answer==='missing'?{status:'missing'}
     :{status:'ask',question:'Help or Contact?',choices:[3,5]})(request);
   }});

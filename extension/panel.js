@@ -12,6 +12,7 @@ const DECLINED_PREFIX = "site-declined:"; // set while the user's last answer to
 const DECLINED_NOTE = "The site was not allowed. The helper works only in this tab, and only until you leave the site.";
 const STOPPED_LINE = "The helper stopped on this site."; // all that is said while no request can be sent
 const STOPPED_NOTE = `${STOPPED_LINE} Send a request to start again.`;
+const NOT_SHOWN = "I couldn't show it again. Ask your question again."; // the page was not searched to the end
 const REQUEST_TIMEOUT = 240_000;
 const MAX_CLARIFICATION_ANSWERS = 2;
 const form = document.querySelector("#request-form");
@@ -93,6 +94,7 @@ let entry = { draft: "", message: checking };
 let operation;
 let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
 let showingAgain = false; // a press on "Show it again" is being carried out
+let stopping = false; // "Stop helping on this site" is being carried out: nothing else is started meanwhile
 let refreshId = 0;
 let polling = false;
 let lastCheck = 0;
@@ -440,9 +442,9 @@ function render() {
   const clarifying = Boolean(entry.result?.clarification);
   requestLabel.textContent = clarifying ? "Your answer" : "What would you like help with?";
   send.textContent = siteOrigin && grantedOrigin === siteOrigin ? (clarifying ? "Send answer" : "Send") : "Allow and send";
-  send.disabled = !siteOrigin || previewBusy || asking || operation?.text === input.value.trim();
+  send.disabled = !siteOrigin || previewBusy || asking || stopping || operation?.text === input.value.trim();
   stopSite.hidden = !siteOrigin || allowedOrigin !== siteOrigin;
-  stopSite.disabled = Boolean(operation) || previewBusy;
+  stopSite.disabled = Boolean(operation || choosing) || showingAgain || stopping || previewBusy;
   continueHere.hidden = !blockedSite;
   continueHere.disabled = asking;
   // Without a readable page only a "stopped" line shows, without its words about sending a request.
@@ -464,7 +466,7 @@ function render() {
     answerHomepage.textContent = hebrew ? "הכותרת והתקציר בעמוד הזה" : "The headline and summary on this page";
     answerStory.textContent = hebrew ? "גוף הכתבה לאחר פתיחתה" : "The body text inside the story";
     answerHomepage.lang = answerStory.lang = hebrew ? "he" : "en";
-    answerHomepage.disabled = answerStory.disabled = Boolean(operation || previewBusy);
+    answerHomepage.disabled = answerStory.disabled = Boolean(operation || previewBusy || stopping);
   }
   if (clarifying) input.setAttribute("aria-describedby", "result-text");
   else input.removeAttribute("aria-describedby");
@@ -500,11 +502,12 @@ function render() {
   const item = lastFound()?.item;
   showAgainButton.hidden = !item || !page || !ozItemMemory.onPage(item, page.url) || grantedOrigin !== siteOrigin
     || clarifying || Boolean(entry.result?.locate?.shown);
-  showAgainButton.disabled = previewBusy || Boolean(operation || choosing) || showingAgain;
+  showAgainButton.disabled = previewBusy || Boolean(operation || choosing) || showingAgain || stopping;
   readTarget.hidden = !entry.result?.adaptation?.text_scale;
   retryTask.hidden = !entry.retry || !entry.task;
   readTarget.disabled = retryTask.disabled = previewBusy || Boolean(operation);
   readTarget.disabled ||= !textEligibility?.reading?.eligible;
+  retryTask.disabled ||= stopping;
   if(recoveryDiagnosis)readTarget.disabled ||= !recoveryDiagnosis.actions.includes('read');
   focusTarget.disabled = previewBusy || Boolean(operation) || !focusDescription?.name;
   focusTarget.textContent = focusDescription?.name ? `Move focus to ${focusDescription.name}` : "Move focus to the page";
@@ -539,7 +542,7 @@ function renderChoices() {
       } else button.replaceChildren(title);
       const answer = choice.location ? `${choice.label} (${choice.location})` : choice.label;
       button.addEventListener("click", () => {
-        if (operation || previewBusy || choosing === entry) return;
+        if (operation || previewBusy || stopping || choosing === entry) return;
         if (quick) chooseQuickItem(quick, choice).catch(console.error);
         else startInspection(answer, false, choice.element_id).catch(console.error);
       });
@@ -547,7 +550,9 @@ function renderChoices() {
     }));
   }
   choiceAnswers.hidden = choices.length === 0;
-  for (const button of choiceAnswers.children) button.disabled = Boolean(operation || previewBusy || choosing === entry);
+  for (const button of choiceAnswers.children) {
+    button.disabled = Boolean(operation || previewBusy || stopping || choosing === entry);
+  }
 }
 
 /** Store a draft and status in order under the active tab's document identity. */
@@ -1108,16 +1113,15 @@ async function pageTitle(shown) {
   return sameRoute(tab?.url, shown.url) ? tab.title ?? "" : "";
 }
 
-/** Input: the page of the answered request, the request's text, the kind of answer and, for a found item, its
- *  description. Work: add the request and the answer the panel shows to that tab's conversation and show its task.
- *  Nothing is added when the panel no longer shows that page, when the tab is on another website, or when the
- *  conversation was ended meanwhile. A storage failure goes to the console and never changes the answer. Output:
- *  none. */
-async function remember(expected, asked, kind, item) {
+/** Input: the page of the answered request, the request's text, the kind of answer, for a found item its
+ *  description, and the count of ended conversations from when the answer was begun (now, when not given). Work: add
+ *  the request and the answer the panel shows to that tab's conversation and show its task. Nothing is added when the
+ *  panel no longer shows that page, when the tab is on another website, or when a conversation was ended meanwhile. A
+ *  storage failure goes to the console and never changes the answer. Output: none. */
+async function remember(expected, asked, kind, item, endings = ended) {
   if (closed || !samePage(expected, page)) return;
   const text = entry.result?.text ?? entry.message; // read now: the panel may move on while Chrome is asked
   const again = entry.task?.again; // set when "Show it again" asked this request once more
-  const endings = ended;
   const title = await pageTitle(expected);
   if (title === null || endings !== ended) return;
   try {
@@ -1139,29 +1143,39 @@ async function endConversation(tabId) {
   await ozConversation.end(tabId).catch(console.error);
 }
 
-/** Input: a press on "Stop helping on this site". Work: clean the page first, because without the access the helper
- *  may no longer reach it: undo an active change (and stop there if that fails) and remove the highlight. Then end the
- *  tab's conversation, give up the site's permission and sharing agreement and empty the panel. Output: none. */
+/** Input: a press on "Stop helping on this site". Work: nothing while a request, a preview step, a chosen item being
+ *  shown, a "Show it again" look or an earlier press is running; until this press is done, nothing else is started.
+ *  Clean the page first, because without the access the helper may no longer reach it: undo an active change (and stop
+ *  there if that fails) and remove the highlight. Then end the tab's conversation, give up the site's permission and
+ *  sharing agreement and empty the panel. Output: none. */
 async function stopHelping() {
   const origin = siteOrigin, shown = page, moves = pageMoves;
-  if (!origin || operation || previewBusy) return;
-  if (activeVersion) {
-    await changePreview("preview_undo");
-    if (activeVersion) return; // the panel already says what to do
-  }
-  // The conversation is that tab's, so it ends also when the panel has moved on during the press.
-  await Promise.all([ask("clear_locate", { page: shown }).catch(() => {}), endConversation(shown.tabId)]);
-  await chrome.permissions.remove({ origins: [sitePattern(origin)] });
-  // Set before anything else can happen: a page check may already find that the page can no longer be read.
-  siteNote = { origin, text: STOPPED_NOTE, moves };
+  // A chosen item or one being looked for would be highlighted after the page was cleaned.
+  if (!origin || operation || previewBusy || choosing || showingAgain || stopping) return;
+  stopping = true;
   render();
-  await chrome.storage.session.remove(`${GRANT_PREFIX}${origin}`);
-  if (closed || siteOrigin !== origin) return;
-  // refresh() does not read these again for the same document.
-  allowedOrigin = grantedOrigin = undefined;
-  entry = { draft: "", message: "" };
-  await save();
-  await refresh();
+  try {
+    if (activeVersion) {
+      await changePreview("preview_undo");
+      if (activeVersion) return; // the panel already says what to do
+    }
+    // The conversation is that tab's, so it ends also when the panel has moved on during the press.
+    await Promise.all([ask("clear_locate", { page: shown }).catch(() => {}), endConversation(shown.tabId)]);
+    await chrome.permissions.remove({ origins: [sitePattern(origin)] });
+    // Set before anything else can happen: a page check may already find that the page can no longer be read.
+    siteNote = { origin, text: STOPPED_NOTE, moves };
+    render();
+    await chrome.storage.session.remove(`${GRANT_PREFIX}${origin}`);
+    if (closed || siteOrigin !== origin) return;
+    // refresh() does not read these again for the same document.
+    allowedOrigin = grantedOrigin = undefined;
+    entry = { draft: "", message: "" };
+    await save();
+    await refresh();
+  } finally {
+    stopping = false;
+    render();
+  }
 }
 
 /** Recheck the page shown on the first click before saving agreement for that exact origin. */
@@ -1251,6 +1265,7 @@ async function showNoAccess(error, sequence) {
   }
   const site = { origin, declined };
   showUnavailable(blockedText(site));
+  entry.error = false; // the helper has not been allowed here; nothing failed
   conversation = record;
   blockedSite = site;
   render();
@@ -1296,7 +1311,7 @@ async function refresh() {
     return;
   }
   resetVoice();
-  if (previous && (operation || entry.result)) {
+  if (previous && (operation || entry.result || entry.pending)) {
     void cancelInspection();
     entry = interruptedEntry(entry.draft, next.error ?? pageChanged, entry.result);
     await save().catch(console.error);
@@ -1717,16 +1732,16 @@ async function showQuickItem(seen, found, onlyOn) {
 
 /** Input: a quick question's observation and the chosen item. Work: highlight it with no request to the service.
  *  Until that is done the question's buttons wait and the status says the item is being found. A shown item is
- *  remembered as the answer to the first request. A failure is shown and the question stays, so another choice can be
- *  pressed. Output: none. */
+ *  remembered as the answer to the first request, unless a conversation ended after the press. A failure is shown and
+ *  the question stays, so another choice can be pressed. Output: none. */
 async function chooseQuickItem(seen, choice) {
-  const selected = entry.result, asked = entry, expected = page;
+  const selected = entry.result, asked = entry, expected = page, endings = ended;
   choosing = asked;
   render();
   try {
     // A question of a repeated request is answered only on the page of the item that was to be shown again.
     if (await showQuickItem(seen, choice, asked.task?.again?.item)) {
-      await remember(expected, selected.clarification.original, "found", choice.item);
+      await remember(expected, selected.clarification.original, "found", choice.item, endings);
     }
   } catch (error) {
     // A request sent meanwhile keeps the same question as its result, so check for it too.
@@ -1742,15 +1757,15 @@ async function chooseQuickItem(seen, choice) {
 
 /** Input: the run of a new request. Work: send the names of the page's items with the request to the quick route,
  *  then highlight the item it names or show its question. No picture is taken.
- *  Output: true when the caller must stop (the request was answered, or the run no longer owns the page); false
- *  when the caller must send the full request, with the run as if this had not been tried. */
+ *  Output: true when the caller must stop (the request was answered, or the run no longer owns the page); false when
+ *  nothing was answered: the run is as if this had not been tried, except that `quickTried` says why. */
 async function tryQuick(run) {
-  /** Input: why the quick answer is not used. Work: note it and clear what this attempt put on the run, because the
-   *  quick route keeps nothing on the service. Output: false. */
+  /** Input: why the quick answer is not used. Work: note it on the run and clear what else this attempt put there,
+   *  because the quick route keeps nothing on the service. Output: false. */
   function giveUp(reason) {
     console.info("oz-inspection", JSON.stringify({ request_id: run.traceId, stage: "quick answer",
       outcome: "fallback", reason }));
-    Object.assign(run, { identity: undefined, started: false, quickTried: true });
+    Object.assign(run, { identity: undefined, started: false, quickTried: reason });
     return false;
   }
 
@@ -1795,7 +1810,11 @@ async function tryQuick(run) {
     throw error;
   }
   if (!validQuickReply(reply, listing.items.length, run)) return giveUp("invalid");
-  if (reply.status === "missing" || reply.status === "other") return giveUp(reply.status);
+  if (reply.status === "missing" || reply.status === "other") {
+    // For "Show it again" this is the last word, so it must still be about the page shown.
+    if (run.quickOnly && !await requireCurrent(run)) return true;
+    return giveUp(reply.status);
+  }
   if (reply.status === "found") {
     if (!await requireCurrent(run)) return true;
     recordPhase(run, "page highlight");
@@ -1823,6 +1842,22 @@ async function tryQuick(run) {
   return finish();
 }
 
+/** Input: the run of a "Show it again" request that the quick attempt did not answer. Work: stop here, with no full
+ *  request. Only a "missing" or "other" answer is a search that found nothing: it is worded as the full request words
+ *  it and added to the conversation. After anything else the page was not searched to the end. Output: none. */
+async function endShowAgain(run) {
+  const searched = run.quickTried === "missing" || run.quickTried === "other";
+  entry = searched
+    ? { draft: entry.draft, task: entry.task, ...display({ status: "context_unavailable", recovery: "not_found" }, run) }
+    : interruptedEntry(entry.draft, NOT_SHOWN);
+  await save().catch(console.error);
+  if (searched && ownsPage(run)) await remember(run.page, run.prompt, "unavailable");
+  if (operation !== run) return;
+  recordPhase(run, "complete");
+  operation = undefined;
+  render();
+}
+
 /** Output: the last turn of the conversation whose answer was a found item, or undefined. */
 function lastFound() {
   return conversation?.turns.findLast((turn) => turn.answer?.kind === "found");
@@ -1830,9 +1865,9 @@ function lastFound() {
 
 /** Input: a press on "Show it again", which is about the last found item and is offered only on its page. Work: take a
  *  fresh list of the page and, when fixed code is sure which line the item is, highlight it with no request to the
- *  service; otherwise ask that turn's question again, with only what was said before it was first asked. Nothing is
- *  highlighted or sent when the tab has moved to another page meanwhile. A request, another entry or another document
- *  that comes meanwhile takes over. Output: none. */
+ *  service; otherwise ask that turn's question again as one quick request, with only what was said before it was first
+ *  asked. Nothing is highlighted or sent when the tab has moved to another page meanwhile. A request, another entry or
+ *  another document that comes meanwhile takes over. Output: none. */
 async function showAgain() {
   if (showAgainButton.hidden || showAgainButton.disabled) return;
   const turn = lastFound(), expected = page;
@@ -1876,9 +1911,10 @@ function recordPhase(run, next) {
 /** Start a request from the send button, recording first-time site agreement before capture. `repeat` {item, recent} is
  *  given by "Show it again": only that conversation is sent, and nothing is sent or shown away from the item's page.
  *  Both also hold for what follows that request: "Try again" and an answer to its question. The same words typed and
- *  sent keep them only on the item's page; elsewhere they are a new request. */
+ *  sent keep them only on the item's page; elsewhere they are a new request. The press itself, and "Try again" of it,
+ *  send only the quick request; a reply the user types to its question is their own request. */
 async function startInspection(text, retrying = false, choiceId, repeat) {
-  if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
+  if (closed || !page || !siteOrigin || previewBusy || stopping || operation?.text === text) return;
   resetVoice();
   previewMessage = activeVersion ? "A preview is active on this page." : "";
   previewError = false;
@@ -1894,9 +1930,10 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
     question: previous.text, answer: text, ...(clarification.topic ? { topic: clarification.topic } : {}),
   }] : feedback?.clarifications ?? []);
   const again = repeat ?? (retry ?? (clarification ? entry.task : undefined))?.again;
+  const quickOnly = Boolean(repeat || (retrying && retry?.quickOnly));
   void cancelInspection();
   const run = { page, origin: siteOrigin, text, prompt, clarifications, startedAt:Date.now(), traceId: clarification?.ticket?.request_id ?? crypto.randomUUID(),
-    controller: new AbortController(), continuations: new Set(), issued: new Set(), onlyOn: again?.item };
+    controller: new AbortController(), continuations: new Set(), issued: new Set(), onlyOn: again?.item, quickOnly };
   operation = run;
   recordPhase(run, "service checks");
   run.timeout = setTimeout(() => {
@@ -1911,7 +1948,8 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
   targetExcerpts = [];
   textEligibility = undefined;
   focusDescription = undefined;
-  entry = { draft: input.value, task: { request: text, prompt, clarifications, ...(again ? { again } : {}) },
+  entry = { draft: input.value, task: { request: text, prompt, clarifications, ...(again ? { again } : {}),
+      ...(quickOnly ? { quickOnly } : {}) },
     message: "Checking the local services…", pending: true,
     ...(clarification ? { result: previous } : {}) };
   try {
@@ -1971,6 +2009,7 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
     }
     if (run.quickMode && !feedback && await tryQuick(run)) return;
     if (!ownsPage(run)) return;
+    if (run.quickOnly) return await endShowAgain(run);
     entry.message = run.quickTried ? "Looking more closely…" : "Mapping the current page…";
     recordPhase(run, "page capture");
     render();
@@ -2094,7 +2133,7 @@ clearHighlight.addEventListener("click", async () => {
 });
 showAgainButton.addEventListener("click", () => showAgain().catch(console.error));
 retryTask.addEventListener("click", () => {
-  if (!entry.retry || !entry.task || operation || previewBusy) return;
+  if (!entry.retry || !entry.task || operation || previewBusy || stopping) return;
   input.value = entry.task.request;
   startInspection(entry.task.request, true).catch(console.error);
 });
@@ -2121,7 +2160,7 @@ smallerReadingText.addEventListener("click", () => changeReadingSize(-0.25));
 largerReadingText.addEventListener("click", () => changeReadingSize(0.25));
 for (const button of [answerHomepage, answerStory]) {
   button.addEventListener("click", () => {
-    if (homepageAnswers.hidden || operation || previewBusy) return;
+    if (homepageAnswers.hidden || operation || previewBusy || stopping) return;
     input.value = button.textContent;
     startInspection(button.textContent).catch(console.error);
   });
@@ -2172,7 +2211,7 @@ form.addEventListener("submit", async (event) => {
     input.focus();
     return;
   }
-  if (asking) return; // a second question would open over the first
+  if (asking || stopping) return; // a second question would open over the first; Stop takes the site away
   if (allowedOrigin !== siteOrigin && !siteDeclined) {
     const origin = siteOrigin;
     await allowSite(origin); // no wait before this: Chrome asks only during the press
@@ -2194,7 +2233,7 @@ function transitionPage() {
   refreshId++;
   resetVoice();
   resetPreview();
-  if (operation || entry.result) {
+  if (operation || entry.result || entry.pending) {
     void cancelInspection();
     entry = interruptedEntry(entry.draft, pageChanged, entry.result);
     save().catch(console.error);
