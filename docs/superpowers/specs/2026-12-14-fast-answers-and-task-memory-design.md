@@ -1,6 +1,6 @@
 # Fast answers and task memory: design
 
-**Status: approved by the user on 14 December 2026.** Nothing in it is built yet. The build plans are [fast answers](../plans/2026-12-14-fast-answers.md) (stage 1b) and [stay and remember](../plans/2026-12-14-stay-and-remember.md) (stage 1c).
+**Status: approved by the user on 14 December 2026.** Part 1 is built (stage 1b, 15 December 2026). Part 2 is not built yet; its details marked "15 December" were corrected when its plan was checked against the built code. The build plans are [fast answers](../plans/2026-12-14-fast-answers.md) (stage 1b) and [stay and remember](../plans/2026-12-14-stay-and-remember.md) (stage 1c).
 
 This document covers two changes that the architecture review of 14 December 2026 found necessary before stages 2 to 5 of the [roadmap](../../roadmap.md). The product they serve is described in [product-direction.md](../../product-direction.md).
 
@@ -135,7 +135,7 @@ Decided by the user on 14 December 2026: **the helper asks once per site, and it
 
 - On the first request on a site, the existing "Allow and send" button also asks Chrome for access to that site. Chrome shows its own question once. The text that says what is sent to the AI is shown before it, as today.
 - If the user agrees, the helper can read any page of that site while its panel is open, with no toolbar click. Chrome remembers the answer between browser sessions.
-- If the user declines, the helper works as it does today, on this page only, and the panel says so in one line.
+- If the user declines, the helper works as it does today, only in this tab and only until the user leaves the site, and the panel says so in one line. (15 December: Chrome keeps the toolbar click's access while the tab stays on the same site, so "on this page only" was not exact.)
 - The panel gets a "Stop helping on this site" button. It removes the access and ends the task on that site.
 - When a task moves to a site that is not allowed yet (for example a payment page), the panel shows "Your task moved to (site name). Continue here?" with one button. The button asks Chrome for that site. Nothing on the new site is read before the user agrees.
 - **Why the helper needs to see tab addresses.** Chrome does not tell an extension which site a tab is on unless the extension is allowed on that site or has Chrome's `tabs` permission. Without it the panel could not name the new site or offer the button. The user chose to add the `tabs` permission. It lets the helper see the address and title of each tab, not the content of any page. When the extension is installed, Chrome warns that it can read the browsing history. The alternative, a toolbar click or a keyboard shortcut on every new site, was rejected by the user.
@@ -150,18 +150,17 @@ The extension keeps one record per tab, in the browser's session storage. It sur
 
 | Field | Holds |
 |---|---|
-| `id`, `started_at`, `language` | Identity of the conversation; the language of the first request |
-| `sites` | The sites the conversation has been on |
-| `turns` | The conversation, oldest first, at most 20 entries |
-| `items` | Lasting descriptions (2.3) of the items found so far |
-| `steps`, `current` | Empty until stage 3 |
+| `task` | The text of the first request, for the line that names the task |
+| `turns` | The conversation, oldest first, at most 20 entries. A found item's lasting description (2.3) is in its entry |
+
+Fields that only later stages need (an identity, the language, the sites, steps) are added by those stages. The record lives only until the browser closes, so nothing has to be converted. (15 December.)
 
 One entry in `turns` is one of:
 
 | Kind | Holds | Added by |
 |---|---|---|
 | Request | The page (address without the part after `?`, and title), what the user asked, the kind of answer, the text the panel showed, and the found item's description if there was one | This design |
-| Page | "The user is now on (page title)" with the address | This design, when the tab shows a new page |
+| Page | "The user is now on (page title)" with the address | This design, when the user asks something on a page that is new to the conversation. Pages the user only passes through are not kept. (15 December) |
 | Change | What changed after the user's own click (2.4) | Stage 2 |
 
 **Every request to the AI carries the last 6 entries** in a short form: what was asked, what was answered, the name, type and section of the found item, the page title. This is how "the other one" or "and after that?" can be understood. The Agent service keeps nothing between requests; the extension is the only place the conversation lives. The full request path gets the same field.
@@ -182,10 +181,10 @@ To find it again, the page builds a fresh short list, and fixed code looks in it
 
 | Result | What happens |
 |---|---|
-| Exactly one match | Found. No model call. |
-| Several matches, and exactly one of them is in the same nearest section | Found. No model call. |
-| Several matches otherwise | Not decided by code. The question that first found the item is sent again as one quick request, with the conversation; it may come back as a question to the user. |
-| No match | The same quick request is sent, because the name may have changed. If that answers `missing`, the panel says the item is not on this page. |
+| Exactly one match in the same nearest section | Found. No model call. |
+| Anything else that matches: several in that section, or one only in another section | Not decided by code: a "Read more" in another section can be a different item (15 December). The question that first found the item is sent again as one quick request, with the conversation; it may come back as a question to the user. |
+| No match | The same quick request is sent, because the name may have changed. If that finds nothing, the panel says the item is not on this page. |
+| Not found by code, and the user is now on another page | The panel says on which page the item was. Nothing is sent: the AI's answer there could be a different item (15 December). |
 
 Its first use is a **"Show it again"** button in the panel: after the highlight is gone, or after the page reloaded, the last found item is highlighted again. Stage 3 uses the same function for each step, and stage 5 for remembered tasks.
 
@@ -217,10 +216,10 @@ How a change is shown and said is decided in stage 2's own plan.
 |---|---|
 | `extension/manifest.json` | Add Chrome's `tabs` permission. |
 | `extension/panel.js`, `extension/panel.html` | Ask Chrome for the site on "Allow and send"; "Stop helping on this site"; "Continue here"; keep the conversation record; send the recent entries with each request; "Show it again". |
-| `extension/background.js` | Nothing new for access: with the site allowed, the existing page check works without a toolbar click. Remove the record of a closed tab. |
+| `extension/background.js` | Nothing new for access: with the site allowed, the existing page check works without a toolbar click. Mark the error for a page without access, so the panel can offer "Continue here". Remove the record of a closed tab. |
 | A new small file in `extension/` | The conversation record: create, add an entry, read the recent entries, end. |
 | A new small file in `extension/` | Build a lasting description of an item; find it again in a fresh list. |
-| `services/common/` contracts, `services/agent/prompts.py` | The optional recent-conversation field on the quick request and on the full request, and one sentence in each prompt about using it. |
+| `services/common/` contracts, `services/agent/prompts.py` | The optional recent-conversation field on the quick request and on the full request, and one paragraph about using it, added to each prompt only when there is a conversation, so that a first request is asked exactly as before. |
 
 ## Approaches considered
 
