@@ -54,11 +54,19 @@ class QuickWorkflowTests(unittest.IsolatedAsyncioTestCase):
         for decision in ({"result": "ask", "item": None, "question": "Which one?", "choices": [2]},
                          {"result": "ask", "item": None, "question": "Which one?", "choices": [2, 2]},
                          {"result": "ask", "item": None, "question": "Which one?", "choices": [2, 7]},
-                         {"result": "ask", "item": None, "question": None, "choices": [2, 3]}):
+                         {"result": "ask", "item": None, "question": None, "choices": [2, 3]},
+                         {"result": "ask", "item": None, "question": "?" * 501, "choices": [2, 3]}):
             with self.assertRaises(InvalidModelOutput):
                 await self.answer_with(decision)
         reply = await self.answer_with({"result": "ask", "item": None, "question": "Book or cancel?", "choices": [2, 3]})
         self.assertEqual((reply.status, reply.question, reply.choices), ("ask", "Book or cancel?", [2, 3]))
+
+    async def test_an_answer_that_is_not_json_is_refused(self):
+        """Unreadable model text ends as the service's usual error, so it is not logged with a traceback."""
+        self.complete.return_value = "I think it is line 2."
+        with self.assertRaises(InvalidModelOutput) as raised:
+            await answer_quick(QuickRequest.model_validate_json(json.dumps({**BASE, "items": ITEMS})))
+        self.assertEqual(raised.exception.code, "INVALID_MODEL_OUTPUT")
 
     def test_a_list_whose_numbers_or_sections_do_not_add_up_is_refused(self):
         """A list the line numbers cannot be checked against never reaches the model."""

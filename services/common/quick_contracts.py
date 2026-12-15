@@ -10,6 +10,9 @@ from services.common.contracts import Contract, NonEmptyText
 
 QuickProtocol = Literal["quick-v1"]
 QuickResult = Literal["found", "ask", "missing", "other"]
+# Safety limits on what the model may write, not how long a question should be: that is asked in the prompt.
+Question = Annotated[NonEmptyText, Field(max_length=500)]
+Choices = Annotated[list[int], Field(max_length=8)]
 
 
 class QuickItem(Contract):
@@ -48,12 +51,13 @@ class QuickDecision(Contract):
 
     result: QuickResult
     item: int | None
-    question: NonEmptyText | None
-    choices: list[int]
+    question: Question | None
+    choices: Choices
 
 
 class QuickReply(Contract):
-    """The checked answer sent to the panel: line numbers only, never a name from the page or the model."""
+    """The checked answer sent to the panel. An item is given as its line number only, so the panel shows the
+    page's own name for it. question is the one text the model writes, and it can mention names."""
 
     protocol_version: QuickProtocol
     request_id: UUID
