@@ -1385,7 +1385,7 @@ test("Stop helping on this site cleans the page before it gives up the access", 
   assert.equal(app.storage["conversation:10"], undefined);
   assert.equal(app.fields.send.textContent, "Allow and send");
   // No request can be sent from here, so the line does not ask for one.
-  assert.equal(app.fields["continue-here"].textContent, "Allow on this site");
+  assert.equal(app.fields["continue-here"].hidden, false);
   assert.equal(app.fields["site-note"].textContent, "The helper stopped on this site.");
   const removed = app.permissionCalls.filter(({ name }) => name === "remove");
   assert.deepEqual(removed.map(({ argument }) => argument), [sitePatterns]);
@@ -1619,10 +1619,10 @@ test('each tab has its own conversation',async()=>{
 
 const payPage={...nextArticle,url:'https://pay.test/checkout',title:'Pay'};
 const refused={error:'Chrome hasn’t granted access to this tab.',noAccess:true};
-/** A quick panel with one answered request on the first, allowed, site. pay.test cannot be read until it is allowed.
- *  Then move the tab there and wait for `line`; `before` counts the worker messages sent until the move. */
-async function movedPanel(agree,line='Your task moved to pay.test. Continue here?'){
- const allowed=new Set(['https://example.test/*']);
+/** A quick panel with one answered request on the first, allowed, website. pay.test can be read only while it is
+ *  allowed. Then move the tab there; `before` counts the worker messages sent until the move. */
+async function movedPanel({agree=null,readable=false}={}){
+ const allowed=new Set(['https://example.test/*',...(readable?['https://pay.test/*']:[])]);
  const held={}; // set held.answer to make every page check answer with it
  const app=await quickPanel({allowed,agree,initial:{...initialPage,title:'Page A'},
   inspect:page=>held.answer??(page.url===payPage.url&&!allowed.has('https://pay.test/*')?refused:page),
@@ -1630,31 +1630,56 @@ async function movedPanel(agree,line='Your task moved to pay.test. Continue here
   respond:request=>quick(app.calls.length===1?{status:'found',item:2}
    :{status:'ask',question:'Help or Contact?',choices:[2,3]})(request)});
  await askAndRemember(app,'Where is the help page?');
- const answer=app.fields['result-text'].textContent,before=app.messages.length;
+ const before=app.messages.length;
  app.change(payPage,'navigation');
- await waitFor(()=>app.fields.status.textContent===line);
- return {app,answer,before,held};
+ await waitFor(()=>!app.storage['conversation:10']&&(readable?app.fields.page.textContent===payPage.url
+  :app.fields.status.textContent==='The helper is not allowed on pay.test yet.'));
+ return {app,before,held};
 }
 const readSince=(app,before)=>app.messages.slice(before).filter(({type})=>type.startsWith('inspection_'));
 
-test('a move to a site that is not allowed offers Continue here and reads nothing first',async()=>{
- const {app,answer,before}=await movedPanel(true);
- assert.equal(app.fields['continue-here'].hidden,false);
- assert.equal(app.fields['continue-here'].textContent,'Continue here');
- assert.deepEqual(readSince(app,before),[]);
- app.fields['continue-here'].emit('click');
- await waitFor(()=>app.fields.page.textContent===payPage.url);
- assert.deepEqual(app.permissionCalls.filter(({name})=>name==='request').map(({argument})=>argument),
-  [{origins:['https://pay.test/*']}]);
- assert.equal(app.fields['continue-here'].hidden,true);
- await askAndRemember(app,'And here?');
- assert.deepEqual(app.calls.at(-1).payload.recent,
-  [{kind:'request',asked:'Where is the help page?',answer,...helpItem,page_title:'Page A'},{kind:'page',page_title:'Pay'}]);
+test('another website ends the conversation, also one the helper is not allowed on',async()=>{
+ for(const readable of [true,false]){
+  const {app,before}=await movedPanel({readable,agree:true});
+  assert.equal(app.fields['task-line'].hidden,true);
+  if(!readable){
+   assert.equal(app.fields['continue-here'].hidden,false);
+   assert.deepEqual(readSince(app,before),[],'nothing is read before the user agrees');
+   app.fields['continue-here'].emit('click');
+   await waitFor(()=>app.fields.page.textContent===payPage.url);
+   assert.deepEqual(app.permissionCalls.filter(({name})=>name==='request').map(({argument})=>argument),
+    [{origins:['https://pay.test/*']}]);
+   assert.equal(app.fields['continue-here'].hidden,true);
+  }
+  await askAndRemember(app,'And here?');
+  assert.equal(app.calls.at(-1).payload.recent,undefined);
+  // Going back starts fresh too.
+  app.change(initialPage,'navigation');
+  await waitFor(()=>app.fields.page.textContent===initialPage.url&&app.fields['task-line'].hidden===true);
+  await askAndRemember(app,'Where is the contact page?');
+  assert.equal(app.calls.at(-1).payload.recent,undefined);
+ }
 });
 
-test('saying no keeps the conversation and keeps saying so',async()=>{
- const {app,before,held}=await movedPanel(false);
- const line='The helper cannot see this site. Your task is kept.';
+test('an answer that arrives after the move starts no conversation on the new website',async()=>{
+ const app=await quickPanel({respond:quick({status:'found',item:2})});
+ const get=app.context.chrome.tabs.get,title=deferred();
+ let waiting=false;
+ // Hold the look at the tab that comes just before the answer is added; a query of the active tab is not held.
+ app.context.chrome.tabs.get=async id=>{if(id){waiting=true;await title.promise;}return get();};
+ app.edit('Where is the help page?');app.send();
+ await waitFor(()=>waiting);
+ app.change(otherOrigin,'navigation');
+ await waitFor(()=>app.fields.page.textContent===otherOrigin.url);
+ title.resolve();
+ for(let tick=0;tick<10;tick++)await new Promise(setImmediate);
+ assert.equal(app.storage['conversation:10'],undefined);
+ assert.equal(app.fields['task-line'].hidden,true);
+});
+
+test('saying no keeps saying that the site cannot be seen',async()=>{
+ const {app,before,held}=await movedPanel({agree:false});
+ const line='The helper cannot see this site.';
  app.fields['continue-here'].emit('click');
  await waitFor(()=>app.fields.status.textContent===line);
  app.change(payPage,'poll');
@@ -1676,17 +1701,7 @@ test('saying no keeps the conversation and keeps saying so',async()=>{
  app.change(payPage,'switch');
  await waitFor(()=>app.fields['continue-here'].hidden===false);
  assert.equal(app.fields.status.textContent,line);
- assert.equal(app.fields['task-line'].hidden,false);
- assert.equal(app.storage['conversation:10'].turns.length,1);
  assert.deepEqual(readSince(app,before),[]);
-});
-
-test('without a conversation the button offers to allow the site',async()=>{
- const app=await panel({ready:false,initial:payPage,inspect:()=>refused});
- await waitFor(()=>app.fields.status.textContent==='The helper is not allowed on pay.test yet.');
- assert.equal(app.fields['continue-here'].hidden,false);
- assert.equal(app.fields['continue-here'].textContent,'Allow on this site');
- assert.equal(app.fields['task-line'].hidden,true);
 });
 
 /** The same address in a new document, as after a reload. */

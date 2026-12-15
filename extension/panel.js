@@ -445,10 +445,6 @@ function render() {
   stopSite.disabled = Boolean(operation) || previewBusy;
   continueHere.hidden = !blockedSite;
   continueHere.disabled = asking;
-  if (blockedSite) {
-    const label = movedTo(conversation, blockedSite.origin) ? "Continue here" : "Allow on this site";
-    if (continueHere.textContent !== label) continueHere.textContent = label;
-  }
   // Without a readable page only a "stopped" line shows, without its words about sending a request.
   const note = siteNote && (siteNote.origin === siteOrigin || (!siteOrigin && siteNote.moves === pageMoves))
     ? (siteOrigin ? siteNote.text : STOPPED_LINE) : "";
@@ -1095,23 +1091,35 @@ async function allowSite(origin) {
   render();
 }
 
-/** Input: a page the panel showed. Output: its tab's title, or '' when Chrome fails or the tab has moved on. */
+/** Inputs: an earlier page's address, or nothing, and the address a tab is on. Output: true when the tab is on a web
+ *  page of another website (origin). A page that is not http or https is no website. */
+function otherSite(earlier, address) {
+  return Boolean(earlier) && /^https?:\/\//i.test(address) && new URL(address).origin !== new URL(earlier).origin;
+}
+
+/** Input: a conversation record or null. Output: the address of its last page, or undefined. */
+const lastPage = (record) => record?.turns.at(-1)?.page.url;
+
+/** Input: a page the panel showed. Output: its tab's title; '' when Chrome fails or the tab has moved to another page,
+ *  and null when it has moved to another website. */
 async function pageTitle(shown) {
   const tab = await chrome.tabs.get(shown.tabId).catch(() => null);
+  if (otherSite(shown.url, tab?.url)) return null;
   return sameRoute(tab?.url, shown.url) ? tab.title ?? "" : "";
 }
 
 /** Input: the page of the answered request, the request's text, the kind of answer and, for a found item, its
  *  description. Work: add the request and the answer the panel shows to that tab's conversation and show its task.
- *  Nothing is added when the panel no longer shows that page, or when the conversation was ended meanwhile. A storage
- *  failure goes to the console and never changes the answer. Output: none. */
+ *  Nothing is added when the panel no longer shows that page, when the tab is on another website, or when the
+ *  conversation was ended meanwhile. A storage failure goes to the console and never changes the answer. Output:
+ *  none. */
 async function remember(expected, asked, kind, item) {
   if (closed || !samePage(expected, page)) return;
   const text = entry.result?.text ?? entry.message; // read now: the panel may move on while Chrome is asked
   const again = entry.task?.again; // set when "Show it again" asked this request once more
   const endings = ended;
   const title = await pageTitle(expected);
-  if (endings !== ended) return;
+  if (title === null || endings !== ended) return;
   try {
     const record = await ozConversation.addRequest(expected.tabId,
       { page: { url: expected.url, title }, asked, answer: { kind, text }, ...(item ? { item } : {}),
@@ -1207,28 +1215,32 @@ function showUnavailable(error) {
   render();
 }
 
-/** Input: the tab's conversation or null, and a site. Output: true when its last page is on another site. */
-function movedTo(record, origin) {
-  return Boolean(record?.turns.length) && new URL(record.turns.at(-1).page.url).origin !== origin;
+/** Input: a site the helper is not allowed on {origin, declined}. Output: the panel's line about it. */
+function blockedText({ origin, declined }) {
+  return declined ? "The helper cannot see this site." : `The helper is not allowed on ${new URL(origin).host} yet.`;
 }
 
-/** Input: a site the helper is not allowed on {origin, declined} and the tab's conversation or null. Output: the
- *  panel's line about it. */
-function blockedText({ origin, declined }, record) {
-  if (declined) return `The helper cannot see this site.${record ? " Your task is kept." : ""}`;
-  const { host } = new URL(origin);
-  return movedTo(record, origin) ? `Your task moved to ${host}. Continue here?`
-    : `The helper is not allowed on ${host} yet.`;
+/** Input: the number of a page check that found the page unusable. Work: end the shown tab's conversation when the tab
+ *  is on another website, also when its page cannot be read. Output: {tab, record} with the conversation it still has,
+ *  or null when a newer check took over. */
+async function endOnOtherSite(sequence) {
+  const [tab] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
+  const record = tab ? await ozConversation.load(tab.id).catch(() => null) : null;
+  if (closed || sequence !== refreshId) return null;
+  if (!otherSite(lastPage(record), tab?.url)) return { tab, record };
+  await endConversation(tab.id);
+  return { tab, record: null };
 }
 
 /** Input: the worker's error for a tab it may not read, and the number of this page check. Work: when the tab is on an
- *  http or https site that is not allowed, say so, keep that tab's conversation in view and offer the button; the tab's
- *  address is used for nothing else. Any other case shows the error. Output: none. */
+ *  http or https site that is not allowed, say so, keep in view a conversation of that website and offer the button.
+ *  Any other case shows the error. Output: none. */
 async function showNoAccess(error, sequence) {
-  const [tab] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
+  const shown = await endOnOtherSite(sequence);
+  if (!shown) return;
+  const { tab, record } = shown;
   const origin = /^https?:\/\//i.test(tab?.url) ? new URL(tab.url).origin : undefined;
   const blocked = Boolean(origin) && !await siteAllowed(origin);
-  const record = blocked ? await ozConversation.load(tab.id).catch(() => null) : null;
   // The "no" is read from the session, so it outlasts a page check with another error and a tab switch.
   const key = `${DECLINED_PREFIX}${origin}`;
   const declined = blocked && (await chrome.storage.session.get([key]).catch(() => ({})))[key] === true;
@@ -1238,7 +1250,7 @@ async function showNoAccess(error, sequence) {
     return showUnavailable(error);
   }
   const site = { origin, declined };
-  showUnavailable(blockedText(site, record));
+  showUnavailable(blockedText(site));
   conversation = record;
   blockedSite = site;
   render();
@@ -1250,6 +1262,7 @@ function showPageError({ error, noAccess }, sequence) {
   if (noAccess) return showNoAccess(error, sequence);
   blockedSite = undefined;
   showUnavailable(error);
+  return endOnOtherSite(sequence);
 }
 
 /** Drop old observations and restore only the matching document's draft and status. */
@@ -1319,6 +1332,7 @@ async function refresh() {
   resetPreview();
   page = next;
   conversation = remembered;
+  if (otherSite(lastPage(remembered), next.url)) void endConversation(next.tabId); // it clears `conversation` too
   siteOrigin = origin;
   allowedOrigin = allowed ? origin : undefined;
   siteDeclined = records[declinedKey] === true;
@@ -1946,11 +1960,13 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
       // The page is noted when the person asks something, not while they only browse: its title is settled by now,
       // and pages they never asked about are not kept.
       const title = await pageTitle(run.page);
-      const record = await ozConversation.addPage(run.page.tabId, { url: run.page.url, title })
-        .catch((error) => { console.error(error); return conversation; });
+      // The tab can be on another website before the page check has seen it: that conversation ends and is not sent.
+      const record = title === null ? await endConversation(run.page.tabId).then(() => null)
+        : await ozConversation.addPage(run.page.tabId, { url: run.page.url, title })
+          .catch((error) => { console.error(error); return conversation; });
       if (!ownsPage(run)) return;
       conversation = record;
-      const recent = again ? again.recent : ozConversation.recent(record);
+      const recent = record ? again?.recent ?? ozConversation.recent(record) : [];
       if (recent.length) run.recent = recent;
     }
     if (run.quickMode && !feedback && await tryQuick(run)) return;
@@ -2112,9 +2128,9 @@ for (const button of [answerHomepage, answerStory]) {
 }
 stopSite.addEventListener("click", () => stopHelping().catch(console.error));
 
-/** Input: a press on "Continue here" or "Allow on this site". Work: ask Chrome to allow the helper on the tab's site,
+/** Input: a press on "Allow on this site". Work: ask Chrome to allow the helper on the tab's site,
  *  before any wait. A "no" is kept for this browser session, as on Send; an agreement ends an earlier one. Agreed: read
- *  the page. Refused: say so, and keep the conversation. Output: none. */
+ *  the page. Refused: say so. Output: none. */
 continueHere.addEventListener("click", async () => {
   if (!blockedSite || asking) return;
   const { origin } = blockedSite;
@@ -2130,7 +2146,7 @@ continueHere.addEventListener("click", async () => {
     await refresh();
   } else if (blockedSite?.origin === origin) {
     blockedSite.declined = true;
-    entry.message = blockedText(blockedSite, conversation);
+    entry.message = blockedText(blockedSite);
     render();
   }
 });
