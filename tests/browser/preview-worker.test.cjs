@@ -59,7 +59,9 @@ function worker() {
       if (args[0] === null) throw new Error("Fixture stopped after the new inspection superseded apply.");
       const world = { args, location: { href: state.page.url },
         document: { querySelectorAll: () => ({ length: state.matches }) },
-        ozPageCapture: { identity: () => state.page, requireScreenBinding(binding, allowLayoutChange) {
+        ozPageCapture: { identity: () => state.page,
+          observeItems: query => ({ page_version: state.page.observationVersion, items: [{ n: 1, name: query }], sources: [] }),
+          requireScreenBinding(binding, allowLayoutChange) {
           state.bindingChecks.push({binding, allowLayoutChange});
           if (state.bindingError) throw new Error(state.bindingError);
           return binding;
@@ -67,7 +69,8 @@ function worker() {
         ozTextScale: { apply: options => { state.scale=options.text_scale;state.version=options.version;return {version:state.version}; } },
         ozSpotlight: { show: options => { state.spotlight = options; return state.receipt ?? { shown: true, element_id: "document:help" }; },
           clear: () => { state.spotlightClears = (state.spotlightClears ?? 0) + 1; return { shown: false }; } } };
-      return [{ documentId, result: vm.runInNewContext(`(${func.toString()})(...args)`, world) }];
+      const result = vm.runInNewContext(`(${func.toString()})(...args)`, world);
+      return [{ documentId, result: result?.then ? await result : result }];
     } },
     userScripts: { async execute({ world, target, js }) {
       assert.equal(world, "USER_SCRIPT");
@@ -99,7 +102,7 @@ function worker() {
     }
     return new Promise((reply) => listener(request(type, fields), sender, reply));
   }
-  return { state, send, connect, request, direct: (type) => listener(request(type), sender, () => {}) };
+  return { state, chrome, send, connect, request, direct: (type) => listener(request(type), sender, () => {}) };
 }
 
 test("worker verifies identity, hash and function before dispatch and rejects access or prerequisite failures", async () => {
@@ -230,6 +233,23 @@ test("clear_locate removes the highlight, and a new page capture removes it firs
   assert.equal(state.spotlightClears, 1);
   await send("inspection_screen", { query: "Where is help?" });
   assert.equal(state.spotlightClears, 2);
+});
+
+test('the quick list is built without a debugger session or a screenshot', async () => {
+  const { state, chrome, send } = worker();
+  let attached = 0, captured = 0;
+  chrome.debugger = { attach: async () => { attached++; } };
+  chrome.tabs.captureVisibleTab = async () => { captured++; };
+  chrome.storage = { session: { get: async () => ({}), set: async () => {} } };
+  const reply = await send('inspection_items', { query: 'Where is help?' });
+  assert.equal(reply.error, undefined);
+  assert.equal(reply.items[0].name, 'Where is help?');
+  assert.ok(Array.isArray(reply.sources) && reply.sessionId);
+  assert.equal(reply.page_version, page.observationVersion);
+  assert.deepEqual([attached, captured], [0, 0]);
+  assert.ok(state.injected.includes('item-list.js'));
+  // An enlarged item must not be read as part of the page.
+  assert.equal(state.spotlightClears, 1);
 });
 
 test("a locate request for an older page observation is refused", async () => {

@@ -242,6 +242,29 @@ async function collectScreenRequest(windowId, expected, query, options = {}) {
   } };
 }
 
+/** Inputs: window, expected page, request text.
+ *  Work: check the page is still the expected one, let the viewport settle, build the short list in the original
+ *  document, and check the page again.
+ *  Output: the list object plus sessionId. No debugger session and no screenshot. */
+async function collectItemList(windowId, expected, query) {
+  const page = await checkScreenPage(windowId, expected);
+  const [injection] = await screenRead(chrome.scripting.executeScript({
+    target: { tabId: page.tabId, documentIds: [page.chromeDocumentId] }, world: 'ISOLATED', args: [query],
+    func: async query => {
+      // A failure here is reported as itself, never as a page that changed.
+      try {
+        await globalThis.ozPageCapture.waitForScreenViewport?.();
+        return globalThis.ozPageCapture.observeItems(query);
+      } catch (error) { return { error: error.message }; }
+    },
+  }), 'listing the page items');
+  const latest = await checkScreenPage(windowId, page);
+  if (injection?.documentId !== page.chromeDocumentId) throw new Error(changed);
+  if (!injection.result || injection.result.error) throw new Error(injection.result?.error || 'The page items could not be listed.');
+  if (latest.observationVersion !== injection.result.page_version) throw new Error(inspectionReplaced);
+  return { ...injection.result, sessionId: await sessionId() };
+}
+
 /** Request exact target binding and its scoped implementation evidence in the original document. */
 async function collectScreenTargets(windowId, expected, version, viewId, targetIds, obligations = [], intent = null) {
   const page = await checkScreenPage(windowId, expected);

@@ -24,8 +24,8 @@ function queuePageWork(message, panelConnected) {
   const tabId = page?.tabId;
   const queue = previewQueues.get(tabId) ?? { windowId, url: page?.url, tail: Promise.resolve(), inspection: 0, navigation: 0 };
   queue.effects??=new Set();
-  if(["inspection_overview","inspection_screen","preview_undo"].includes(type))cancelQueuedPreviews(queue);
-  if (["inspection_overview", "inspection_screen"].includes(type)) queue.inspection++;
+  if(["inspection_overview","inspection_screen","inspection_items","preview_undo"].includes(type))cancelQueuedPreviews(queue);
+  if (["inspection_overview", "inspection_screen", "inspection_items"].includes(type)) queue.inspection++;
   const inspection = queue.inspection;
   const navigation = queue.navigation;
   const operation={id:`preview-${Date.now()}-${++previewSequence}`,cancelled:false,settled:false};
@@ -51,6 +51,10 @@ function queuePageWork(message, panelConnected) {
     // A highlight must never be part of the next page picture.
     if (type === "inspection_screen") return clearSpotlight(page).catch(() => {})
       .then(() => collectScreenRequest(windowId, page, message.query))
+      .then(result => { requireCurrentTurn(false); return result; });
+    // An enlarged item must not be read as part of the page.
+    if (type === "inspection_items") return clearSpotlight(page).catch(() => {})
+      .then(() => collectItemList(windowId, page, message.query))
       .then(result => { requireCurrentTurn(false); return result; });
     if (type === "inspection_screen_targets") return collectScreenTargets(windowId, page, message.pageVersion, message.viewId, message.targetIds, message.obligations || [], message.intent || null)
       .then(result => { requireCurrentTurn(false); return result; });

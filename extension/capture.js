@@ -66,6 +66,13 @@
     const observed=screen.observeVisible(query,options);screenInspectionVersion=observed.page_version;return observed;
   }
 
+  /** Input: the request text. Work: map the whole page without a picture and build the short list from the map.
+   *  Output: {document_id, page_version, view_id, items, sources, cut}. */
+  function observeItems(query) {
+    const { document_id, page_version, view_id, elements } = observeScreen(query, { fullPage: true });
+    return { document_id, page_version, view_id, ...globalThis.ozItemList.shortList(elements) };
+  }
+
   /** Inputs: view ID, element IDs, the change's obligations and the intent.
    *  Work: bind the original observed nodes, then collect their implementation evidence. A locate request changes
    *  nothing, so it only resolves each target.
@@ -122,7 +129,7 @@
     return current;
   }
 
-  globalThis.ozPageCapture = { observeScreen, observeScreenTargets, requireScreenBinding, waitForScreenViewport,
+  globalThis.ozPageCapture = { observeScreen, observeItems, observeScreenTargets, requireScreenBinding, waitForScreenViewport,
     checkScreenView: (viewId, lines) => screen?.checkView(viewId, lines),
     screenCaptureSafety: viewId => screen?.captureSafety(viewId),
     screenDetailContext: viewId => screen?.detailContext(viewId),
