@@ -93,6 +93,9 @@ async function panel({
   locate = () => ({ shown: true, element_id: 'document:help', scrolled: false, covered: false, enlarged: false,
     position: { vertical: 'top', horizontal: 'right' } }),
   clearLocate = () => ({ shown: false }),
+  // Chrome's site access: the patterns it holds, and the answer to its question. null is a question Chrome refuses to
+  // ask, as it does for a send made by a script.
+  allowed = new Set(), agree = null,
 } = {}) {
   // Older behavioral fixtures specify the semantic reply only. Supply the new browser-binding
   // exchange at this mocked HTTP boundary; explicit screen tests own every transport message.
@@ -109,6 +112,10 @@ async function panel({
   const messages = [];
   const ports = [];
   const log = [];
+  const permissionCalls = [];
+  /** Note one permission call and how many worker messages had been sent by then. */
+  const permissionCall = (name, argument) =>
+    permissionCalls.push({ name, argument: structuredClone(argument), after: messages.length });
   const timers = [];
   let page = { ...initial };
   let poll;
@@ -145,7 +152,30 @@ async function panel({
       return { ok: !reply?.error, json: async () => reply };
     },
     chrome: { tabs, tts, windows: { getCurrent: async () => ({ id: 7 }) },
+      permissions: {
+        async contains(argument) {
+          permissionCall("contains", argument);
+          return argument.origins.every((pattern) => allowed.has(pattern));
+        },
+        async request(argument) {
+          permissionCall("request", argument);
+          if (agree === null) throw new Error("This function must be called during a user gesture");
+          if (agree) argument.origins.forEach((pattern) => allowed.add(pattern));
+          return agree;
+        },
+        async remove(argument) {
+          permissionCall("remove", argument);
+          argument.origins.forEach((pattern) => allowed.delete(pattern));
+          return true;
+        },
+      },
       storage: { onChanged, session: {
+        remove: async (keys) => {
+          const changes = Object.fromEntries([keys].flat().filter((key) => key in storage)
+            .map((key) => [key, { oldValue: storage[key] }]));
+          for (const key of Object.keys(changes)) delete storage[key];
+          onChanged.emit(changes, "session");
+        },
         set: async (item) => {
           await beforeWrite?.(item);
           const changes = Object.fromEntries(Object.entries(item)
@@ -222,7 +252,7 @@ async function panel({
   vm.runInContext(voiceScript, context);
   vm.runInContext(panelScript, context);
   if (ready) await waitFor(() => fields.page.textContent === initial.url);
-  return { fields, storage, calls, transportCalls, messages, ports, log, context, timers, openedTabs,
+  return { fields, storage, calls, transportCalls, messages, ports, log, context, timers, openedTabs, permissionCalls,
     edit(text) { fields.request.value = text; fields.request.emit("input"); },
     send() { fields["request-form"].emit("submit"); },
     grantInAnotherPanel(key) {
@@ -573,6 +603,44 @@ test("first Allow and send records one grant and later Send on that origin reuse
   await waitFor(() => app.fields["result-text"].textContent === "Second request");
   assert.equal(grants.length, 1);
   assert.equal(app.calls.length, 2);
+});
+
+const sitePatterns = { origins: ["https://example.test/*"] };
+/** Input: a worker message. Output: true when it reads the page for a request. */
+const pageCapture = ({ type }) => type === "inspection_items" || type === "inspection_screen";
+
+test('the first send asks Chrome for this site only, and the site stays allowed', async () => {
+  const allowed = new Set();
+  const respond = ({ payload }) => description(payload, "Page described.");
+  const app = await panel({ allowed, agree: true, respond });
+  app.edit("Describe this page");
+  app.send();
+  await waitFor(() => app.fields["result-text"].textContent === "Page described.");
+  const asked = app.permissionCalls.filter(({ name }) => name === "request");
+  assert.deepEqual(asked.map(({ argument }) => argument), [sitePatterns]);
+  assert.equal(app.messages.slice(0, asked[0].after).some(pageCapture), false);
+  assert.equal(app.messages.some(pageCapture), true);
+
+  const later = await panel({ allowed, agree: true, respond }); // a new browser session: nothing in storage
+  assert.equal(later.fields.send.textContent, "Send");
+  later.edit("Describe this page");
+  later.send();
+  await waitFor(() => later.fields["result-text"].textContent === "Page described.");
+  assert.equal(later.permissionCalls.some(({ name }) => name === "request"), false);
+});
+
+test('saying no still answers the request and does not ask again in this session', async () => {
+  const app = await panel({ agree: false, respond: ({ payload }) => description(payload, payload.text) });
+  for (const text of ["Describe this page", "Describe it again"]) {
+    app.edit(text);
+    app.send();
+    await waitFor(() => app.fields["result-text"].textContent === text);
+  }
+  assert.equal(app.calls.length, 2);
+  assert.equal(app.permissionCalls.filter(({ name }) => name === "request").length, 1);
+  assert.equal(app.fields["site-note"].textContent,
+    "The site was not allowed. The helper works only in this tab, and only until you leave the site.");
+  assert.equal(app.fields["stop-site"].hidden, true);
 });
 
 test("a different port or scheme and a fresh session need their own click", async () => {
@@ -1292,6 +1360,19 @@ test('the panel stops saying highlighted once the page no longer shows that high
  app.change(initialPage,'poll');
  await waitFor(()=>/The highlight is removed\./.test(app.fields['result-text'].textContent));
  assert.equal(app.fields['clear-highlight'].hidden,true);
+});
+
+test("Stop helping on this site cleans the page before it gives up the access", async () => {
+  const app = await panel({ allowed: new Set(sitePatterns.origins), capabilities: screenCapabilities,
+    screen: screenFixture, respond: locateExchange(), screenTargets: boundHelp });
+  app.edit("Where is the help page?");
+  app.send();
+  await waitFor(() => /highlighted/.test(app.fields["result-text"].textContent));
+  app.fields["stop-site"].emit("click");
+  await waitFor(() => app.fields.send.textContent === "Allow and send");
+  const removed = app.permissionCalls.filter(({ name }) => name === "remove");
+  assert.deepEqual(removed.map(({ argument }) => argument), [sitePatterns]);
+  assert.equal(app.messages.slice(0, removed[0].after).some(({ type }) => type === "clear_locate"), true);
 });
 
 const quickCapabilities=()=>({...screenCapabilities(),quick_requests_v1:true});

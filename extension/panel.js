@@ -1,4 +1,4 @@
-// Drives the side panel's consent, document drafts and versioned Agent exchanges.
+// Drives the side panel's consent, site access, document drafts and versioned Agent exchanges.
 const AGENT_ORIGIN = "http://127.0.0.1:8005";
 const AGENT_URL = `${AGENT_ORIGIN}/inspection-requests`;
 const PROTOCOL = "context-v1";
@@ -8,6 +8,9 @@ const QUICK_PROTOCOL = "quick-v1";
 const QUICK_WAIT = 10_000;
 const QUICK_LINES = 1200; // the service refuses a longer list
 const GRANT_PREFIX = "page-sharing:v3:";
+const DECLINED_PREFIX = "site-declined:"; // set when the user said no to Chrome's question, for this browser session
+const DECLINED_NOTE = "The site was not allowed. The helper works only in this tab, and only until you leave the site.";
+const STOPPED_NOTE = "The helper stopped on this site. Send a request to start again.";
 const REQUEST_TIMEOUT = 240_000;
 const MAX_CLARIFICATION_ANSWERS = 2;
 const form = document.querySelector("#request-form");
@@ -15,6 +18,8 @@ const input = document.querySelector("#request");
 const send = document.querySelector("#send");
 const newRequest = document.querySelector("#new-request");
 const cancelRequest = document.querySelector("#cancel-request");
+const stopSite = document.querySelector("#stop-site");
+const siteNoteLine = document.querySelector("#site-note");
 const pageLabel = document.querySelector("#page");
 const consentSite = document.querySelector("#consent-site");
 const status = document.querySelector("#status");
@@ -69,6 +74,10 @@ let page;
 let siteOrigin;
 let grantedOrigin;
 let grantChanges = 0;
+let allowedOrigin; // the current site, when Chrome holds the permission for it
+let siteDeclined = false; // the user said no for the current site, so Chrome is not asked again
+let asking = false; // Chrome's question is open
+let siteNote; // { origin, text }: the line about site access, shown only while the panel shows that site
 let entry = { draft: "", message: checking };
 let operation;
 let choosing; // the entry whose chosen item is being shown now; its question's buttons wait
@@ -419,7 +428,11 @@ function render() {
   const clarifying = Boolean(entry.result?.clarification);
   requestLabel.textContent = clarifying ? "Your answer" : "What would you like help with?";
   send.textContent = siteOrigin && grantedOrigin === siteOrigin ? (clarifying ? "Send answer" : "Send") : "Allow and send";
-  send.disabled = !siteOrigin || previewBusy || operation?.text === input.value.trim();
+  send.disabled = !siteOrigin || previewBusy || asking || operation?.text === input.value.trim();
+  stopSite.hidden = !siteOrigin || allowedOrigin !== siteOrigin;
+  stopSite.disabled = Boolean(operation) || previewBusy;
+  const note = siteNote && siteNote.origin === siteOrigin ? siteNote.text : "";
+  if (siteNoteLine.textContent !== note) siteNoteLine.textContent = note;
   newRequest.hidden = !clarifying;
   newRequest.disabled = Boolean(operation);
   cancelRequest.hidden = !operation;
@@ -999,6 +1012,77 @@ function ownsPage(run) {
   return !closed && operation === run && run.origin === siteOrigin && samePage(run.page, page);
 }
 
+/** Input: an origin. Output: Chrome's permission pattern for that site: scheme and host name, with no port. */
+function sitePattern(origin) {
+  const { protocol, hostname } = new URL(origin);
+  return `${protocol}//${hostname}/*`;
+}
+
+/** Input: an origin. Output: true when Chrome holds the permission for that site; false when it does not or Chrome
+ *  fails to say. */
+async function siteAllowed(origin) {
+  try {
+    return await chrome.permissions.contains({ origins: [sitePattern(origin)] });
+  } catch {
+    return false;
+  }
+}
+
+/** Input: an origin. Work: open Chrome's own permission question for that site. It must be called inside a press,
+ *  so Chrome is called before any wait. Output: true when the user agreed, false when they said no, null when Chrome
+ *  could not ask or is already asking. */
+async function askForSite(origin) {
+  if (asking) return null;
+  asking = true;
+  try {
+    const answer = chrome.permissions.request({ origins: [sitePattern(origin)] });
+    render();
+    return await answer;
+  } catch {
+    return null;
+  } finally {
+    asking = false;
+    render();
+  }
+}
+
+/** Input: the site of a press on Send. Work: ask Chrome to allow the helper there and keep the answer: an allowed site,
+ *  or a "no" with its note for this browser session. A question Chrome could not ask keeps nothing. Must be called
+ *  inside the press. Output: none. */
+async function allowSite(origin) {
+  const agreed = await askForSite(origin);
+  if (agreed === false) {
+    siteNote = { origin, text: DECLINED_NOTE };
+    chrome.storage.session.set({ [`${DECLINED_PREFIX}${origin}`]: true }).catch(console.error);
+  } else if (siteNote?.origin === origin) siteNote = undefined; // an earlier "stopped" line is over
+  if (siteOrigin !== origin) return;
+  if (agreed) allowedOrigin = origin;
+  if (agreed === false) siteDeclined = true;
+  render();
+}
+
+/** Input: a press on "Stop helping on this site". Work: clean the page first, because without the access the helper
+ *  may no longer reach it: undo an active change (and stop there if that fails) and remove the highlight. Then give up
+ *  the site's permission and sharing agreement and empty the panel. Output: none. */
+async function stopHelping() {
+  const origin = siteOrigin, shown = page;
+  if (!origin || operation || previewBusy) return;
+  if (activeVersion) {
+    await changePreview("preview_undo");
+    if (activeVersion) return; // the panel already says what to do
+  }
+  await ask("clear_locate", { page: shown }).catch(() => {});
+  await chrome.permissions.remove({ origins: [sitePattern(origin)] });
+  await chrome.storage.session.remove(`${GRANT_PREFIX}${origin}`);
+  if (closed || siteOrigin !== origin) return;
+  // refresh() does not read these again for the same document.
+  allowedOrigin = grantedOrigin = undefined;
+  entry = { draft: "", message: "" };
+  siteNote = { origin, text: STOPPED_NOTE };
+  await save();
+  await refresh();
+}
+
 /** Recheck the page shown on the first click before saving agreement for that exact origin. */
 async function grantConsent(run) {
   const latest = await probePage();
@@ -1044,6 +1128,7 @@ function showUnavailable(error) {
   page = undefined;
   siteOrigin = undefined;
   grantedOrigin = undefined;
+  allowedOrigin = undefined;
   entry = { draft: "", message: error, error: true };
   render();
 }
@@ -1090,8 +1175,9 @@ async function refresh() {
   const focusKey = `focus-result:${next.tabId}`;
   const origin = new URL(next.url).origin;
   const grantKey = `${GRANT_PREFIX}${origin}`;
+  const declinedKey = `${DECLINED_PREFIX}${origin}`;
   const grantRevision = grantChanges;
-  const records = await chrome.storage.session.get([key, grantKey, focusKey]).catch(() => ({}));
+  const records = await chrome.storage.session.get([key, grantKey, focusKey, declinedKey]).catch(() => ({}));
   if (closed || sequence !== refreshId) return;
   if (grantRevision !== grantChanges) return refresh();
   const stored = records[key];
@@ -1103,12 +1189,17 @@ async function refresh() {
     if (!samePage(next, latest)) return refresh();
     next = latest;
   }
+  const allowed = await siteAllowed(origin);
+  if (closed || sequence !== refreshId) return;
+  if (grantRevision !== grantChanges) return refresh();
   const superseded = operation && !samePage(operation.page, next) ? operation : undefined;
   if (superseded) void cancelInspection();
   resetPreview();
   page = next;
   siteOrigin = origin;
-  grantedOrigin = records[grantKey] === true ? origin : undefined;
+  allowedOrigin = allowed ? origin : undefined;
+  siteDeclined = records[declinedKey] === true;
+  grantedOrigin = records[grantKey] === true || allowed ? origin : undefined;
   const storedForDocument = stored?.documentId === next.documentId;
   const draft = storedForDocument ? stored.draft : "";
   // The old run may have saved its draft in this tab's storage slot while the read was pending.
@@ -1794,6 +1885,7 @@ for (const button of [answerHomepage, answerStory]) {
     startInspection(button.textContent).catch(console.error);
   });
 }
+stopSite.addEventListener("click", () => stopHelping().catch(console.error));
 newRequest.addEventListener("click", () => {
   if (!entry.result?.clarification || operation) return;
   resetVoice();
@@ -1802,8 +1894,9 @@ newRequest.addEventListener("click", () => {
   input.focus();
 });
 
-/** Treat the first valid submission as site agreement, then use the session's grant. */
-form.addEventListener("submit", (event) => {
+/** Input: a press on Send. Work: the first time on a site, ask Chrome to allow the helper there; whatever the answer,
+ *  treat the press as the sharing agreement and start the request with the text that was there. Output: none. */
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (closed || !page || !siteOrigin) return;
   const text = input.value.trim();
@@ -1812,6 +1905,12 @@ form.addEventListener("submit", (event) => {
     render();
     input.focus();
     return;
+  }
+  if (asking) return; // a second question would open over the first
+  if (allowedOrigin !== siteOrigin && !siteDeclined) {
+    const origin = siteOrigin;
+    await allowSite(origin); // no wait before this: Chrome asks only during the press
+    if (closed || siteOrigin !== origin) return;
   }
   startInspection(text).catch(console.error);
 });
@@ -1837,6 +1936,7 @@ function transitionPage() {
   page = undefined;
   siteOrigin = undefined;
   grantedOrigin = undefined;
+  allowedOrigin = undefined;
   entry = { draft: "", message: checking };
   render();
   refresh().catch(console.error);
