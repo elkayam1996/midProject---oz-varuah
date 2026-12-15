@@ -40,8 +40,8 @@
     return writes.then(() => read(tabId));
   }
 
-  /** Input: a tab and a turn {page, asked, answer, item?, again?}. Work: add it, starting a record when there is none; the
-   *  first request's text stays as the task. Output: the record. */
+  /** Input: a tab and a turn {page, asked, answer, item?, again?: {recent}}. Work: add it, starting a record when there
+   *  is none; the first request's text stays as the task. Output: the record. */
   function addRequest(tabId, turn) {
     return inTurn(async () => {
       const record = await read(tabId) ?? { task: turn.asked, turns: [] };
@@ -83,15 +83,14 @@
     return turns.filter((turn) => turn.kind !== "page" || turn.page_title).slice(-SENT);
   }
 
-  /** Inputs: a record and one of its request turns. Work: go back to where that request began: the questions asked about
-   *  it, and the earlier turns of a request that "Show it again" repeated (marked `again`). Output: the record with only
-   *  the turns before it. */
+  /** Inputs: a record and one of its request turns. Work: go back to where that request began, over the questions asked
+   *  about it before this turn. Output: the record with only the turns before it. */
   function before(record, turn) {
     let start = record.turns.indexOf(turn);
     for (let index = start - 1; index >= 0; index--) {
-      const earlier = record.turns[index], first = record.turns[start];
+      const earlier = record.turns[index];
       if (earlier.kind === "page") continue;
-      if (earlier.asked !== first.asked || !(earlier.answer.kind === "question" || first.again)) break;
+      if (earlier.asked !== turn.asked || earlier.answer.kind !== "question") break;
       start = index;
     }
     return { ...record, turns: record.turns.slice(0, start) };

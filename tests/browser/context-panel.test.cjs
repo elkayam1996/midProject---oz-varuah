@@ -1749,6 +1749,8 @@ test('Show it again after a reload highlights the same item without asking the s
 test('Show it again asks the service when the code is not sure, and never picks',async()=>{
  let app,asks=0,atPost;
  app=await foundPanel({names:['Help','Help'],respond:request=>{
+  if(!request.url.endsWith('/quick-requests'))return description(request.payload,'A help page.');
+  if(request.payload.text==='What is this page?')return quick({status:'other'})(request);
   if(++asks===3)atPost=sent(app,'locate_target').length;
   return quick({status:'found',item:asks<3?2:4})(request);
  }});
@@ -1756,11 +1758,13 @@ test('Show it again asks the service when the code is not sure, and never picks'
  app.fields['clear-highlight'].emit('click');
  await askAndRemember(app,'And the other one?');
  await showThen(app,reloaded,'poll');
+ // Something else is asked in between. It is about no item, so the follow-up's item is still the one to show.
+ await askAndRemember(app,'What is this page?');
  app.fields['show-again'].emit('click');
  await waitFor(()=>asks===3&&/highlighted/.test(app.fields['result-text'].textContent));
  assert.equal(atPost,2,'nothing was highlighted before the service was asked');
- const [,first,again]=app.calls.map(call=>call.payload);
- assert.equal(again.text,'And the other one?');
+ const posts=()=>app.calls.map(call=>call.payload).filter(body=>body.text==='And the other one?');
+ const [first,again]=posts();
  assert.deepEqual(again.recent,first.recent);
  assert.deepEqual(first.recent.map(turn=>turn.asked),['Where is the help page?']);
  // Also the next time, when the conversation holds the repeated request as well.
@@ -1768,7 +1772,7 @@ test('Show it again asks the service when the code is not sure, and never picks'
  await showThen(app,{...reloaded,documentId:'third',chromeDocumentId:'third-chrome',observationVersion:'third:inspection:1'},'poll');
  app.fields['show-again'].emit('click');
  await waitFor(()=>asks===4);
- assert.deepEqual(app.calls[3].payload.recent,first.recent);
+ assert.deepEqual(posts()[2].recent,first.recent);
 });
 
 test('an item that is gone is reported, not replaced',async()=>{
@@ -1812,6 +1816,31 @@ test('a press after the address moved to another page highlights and sends nothi
   assert.equal(app.fields['show-again'].hidden,true);
   assert.deepEqual(sentTo(app),['/quick-requests']);
   assert.equal(sent(app,'locate_target').length,1);
+ }
+});
+
+test('what follows a repeated request stays on the page of its item',async()=>{
+ // The repeated request fails and "Try again" is pressed, or it asks a question and a choice is pressed.
+ for(const answer of ['missing','ask']){
+  let asks=0;
+  const app=await foundPanel({names:['Help','Help','Contact'],respond:request=>{
+   if(!request.url.endsWith('/quick-requests'))
+    return {...identity(request.payload),protocol_version,status:'context_unavailable',kind:'description',coverage,
+     missing:['No such item.'],recovery:'not_found'};
+   return quick(++asks===1?{status:'found',item:2}:answer==='missing'?{status:'missing'}
+    :{status:'ask',question:'Help or Contact?',choices:[3,5]})(request);
+  }});
+  await showThen(app,reloaded,'poll');
+  app.fields['show-again'].emit('click');
+  await waitFor(()=>app.fields['cancel-request'].hidden===true&&(answer==='missing'
+   ?app.fields['retry-task'].hidden===false:app.fields['choice-answers'].children.length===2));
+  const posts=sentTo(app);
+  app.change({...reloaded,url:`${initialPage.url}#/other`});
+  if(answer==='missing')app.fields['retry-task'].emit('click');
+  else app.fields['choice-answers'].children[0].emit('click');
+  await waitFor(()=>/page or active tab changed/.test(app.fields.status.textContent)&&app.fields['cancel-request'].hidden===true);
+  assert.deepEqual(sentTo(app),posts,'nothing more is sent');
+  assert.equal(sent(app,'locate_target').length,1,'only the first find highlighted something');
  }
 });
 

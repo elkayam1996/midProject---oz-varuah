@@ -1108,14 +1108,14 @@ async function pageTitle(shown) {
 async function remember(expected, asked, kind, item) {
   if (closed || !samePage(expected, page)) return;
   const text = entry.result?.text ?? entry.message; // read now: the panel may move on while Chrome is asked
-  const repeated = Boolean(entry.task?.again); // "Show it again" asked this request a second time
+  const again = entry.task?.again; // set when "Show it again" asked this request once more
   const endings = ended;
   const title = await pageTitle(expected);
   if (endings !== ended) return;
   try {
     const record = await ozConversation.addRequest(expected.tabId,
       { page: { url: expected.url, title }, asked, answer: { kind, text }, ...(item ? { item } : {}),
-        ...(repeated ? { again: true } : {}) });
+        ...(again ? { again: { recent: again.recent } } : {}) });
     if (endings !== ended || page?.tabId !== expected.tabId) return;
     conversation = record;
     render();
@@ -1710,7 +1710,8 @@ async function chooseQuickItem(seen, choice) {
   choosing = asked;
   render();
   try {
-    if (await showQuickItem(seen, choice)) {
+    // A question of a repeated request is answered only on the page of the item that was to be shown again.
+    if (await showQuickItem(seen, choice, asked.task?.again?.item)) {
       await remember(expected, selected.clarification.original, "found", choice.item);
     }
   } catch (error) {
@@ -1822,8 +1823,9 @@ async function showAgain() {
   if (showAgainButton.hidden || showAgainButton.disabled) return;
   const turn = lastFound(), expected = page;
   const { item } = turn;
-  // Read before the request adds to the conversation, so that a follow-up is understood as it was the first time.
-  const repeat = { item, recent: ozConversation.recent(ozConversation.before(conversation, turn)) };
+  // What was said before the request was first asked, so that a follow-up is understood as it was then. A turn of a
+  // repeated request keeps it; other turns have it in the conversation. Read before this press adds to it.
+  const repeat = { item, recent: turn.again?.recent ?? ozConversation.recent(ozConversation.before(conversation, turn)) };
   showingAgain = true;
   // No observation: the page check would take the new list for a newer inspection that replaced this entry's.
   const asked = entry = { draft: entry.draft, message: "Looking at the page…", pending: true };
@@ -1858,7 +1860,8 @@ function recordPhase(run, next) {
 }
 
 /** Start a request from the send button, recording first-time site agreement before capture. `repeat` {item, recent} is
- *  given by "Show it again": only that conversation is sent, and nothing is sent or shown away from the item's page. */
+ *  given by "Show it again": only that conversation is sent, and nothing is sent or shown away from the item's page.
+ *  Both also hold for what follows that request: "Try again" and an answer to its question. */
 async function startInspection(text, retrying = false, choiceId, repeat) {
   if (closed || !page || !siteOrigin || previewBusy || operation?.text === text) return;
   resetVoice();
@@ -1873,11 +1876,10 @@ async function startInspection(text, retrying = false, choiceId, repeat) {
   const clarifications = retry?.clarifications ?? (clarification ? [...clarification.answers, {
     question: previous.text, answer: text, ...(clarification.topic ? { topic: clarification.topic } : {}),
   }] : feedback?.clarifications ?? []);
-  // A repeated request keeps its shorter conversation through "Try again" and an answer to its question.
-  const again = repeat ? { recent: repeat.recent } : (retry ?? (clarification ? entry.task : undefined))?.again;
+  const again = repeat ?? (retry ?? (clarification ? entry.task : undefined))?.again;
   void cancelInspection();
   const run = { page, origin: siteOrigin, text, prompt, clarifications, startedAt:Date.now(), traceId: clarification?.ticket?.request_id ?? crypto.randomUUID(),
-    controller: new AbortController(), continuations: new Set(), issued: new Set(), onlyOn: repeat?.item };
+    controller: new AbortController(), continuations: new Set(), issued: new Set(), onlyOn: again?.item };
   operation = run;
   recordPhase(run, "service checks");
   run.timeout = setTimeout(() => {
