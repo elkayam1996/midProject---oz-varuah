@@ -4,11 +4,13 @@
 
 **Goal:** A "Where is it?" request is answered from a short text list of the named things on the page, so the item is highlighted within about 3 seconds; today's full request with pictures is used only when the short list is not enough.
 
-**Architecture:** The page builds a short list (one line per named item: number, type, name, section, place) with no picture and no debugger session. The panel sends it to a new route of the Agent service that makes one text-only Sonnet call and keeps nothing afterwards. The answer is a line number, a question with choices, "missing" or "other"; the panel confirms the element on the page with stage 1's binding and shows stage 1's highlight, or falls back to the existing request flow.
+**Architecture:** The page builds a short list (one line per named item: number, type, name, section, place) with no picture and no debugger session. The panel sends it to a new route of the Agent service that makes one text-only Sonnet call and keeps nothing afterwards. The answer is a line number, a question with choices, "missing" or "other". For a line number the panel asks Chrome to confirm that exact element and shows stage 1's highlight with stage 1's own code; for "missing" and "other" it runs the existing request flow unchanged.
 
 **Tech Stack:** Chrome MV3 extension in plain JavaScript with no build step; Python FastAPI and Pydantic services; Amazon Bedrock Converse (Agent role = Claude Sonnet 5.5). Tests use `unittest`, `node:test`, and Chrome for Testing for the `native-*.test.mjs` files.
 
 **Spec:** [docs/superpowers/specs/2026-12-14-fast-answers-and-task-memory-design.md](../specs/2026-12-14-fast-answers-and-task-memory-design.md), part 1. Stage order: [docs/roadmap.md](../../roadmap.md).
+
+**Checked against the code on 15 December 2026,** while stage 1's Task 6 was being built (last commit `e7270bb`, stage 1 after its Task 5). Every name of existing code used below was read in that code. Where stage 1's Tasks 6 and 7 changed a name afterwards, the built code wins; say so in the task report.
 
 ## Global Constraints
 
@@ -27,10 +29,14 @@ From the design, word for word:
 - Target agreed by the user: half of the "Where is it?" requests are highlighted within 3 seconds, measured from Send to the highlight.
 - The panel's buttons and layout will be redesigned later. Add controls and text plainly, with the existing classes. No layout or style work.
 
+Decided by the user while stage 1 was built:
+
+- The panel never says the page changed when it did not. "I couldn't find it on this page." is said only for a search that found nothing.
+- A fix is a general rule for the whole feature on any website. Never fix a problem for one website only. The prompt never names a site or one page's item.
+
 From the project rules ([.agents/skills/guided-project-work/SKILL.md](../../../.agents/skills/guided-project-work/SKILL.md)):
 
 - **Step order is implementation, then manual demonstration, then automated tests.** This replaces test-first.
-- Get the user's agreement before starting each task. Stop after each task and show the result.
 - A separate builder agent and reviewer agent for each task. Sonnet builds.
 - No new dependencies. Development stays local.
 - Every file states its purpose at the top. Every function has a comment with its inputs, its work and its output.
@@ -38,23 +44,60 @@ From the project rules ([.agents/skills/guided-project-work/SKILL.md](../../../.
 - Few tests: only promises to the user and safety. While working, run only the files a task touches; run all suites once before each commit. A feature counts as working only after it works on several real sites.
 - Simple words and no code data in anything the user of the product sees.
 
+## The user's instructions for this stage (15 December 2026)
+
+Given to the build session and recorded in its notes (`.superpowers/sdd/2026-12-14-where-is-it/progress.md`). They replace the project rule of stopping for the user's agreement before every task.
+
+1. Continue from task to task without waiting. Stop only on a critical question or decision: stop there, explain it clearly, and do not move forward. Make small decisions yourself and report them.
+2. Page scan time: the target is 1.0 second. Up to 1.5 seconds is accepted. Above 1.5 seconds, stop.
+3. If the short text question picks wrong items, try to fix it without changing the architecture or the system design. If you are stuck on a decision, stop.
+4. Do not push.
+
+What "without changing the architecture or the system design" allows and does not allow in this plan:
+
+| Allowed without asking | Needs the user |
+|---|---|
+| The wording of `QUICK_PROMPT` | A different model, or a second model call |
+| The fields and the format of a list line | Sending a picture or the full page map on the quick path |
+| Which items are listed, and the list's size limit | Removing one of the four answers |
+
 ## Review Focus
 
 Conditions the design implies and a person will meet. Each has a test in the task named.
 
 1. **The wanted item has no name on the page** (a button that is only an icon). The quick answer is `missing`; the full request runs and can still find it. Task 4, panel test 2.
-2. **The page changes between the list and the highlight** (a ticker, late content). Nothing is highlighted and the panel says the page changed; a different item is never highlighted. Task 4, panel test 5.
+2. **The item cannot be confirmed when it is time to show it** (it went into a closed menu, or a window opened in front of it). Nothing is highlighted and the panel shows the sentence the page code wrote for that case. It never says the page changed. Task 4, panel test 5.
 3. **The request is not a find request** ("Describe this page", "Make the text bigger"). The quick answer is `other` and the older routes work as before. Task 4, panel test 2; Task 5, Step 2.
-4. **The model names a line that is not in the list.** The service rejects it and the panel falls back to the full request. Task 3, unit test 2; Task 4, panel test 4.
+4. **The model names a line that is not in the list.** The service rejects it and the panel sends the full request. Task 3, unit test 2; Task 4, panel test 4.
 5. **A private field.** Only its safe name from the page map can enter the list; no other property of an element is copied. Task 2, list test 2.
 6. **A very long page.** The list is cut to 1,200 lines, off-screen text first, and never loses a control, heading or named section. Task 2, list test 3.
+7. **The quick attempt gives up and the full request runs.** The request must then be in the same state as if the quick attempt had never run. Otherwise the panel's page check cancels it during the full capture, and Cancel fails. Task 4, panel test 6.
 
 ## Before starting
 
-1. **Stage 1 must be finished and committed** (Tasks 3 to 7 of [2026-12-14-where-is-it.md](2026-12-14-where-is-it.md)). This plan uses what stage 1 builds: the `locate` intent of `inspection_screen_targets`, the worker messages `locate_target` and `clear_locate`, `extension/spotlight.js`, and in `extension/panel.js` the functions `showLocated()`, `kindWord()` and `locateText()` and the saved result field `result.locate`. **Read those as they were actually built.** Where the built code differs from a name used here, the built code wins; tell the user about the difference before the task that meets it.
+1. **Stage 1 must be finished and committed** (all 7 tasks of [2026-12-14-where-is-it.md](2026-12-14-where-is-it.md)).
 2. Record the baseline: run the four commands below and write down the counts. After each task the count rises only by the tests that task adds.
-3. Local materials (git-ignored, on this machine): `.superpowers/sdd/2026-12-14-fast-answers-and-task-memory/trial/` holds `trial.py` (the trial that produced the numbers in the design) and `saved-questions/q01.json` to `q13.json` (the 13 real-site questions with their page maps). `.superpowers/sdd/2026-12-14-where-is-it/real-site-check.mjs` opens a site in test Chrome with the extension and sends one request. If these are missing, write equivalents in the scratch folder; they are not part of the project.
-4. **A known problem carried from stage 1.** On IKEA and ynet, the full request sometimes ends after about 30 seconds with a false "the page changed" message (seen on 14 December 2026; the user chose not to fix it then). The quick path does not use that code. A request that falls back to the full request can still meet it. Record it in the results when it happens; do not fix it inside this plan.
+3. Local materials (git-ignored, on this machine): `.superpowers/sdd/2026-12-14-fast-answers-and-task-memory/trial/` holds `trial.py` (the trial that produced the numbers in the design) and `saved-questions/q01.json` to `q13.json` (the 13 real-site questions with their page maps). `.superpowers/sdd/2026-12-14-where-is-it/real-site-check.mjs` opens a site in test Chrome with the extension and sends one request; `tests/browser/native-chrome.mjs` exports `openChrome` and `until`. If the local files are missing, write equivalents in the scratch folder; they are not part of the project.
+4. **A known problem carried from stage 1.** On IKEA and ynet, the full request sometimes looked for about 30 seconds and ended without an item (seen on 14 December 2026). Since stage 1's Task 5 it no longer says the page changed; whether it still takes that long was not checked again. The quick path does not use that code. A request that falls back to the full request can still meet it. Record it in the results when it happens; do not fix it inside this plan.
+
+## What stage 1 built that this plan uses
+
+Read in the code on 15 December 2026 (last commit `e7270bb`).
+
+| Where | What | Used by |
+|---|---|---|
+| `extension/capture.js` | `observeScreen(query, options)` maps the page and makes that map the active observation. With `{fullPage: true}` it covers the whole page. It returns `{document_id, page_version, view_id, elements, ...}` | Task 2 |
+| `extension/visible-map.js` | Each element is `{element_id, kind, label, role?, label_complete, in_viewport, visibility, group_id?, ...}`. `kind` is `heading`, `text`, `control`, `group` or `media`. `visibility` is `visible`, `partial`, `covered` or `uncertain`. A control is `label_complete` when it has an accessible name, a group only when it has an `aria-label`. The map keeps at most 2,000 elements and keeps first the ones whose names hold words of the request, so the request text must be passed as `query` | Task 2 |
+| `extension/screen-capture.js` | `checkScreenPage`, `screenRead`, `mapScreenObservation` (the pattern for running the map in the page after `waitForScreenViewport`), `collectScreenTargets` | Task 2 |
+| `extension/preview.js` | `queuePageWork(message)`; for `inspection_screen` it cancels queued previews, raises the inspection counter and calls `clearSpotlight(page)` first | Task 2 |
+| `extension/background.js` | `inspect()` injects `dom-map.js, css-map.js, visible-map.js, effect-coverage.js, help-style.js, spotlight.js, capture.js`; the `onMessage` listener lists the message types given to `queuePageWork`; `sessionId()` | Task 2 |
+| Worker message `inspection_screen_targets` | `{page, pageVersion, viewId, targetIds, obligations, intent}`. With `intent: "locate"` and one ID it confirms that exact element anywhere on the page and answers `{binding, regions, evidence}`, or `{error}` with a sentence written for the user (for example when a window on the page is in front of the item) | Task 4 |
+| `extension/panel.js` | `showLocated()` reads `entry.result.locate`, `entry.result.screenBinding` and `entry.observation`, sends `locate_target` and writes the final sentence with `locateText()`. `kindWord(found)`. `display()` builds a found entry as `{message: "I found it.", result: {heading: "Found it", text: "Showing it on the page…", coverage, locate: {label, kind, role, shown: false}}}` | Task 4 |
+| `extension/panel.js` | `startInspection(text, retrying, choiceId)`, `requireInspectionService(run)`, `post(run, url, payload)`, `requireCurrent(run)`, `ownsPage(run)`, `recordPhase(run, next)`, `interruptedEntry(draft, message, previous)`, `clarificationState(previous)`, `renderChoices()`, `cancelInspection()`, `MAX_CLARIFICATION_ANSWERS = 2`, and the checks `textValue`, `uuid` | Task 4 |
+| `services/agent/agent_api.py` | `_inspection_timeout()`, the route style (`read_payload`, then `http_request.state.request_id`), `inspection_capabilities` | Task 3 |
+| `services/common/bedrock_client.py` | `complete(role, prompt, payload, *, output_schema, ...)`, `structured_output_schema(adapter)`, `InvalidModelOutput(role, *, reason, stage, path)` (HTTP 502, code `INVALID_MODEL_OUTPUT`), `validation_output_details(error, safe_fields=...)` | Task 3 |
+| `services/common/telemetry.py` | `record(stage, started, outcome, **counts)`, `request_trace` | Task 3 |
+| `tests/browser/context-panel.test.cjs` | The harness `panel({capabilities, screen, respond, screenTargets, locate, ...})`, `app.edit()`, `app.send()`, `app.messages`, `app.calls`, `app.fields`, `screenCapabilities`, `screenFixture`, `helpBinding`, `boundHelp`, `locateExchange()`, `initialPage`, `sessionId`, `waitFor` | Task 4 |
 
 ## Commands used in every task
 
@@ -72,7 +115,9 @@ uv run --env-file .env uvicorn services.validation.validation_api:validation_api
 uv run --env-file .env uvicorn services.agent.agent_api:agent_api --host 127.0.0.1 --port 8005
 ```
 
-The real sites used in every demonstration: `https://www.gov.uk/`, `https://en.wikipedia.org/wiki/Main_Page`, `https://www.mta.info/`, `https://developer.mozilla.org/`, `https://www.ikea.com/us/en/`, `https://www.ynet.co.il/`, `https://apnews.com/`. Public pages only; do not sign in anywhere.
+The real sites used in every demonstration: `https://www.gov.uk/`, `https://en.wikipedia.org/wiki/Main_Page`, `https://www.mta.info/`, `https://developer.mozilla.org/`, `https://www.ikea.com/us/en/`, `https://www.ynet.co.il/`, `https://apnews.com/`. Public pages only; do not sign in anywhere, and do not press a site's own buttons. After the extension is reloaded, reload the page too: a page that is already open keeps the old page scripts.
+
+A demonstration's result goes into the task's report. It is shown to the user at the next stop.
 
 ## File map
 
@@ -88,7 +133,7 @@ The real sites used in every demonstration: `https://www.gov.uk/`, `https://en.w
 | `tests/unit/test_quick_workflow.py` (new), `tests/http/test_quick_requests.py` (new) | 3 | Checks on the model's answer; the route over HTTP |
 | `extension/panel.js`, `extension/panel.html` | 4 | Try the quick request first; four answers; fall back; the sharing text |
 | `tests/browser/context-panel.test.cjs` | 4 | Panel behaviour for each answer |
-| `docs/research/2026-12-14-fast-answers-live-check.md` (new; use the date of the run), `docs/roadmap.md`, `docs/product-direction.md`, `README.md` | 5 | Results and updated documents |
+| `docs/research/<date of the run>-fast-answers-live-check.md` (new), `docs/roadmap.md`, `docs/product-direction.md`, `README.md` | 5 | Results and updated documents |
 
 ---
 
@@ -97,14 +142,17 @@ The real sites used in every demonstration: `https://www.gov.uk/`, `https://en.w
 No project file changes in this task. Its result decides whether the plan goes ahead as written.
 
 **Interfaces:**
-- Consumes: `globalThis.ozPageCapture.observeScreen(query, {fullPage: true})` (exists today); the trial materials.
+- Consumes: `globalThis.ozPageCapture.observeScreen(query, {fullPage: true})` and `waitForScreenViewport()` (both exist today); the trial materials.
 - Produces: two sets of numbers in the task report, reused in Task 5's results file.
 
 - [ ] **Step 1: Time the page scan the short list will reuse**
 
-On each of the 7 sites, in Chrome for Testing with the extension loaded and the side panel open, run `ozPageCapture.observeScreen('where is the search', {fullPage: true})` in the page's isolated world three times and record the middle time in milliseconds (`performance.now()` before and after). Also record the number of elements returned.
+On each of the 7 sites, in Chrome for Testing with the extension loaded and the side panel open, run in the page's isolated world, three times each, and record the middle time in milliseconds (`performance.now()` before and after):
 
-Pass: at most 1,000 ms on every site. If a site is slower, stop and report the numbers to the user; do not start Task 2.
+1. `ozPageCapture.observeScreen('where is the search', {fullPage: true})`. Also record the number of elements returned, and how many of them the list rules of Task 2 would keep.
+2. `ozPageCapture.waitForScreenViewport()`.
+
+The limit is on the first number. Target: at most 1,000 ms. Accepted: up to 1,500 ms. If a site is above 1,500 ms, stop and report the numbers to the user; do not start Task 2. The second number is recorded only; it is spent on every request.
 
 - [ ] **Step 2: Try the fourth answer, `other`**
 
@@ -114,11 +162,11 @@ Copy `trial.py` to the scratch folder. Replace its prompt with `QUICK_PROMPT` an
 
 Pass: all twelve answer `other`; none of the 10 find questions that found an item in the design's trial answers `other`; at least 6 of those 10 pick the same item as before; no wrong item. A "wrong item" is one that does not serve the request; judge from the name.
 
-If it does not pass, change only the wording of `QUICK_PROMPT`, run again, and put the final wording into Task 3. After three attempts without a pass, stop and report.
+If it does not pass, fix it inside the left column of the table in "The user's instructions for this stage", run again, and carry the final wording and format into Tasks 2 and 3. Every change is a general rule. Stop and report when two attempts in a row do not improve the result, or when the fix would need something from the right column.
 
 - [ ] **Step 3: Report**
 
-Show the user both tables and the final prompt wording. No commit.
+Write both tables and the final prompt wording into the task report. No commit.
 
 ---
 
@@ -130,7 +178,7 @@ Show the user both tables and the final prompt wording. No commit.
 - Test: `tests/browser/item-list.test.cjs`, `tests/browser/preview-worker.test.cjs`
 
 **Interfaces:**
-- Consumes: the elements of `observeScreen(query, {fullPage: true})`: each has `element_id`, `kind` (`heading`, `text`, `control`, `group`, `media`), `label`, `role?`, `label_complete`, `group_id?`, `in_viewport`, `visibility` (`visible`, `partial`, `covered`, `uncertain`).
+- Consumes: the elements of `observeScreen(query, {fullPage: true})`, with the fields listed under "What stage 1 built".
 - Produces, for Tasks 3 and 4 and for stage 1c:
   - `globalThis.ozItemList.shortList(elements, limit = 1200) -> {items, sources, cut}`.
     - `items[i] = {n, type, name, inside, place}`: `n` is `i + 1`; `type` is `role` when present, else `kind`; `name` is `label` with runs of white space made one space, cut to 80 characters (77 plus `...`); `inside` is the `n` of the nearest listed group above it, or `null`; `place` is `"covered"` when `visibility === "covered"`, else `"screen"` when `in_viewport`, else `"scroll"`.
@@ -152,28 +200,28 @@ Rules of `shortList`:
 - [ ] **Step 2: Add `observeItems` (`extension/capture.js`)**
 
 ```js
-/** Input: the request text. Work: map the whole page without a picture and build the short list.
+/** Input: the request text. Work: map the whole page without a picture and build the short list from the map.
  *  Output: {document_id, page_version, view_id, items, sources, cut}. */
 function observeItems(query)
 ```
-It calls the existing `observeScreen(query, {fullPage: true})`, which also makes this observation the active one, so stage 1's binding can confirm an item from it. Add `observeItems` to `globalThis.ozPageCapture`.
+It calls the existing `observeScreen(query, {fullPage: true})`, so this map becomes the active observation and stage 1's binding can confirm an item from it. Add `observeItems` to `globalThis.ozPageCapture`.
 
 - [ ] **Step 3: Add the worker message**
 
-- `extension/background.js`: add `"item-list.js"` to the files injected by `inspect()`, before `"capture.js"`; add `"inspection_items"` to the message types handed to `queuePageWork`.
+- `extension/background.js`: add `"item-list.js"` to the files injected by `inspect()`, before `"capture.js"`; add `"inspection_items"` to the message types given to `queuePageWork`.
 - `extension/screen-capture.js`:
 ```js
-/** Input: window, expected page, request text. Work: check the page is still the expected one, wait for the
- *  viewport to settle, build the short list in the original document, and check the page again.
- *  Output: the list object with sessionId. No debugger session and no screenshot. */
+/** Input: window, expected page, request text. Work: check the page is still the expected one, let the viewport
+ *  settle, build the short list in the original document, and check the page again.
+ *  Output: the list object plus sessionId. No debugger session and no screenshot. */
 async function collectItemList(windowId, expected, query)
 ```
-It follows `collectScreenTargets`: `checkScreenPage` before and after, `chrome.scripting.executeScript` into the exact document, `waitForScreenViewport()` then `observeItems(query)`, and the existing `changed` error when the document or its observation version no longer matches.
-- `extension/preview.js`, `queuePageWork`: `inspection_items` is treated exactly like `inspection_screen` (same cancellation of queued previews, same inspection counter, the highlight is cleared first), then returns `collectItemList(windowId, page, message.query)`.
+It runs in the page what `mapScreenObservation` runs, with `observeItems(query)` in place of `observeScreen`, under `screenRead(..., 'listing the page items')`. Around it, it does what `collectScreenTargets` does: `checkScreenPage` before and after, `changed` when the answer is not from the expected document, `inspectionReplaced` when the page's observation is no longer the list's `page_version`. It adds `sessionId: await sessionId()`.
+- `extension/preview.js`, `queuePageWork`: `inspection_items` joins `inspection_screen` in the two type lists at the top (cancel queued previews, raise the inspection counter). Its branch is `clearSpotlight(page).catch(() => {})`, then `collectItemList(windowId, page, message.query)`, then `requireCurrentTurn(false)`. The highlight is cleared first because an enlarged item must not be read as part of the page.
 
 - [ ] **Step 4: Demonstrate**
 
-On gov.uk, Wikipedia and ynet, send the `inspection_items` message from the side panel's console and show the user: the number of lines, the first 15 lines, the time it took, and that no debugger bar appeared.
+On gov.uk, Wikipedia and ynet, send the `inspection_items` message from the side panel's console (the `page` value is the answer to `{type: "inspect", windowId}`). Record: the number of lines, the first 15 lines, the time it took, and that no debugger bar appeared.
 
 - [ ] **Step 5: Write the tests**
 
@@ -235,9 +283,9 @@ git commit -m "Build a short list of named page items without a picture"
 - Modify: `services/agent/prompts.py`, `services/common/settings.py`, `services/agent/agent_api.py`
 
 **Interfaces:**
-- Consumes: `Contract`, `NonEmptyText` from `services/common/contracts.py`; `ClarificationTurn` from `services/common/context_contracts.py`; `complete`, `structured_output_schema`, `InvalidModelOutput`, `validation_output_details` from `services/common/bedrock_client.py`; `read_payload`, `ServiceError` from `services/common/errors.py`; `record` from `services/common/telemetry.py`.
+- Consumes: `Contract`, `NonEmptyText` from `services/common/contracts.py`; `ClarificationTurn` from `services/common/context_contracts.py`; the names listed under "What stage 1 built" for `bedrock_client.py`, `errors.py`, `telemetry.py` and `agent_api.py`.
 - Produces, for Task 4 and for stage 1c:
-  - `POST /quick-requests`. Body `QuickRequest`; reply `QuickReply` with `None` fields left out; errors in the service's usual error envelope with the request's `request_id`.
+  - `POST /quick-requests`. Body `QuickRequest`; reply `QuickReply` with `None` fields left out; errors in the service's usual error envelope `{error: {code, message, request_id, next_action}}` with the request's `request_id`.
   - `GET /inspection-capabilities?verified_focus=true` also answers `"quick_requests_v1": true`.
 
 ```python
@@ -255,7 +303,7 @@ class QuickRequest(Contract):
     text: NonEmptyText
     items: Annotated[list[QuickItem], Field(min_length=1, max_length=1200)]
     clarifications: Annotated[list[ClarificationTurn], Field(max_length=2)] = Field(default_factory=list)
-    # check_items: items[i].n == i + 1; inside is another existing line number
+    # check_items: items[i].n == i + 1; inside is the number of another line of the list
 
 class QuickDecision(Contract):          # what the model returns; all four fields are required
     result: Literal["found", "ask", "missing", "other"]
@@ -299,7 +347,8 @@ When the person names a task, pick the item that starts it. When one item is the
 pick it instead of asking.
 "ask": two or more items fit equally well and lead to different things. Write one short question in
 the person's language that names the choices in plain words, and give their numbers in choices.
-"missing": the request is a find request, but nothing in the list fits it.
+"missing": the request is a find request, but nothing in the list fits it. Do not pick an item that is
+only loosely related.
 "other": the request is not about finding something on this page. Examples: describing or reading
 the page, changing how the page looks, moving keyboard focus.
 clarifications holds questions you asked earlier about this request and the person's answers. Apply them.
@@ -319,10 +368,11 @@ async def answer_quick(request: QuickRequest) -> QuickReply:
     Output: the reply. Raises InvalidModelOutput when the answer cannot be used. Stores nothing."""
 ```
 - The model payload is `json.dumps({"request": text, "page_items": item_lines(items), "clarifications": [...]}, ensure_ascii=False)`; `clarifications` is left out when empty.
-- Call `complete("agent", QUICK_PROMPT, payload, output_schema=...)` with the schema from `structured_output_schema(TypeAdapter(QuickDecision))`. Thinking stays at the default, as today.
+- Call `complete("agent", QUICK_PROMPT, payload, output_schema=...)` with the schema from `structured_output_schema(TypeAdapter(QuickDecision))`, built once at import. No image argument. Thinking stays at the default, as today.
+- An answer that does not parse: `validation_output_details(error, safe_fields={"result", "item", "question", "choices"})`, then `InvalidModelOutput("agent", reason=reason, stage="quick_answer", path=path)`.
 - Checks, each failing with `InvalidModelOutput("agent", reason="invalid_reference", stage="quick_answer", path=...)`: `found` needs an `item` that is a line number in the list; `ask` needs a `question` and at least two different `choices`, all line numbers in the list.
 - The reply for `found` carries only `item`; for `ask` only `question` and `choices`; for `missing` and `other` nothing more. A name never appears in the reply.
-- `record("quick_answer", started, outcome, item_count=len(request.items))`, where `outcome` is the status or the error code.
+- Set `request_trace` to the request's ID for the length of the call, as `context_workflow.py` does, and `record("quick_answer", started, outcome, item_count=len(request.items))`, where `outcome` is the status or the error's code.
 
 - [ ] **Step 4: Add the route and the capability (`services/agent/agent_api.py`)**
 
@@ -331,11 +381,11 @@ async def answer_quick(request: QuickRequest) -> QuickReply:
 async def quick_request(http_request: Request) -> QuickReply:
     """Read one quick request and return the checked choice. Nothing is kept afterwards."""
 ```
-It reads the payload with `read_payload`, sets `http_request.state.request_id`, and bounds the work with `asyncio.timeout(QUICK_TIMEOUT)`, answering `ServiceError(504, "REQUEST_TIMEOUT", "The quick answer took too long.", "The full request is sent instead.")`. It does not use `inspection_workflow`. In `inspection_capabilities`, add `"quick_requests_v1": True` to the dictionary returned when `verified_focus` is true.
+It is written like `start_inspection`, with its own time limit of `QUICK_TIMEOUT` that answers `ServiceError(504, "REQUEST_TIMEOUT", "The quick answer took too long.", "The full request is sent instead.")`. It does not use `inspection_workflow`. In `inspection_capabilities`, add `"quick_requests_v1": True` to the dictionary returned when `verified_focus` is true.
 
 - [ ] **Step 5: Demonstrate**
 
-With both services running, post the 13 saved questions and the six requests of Task 1 Step 2 to `/quick-requests` (a scratch script that builds the list the same way `item-list.js` does). Show the user one line per request: status, the chosen name, and the seconds from request to reply.
+With both services running, post the 13 saved questions and the six requests of Task 1 Step 2 to `/quick-requests` (a scratch script that builds the list the same way `item-list.js` does). Record one line per request: status, the chosen name, and the seconds from request to reply.
 
 - [ ] **Step 6: Write the tests**
 
@@ -378,7 +428,7 @@ def test_a_list_whose_numbers_or_sections_do_not_add_up_is_refused(self):
             QuickRequest.model_validate_json(json.dumps({**BASE, "items": items}))
 ```
 
-`tests/http/test_quick_requests.py`, one test: `test_a_quick_request_returns_the_checked_choice_over_http`. Post a valid request through `ASGITransport(app=api.agent_api)` with `complete` mocked to return `found` item 2; assert status 200 and the body above; assert that `api.inspection_workflow._runs` is empty afterwards.
+`tests/http/test_quick_requests.py`, one test: `test_a_quick_request_returns_the_checked_choice_over_http`. Post a valid request through `ASGITransport(app=api.agent_api)`, as the other HTTP tests do, with `complete` mocked to return `found` item 2; assert status 200 and the body above; assert that `api.inspection_workflow._runs` is empty afterwards.
 
 - [ ] **Step 7: Run the unit and HTTP suites, then all suites, and commit**
 
@@ -396,47 +446,67 @@ git commit -m "Add the quick request route to the Agent service"
 - Test: `tests/browser/context-panel.test.cjs`
 
 **Interfaces:**
-- Consumes: the worker message `inspection_items` (Task 2); `POST /quick-requests` and the capability `quick_requests_v1` (Task 3); from stage 1: `inspection_screen_targets` with `intent: "locate"`, `showLocated()`, `kindWord()`, `locateText()`, and the saved result field `result.locate = {label, kind, role?, shown, ...}`.
+- Consumes: the worker message `inspection_items` (Task 2); `POST /quick-requests` and the capability `quick_requests_v1` (Task 3); the stage 1 names listed under "What stage 1 built".
 - Produces, for stage 1c:
-  - `async function tryQuick(run) -> boolean`: `true` when the request was finished by the quick path, `false` when the caller must send the full request.
-  - `async function showQuickItem(listing, n)`: confirm line `n` of a list on the page and highlight it. `listing` is the object returned by `inspection_items`.
-  - A quick question is saved as `entry.result.clarification = {original, answers, choices: [{label, location?, element_id, n}], quick: listing}` with no `ticket`.
+  - `async function tryQuick(run) -> boolean`: `true` when the caller must stop (the request was answered, or the run no longer owns the page); `false` when the caller must send the full request.
+  - `function quickItem(listing, n) -> {n, element_id, label, kind, role?, location?}`: one line of a list as the panel uses it. `label` is `listing.items[n - 1].name`; `kind` and `role` come from `listing.sources[n - 1]` (`role` is left out when `null`); `location` is the name of the item's section, `listing.items[inside - 1].name`, when it has one.
+  - `async function showQuickItem(seen, found)`: confirm one item on the page and highlight it. `seen` is `{document_id, page_version, view_id}` (a list object qualifies); `found` is an object from `quickItem`. It throws when the item cannot be confirmed.
+  - A quick question is saved as `entry.result.clarification = {original, answers, choices: [quickItem, ...], quick: {document_id, page_version, view_id}}` with no `ticket`. The list itself is not saved.
 
-- [ ] **Step 1: Learn whether the service has the route (`requireInspectionService`)**
+- [ ] **Step 1: Prepare `requireInspectionService` and `post`**
 
-Set `run.quickMode = capabilities.quick_requests_v1 === true`.
+- `requireInspectionService`: `run.quickMode = capabilities.quick_requests_v1 === true`.
+- `post(run, url, payload, signal = run.controller.signal)`: a fourth parameter for the abort signal. The error it throws for a service error also carries the service's code: `Object.assign(new Error(...), {code: error.code})`. Nothing else in it changes.
 
 - [ ] **Step 2: Write `tryQuick(run)`**
 
 Constants: `QUICK_URL = AGENT_ORIGIN + "/quick-requests"`, `QUICK_PROTOCOL = "quick-v1"`, `QUICK_WAIT = 10_000`.
 
+A local helper `giveUp(reason)` is used for every return of `false` after the list was taken. It writes `console.info("oz-inspection", JSON.stringify({request_id: run.traceId, stage: "quick answer", outcome: "fallback", reason}))`, sets `run.identity = undefined`, `run.started = false` and `run.quickTried = true`, and returns `false`. Both resets are required: the quick route keeps nothing on the service, and the panel's page check and `cancelInspection()` read `run.identity` (Review Focus 7).
+
 In order:
-1. Status `Looking at the page…`; `recordPhase(run, "list capture")`; `listing = await ask("inspection_items", {page: run.page, query: run.prompt})`. On `listing.error`, throw it as the full path does for its capture. If the list is not for `run.page.documentId`, or `items` and `sources` differ in length, or there are no items: return `false`.
-2. Set `run.identity` from the list (`request_id: run.traceId`, `session_id: listing.sessionId`, `document_id`, `page_version`), raise `refreshId`, and call `requireCurrent(run)` as the full path does after its capture.
-3. Status `Finding it…`; `recordPhase(run, "quick answer")`. Post `{protocol_version: QUICK_PROTOCOL, request_id, session_id, text: run.prompt, items: listing.items, clarifications: run.clarifications}` to `QUICK_URL` with the existing `post()`, under a timer that gives up after `QUICK_WAIT`.
-4. Give up and return `false`, after writing `console.info("oz-inspection", JSON.stringify({request_id: run.traceId, stage: "quick answer", outcome: "fallback", reason}))`, when: the timer fired (`reason: "slow"`); the service answered an error with code `INVALID_MODEL_OUTPUT` or `REQUEST_TIMEOUT` (`reason: "service"`); or `validQuickReply(reply, listing.items.length)` is false (`reason: "invalid"`). A service that cannot be reached is not a fallback: let the error through as today.
-5. `missing` or `other`: return `false`.
-6. `found`: `await showQuickItem(listing, reply.item)`; finish the run as the full path's terminal branch does (`recordPhase(run, "complete")`, clear `operation`, render); return `true`.
-7. `ask`: if `run.clarifications.length >= MAX_CLARIFICATION_ANSWERS`, return `false`. Otherwise set `entry` to a question: `result: {heading: "A question for you", text: reply.question, clarification: {original: run.prompt, answers: run.clarifications, choices, quick: listing}}`, where each choice is `{n, element_id: listing.sources[n - 1].element_id, label: listing.items[n - 1].name, location}` and `location` is the name of the item's section (`listing.items[inside - 1].name`) when it has one. Save, finish the run, return `true`.
+1. `entry.message = "Looking at the page…"`, `recordPhase(run, "list capture")`, `render()`. `listing = await ask("inspection_items", {page: run.page, query: run.prompt})`. Not `ownsPage(run)`: return `true`. `listing.error`: throw it, as the full path does for its capture. A list that is not for `run.page.documentId`, has no `page_version`, `view_id` or valid `sessionId`, has `items` and `sources` of different lengths, or has no items: return `false`.
+2. `run.identity = {request_id: run.traceId, session_id: listing.sessionId, document_id: listing.document_id, page_version: listing.page_version}`, `refreshId++`, and `if (!await requireCurrent(run)) return true`, as the full path does after its capture.
+3. `entry.message = "Finding it…"`, `recordPhase(run, "quick answer")`, `render()`. Post `{protocol_version: QUICK_PROTOCOL, request_id, session_id, text: run.prompt, items: listing.items, clarifications: run.clarifications}` to `QUICK_URL` with `post()`, with the signal `AbortSignal.any([run.controller.signal, AbortSignal.timeout(QUICK_WAIT)])`.
+4. `giveUp` when: the post failed with a `TimeoutError` while `run.controller.signal` is not aborted (`"slow"`); the post failed with the code `INVALID_MODEL_OUTPUT` or `REQUEST_TIMEOUT` (`"service"`); `validQuickReply(reply, listing.items.length, run)` is false (`"invalid"`); the status is `missing` or `other` (the status as the reason). Every other failure is thrown on, so a service that cannot be reached is reported as today.
+5. `found`: `recordPhase(run, "page highlight")`, `await showQuickItem(listing, quickItem(listing, reply.item))`, then finish as the full path's last branch does: `if (operation === run) { recordPhase(run, "complete"); operation = undefined; render(); }`. Return `true`.
+6. `ask`: when `run.clarifications.length >= MAX_CLARIFICATION_ANSWERS`, `giveUp("questions")`. Otherwise `entry = {draft: entry.draft, task: entry.task, observation: listing.page_version, message: "", result: {heading: "A question for you", text: reply.question, clarification: {original: run.prompt, answers: run.clarifications, choices: reply.choices.map(n => quickItem(listing, n)), quick: {document_id, page_version, view_id}}}}`. Clear the draft when it equals `run.text`, as `continueInspection` does for a question. `await save()`, finish the run as in step 5, return `true`.
 
 ```js
-/** Check a quick reply against the number of lines that were sent. Output: true when it can be used. */
-function validQuickReply(reply, count)
+/** Check a quick reply against the request and the number of lines that were sent. Output: true when usable. */
+function validQuickReply(reply, count, run)
 ```
-`status` is one of the four; `found` has an integer `item` from 1 to `count`; `ask` has a non-empty `question` and at least two different integers in `choices`, each from 1 to `count`.
+`protocol_version` is `QUICK_PROTOCOL`; `request_id` is the run's; `status` is one of the four; `found` has an integer `item` from 1 to `count`; `ask` has a non-empty `question` and at least two different integers in `choices`, each from 1 to `count`.
 
-- [ ] **Step 3: Write `showQuickItem(listing, n)`**
+- [ ] **Step 3: Write `showQuickItem(seen, found)`**
 
-1. `const item = listing.items[n - 1], source = listing.sources[n - 1]`.
-2. `details = await ask("inspection_screen_targets", {page, pageVersion: listing.page_version, viewId: listing.view_id, targetIds: [source.element_id], obligations: [], intent: "locate"})`. On `details.error`, or when the binding does not hold exactly that one element for that document, observation and view: show the error `The page changed before I could show it. Send the request again.` and highlight nothing.
-3. Set `entry` to the same shape stage 1 uses for a found element: `message: "I found it."`, `observation: listing.page_version`, `result: {heading: "Found it", text: "Showing it on the page…", locate: {label: item.name, kind: source.kind, role: source.role ?? undefined, shown: false}, screenBinding: details.binding}`. The label is the list's name.
-4. `await save()`, then `await showLocated()`.
+```js
+/** Input: the observation a list came from and one item of it. Work: ask Chrome to confirm that exact element,
+ *  then show stage 1's highlight. Output: none. Throws the page code's own sentence when it cannot be confirmed. */
+async function showQuickItem(seen, found)
+```
+1. `expected = page`. `details = await ask("inspection_screen_targets", {page: expected, pageVersion: seen.page_version, viewId: seen.view_id, targetIds: [found.element_id], obligations: [], intent: "locate"})`. If the panel closed or the page is no longer `expected`, return.
+2. `details.error`: throw it unchanged. It is already written for the user.
+3. The binding must be for `seen.document_id`, `seen.page_version` and `seen.view_id`, have a `binding_id`, and hold exactly one target whose `element_id` is `found.element_id`, with a `selector` and an `owner_region_id`. Otherwise throw `The selected items changed before they could be confirmed. Refresh the request.`, the sentence the full path uses.
+4. Set `textEligibility` and `recoveryDiagnosis` to `undefined` as the full path does, then `entry = {draft: entry.draft, task: entry.task, observation: seen.page_version, message: "I found it.", result: {heading: "Found it", text: "Showing it on the page…", coverage: "", locate: {label: found.label, kind: found.kind, role: found.role, shown: false}, screenBinding: details.binding}}`. Leave `role` out when the item has none. This is the entry `display()` builds for a found item, so everything after it is stage 1's code.
+5. `await save()`, then `await showLocated()`.
 
 - [ ] **Step 4: Use it (`startInspection`, `renderChoices`)**
 
-- In `startInspection`, after the service check and the consent step, and before the full path's page capture: when `run.quickMode`, there is no preview feedback for this text, and the pending question (if any) has no `ticket`, call `tryQuick(run)`; if it returns `true`, stop. Otherwise set the status to `Looking more closely…` and continue with the existing code unchanged.
-- In `renderChoices`, a choice button of a question that has `clarification.quick` calls `showQuickItem(clarification.quick, choice.n)` when `page.observationVersion === clarification.quick.page_version`, and otherwise shows `The page changed. Send the request again.` It makes no request to the service. A question with a `ticket` behaves as today.
-- A typed answer to a quick question needs no new code: `startInspection` already adds the question and the answer to `run.clarifications`, and `tryQuick` sends them.
+- In `startInspection`, directly after the block that handles `clarification?.ticket` and before the line that sets `"Mapping the current page…"`:
+```js
+if (run.quickMode && !feedback && await tryQuick(run)) return;
+if (!ownsPage(run)) return;
+```
+  The status line that follows becomes `run.quickTried ? "Looking more closely…" : "Mapping the current page…"`. Nothing else in the full path changes.
+- In `renderChoices`, the click handler of a choice whose question has `clarification.quick` calls `chooseQuickItem(clarification.quick, choice)` in place of `startInspection`. A question with a `ticket` behaves as today.
+```js
+/** Input: a quick question's observation and the chosen item. Work: highlight it with no request to the service.
+ *  A failure is shown and the question stays, so another choice can be pressed. Output: none. */
+async function chooseQuickItem(seen, choice)
+```
+  It remembers `entry.result`, awaits `showQuickItem(seen, choice)`, and on an error, when the result is still the remembered one, sets `entry = interruptedEntry(entry.draft, error.message, <that result>)` and saves.
+- A typed answer to a quick question needs no new code: `startInspection` already adds the question and the answer to `run.clarifications`, the question has no `ticket`, and `tryQuick` sends them.
 
 - [ ] **Step 5: Keep the sharing text true (`extension/panel.html`, `#upload-details`)**
 
@@ -448,7 +518,7 @@ Replace `Chrome briefly shows a debugging notification during full-page capture.
 
 - [ ] **Step 6: Demonstrate end to end**
 
-With both services running and the extension reloaded, show the user each line and the seconds from Send to the highlight:
+With both services running and the extension reloaded, record each line and the seconds from Send to the highlight:
 
 | Do | Expect |
 |---|---|
@@ -456,12 +526,13 @@ With both services running and the extension reloaded, show the user each line a
 | On Wikipedia, send "איפה כתוב מה קרה היום בהיסטוריה?" | "On this day" is scrolled to and highlighted |
 | On gov.uk, send "Where do I renew my passport?" | Either one item, or a question with buttons; pressing a button highlights at once |
 | On MDN, send "Where can I change the colours of this page?" | The panel says "Looking more closely…" and the full request answers as it did in stage 1 |
+| On gov.uk, send "Where is the weather forecast for Mars?" | The panel says it could not find it on this page; nothing is highlighted |
 | Send "Describe this page" | The description arrives as before, about 1 to 2 seconds later than before |
 | Send "Make the main heading larger" | "Page change ready" as before |
 
 - [ ] **Step 7: Write the panel tests (`tests/browser/context-panel.test.cjs`)**
 
-Extend the harness: a new option `items`, a function answering the `inspection_items` message; `screenCapabilities` gains `quick_requests_v1: true` for these tests. A shared list:
+Extend the harness: a new option `items`, a function that answers the `inspection_items` message; and `AbortSignal` in the panel's script context, which `tryQuick` uses. For these tests the capabilities are `() => ({...screenCapabilities(), quick_requests_v1: true})`. A shared list:
 ```js
 const quickList=()=>({document_id:initialPage.documentId,page_version:initialPage.observationVersion,view_id:'visible-view',sessionId,cut:false,
   items:[{n:1,type:'group',name:'Support',inside:null,place:'screen'},{n:2,type:'link',name:'Help',inside:1,place:'screen'},
@@ -471,13 +542,14 @@ const quickList=()=>({document_id:initialPage.documentId,page_version:initialPag
 const quick=reply=>request=>request.url.endsWith('/quick-requests')
   ?{protocol_version:'quick-v1',request_id:request.payload.request_id,...reply}:assert.fail('Unexpected full request');
 ```
-Tests (`helpBinding`, `boundHelp` and the `locate` option come from stage 1's panel tests):
+Tests:
 
-1. `'a quick answer highlights the item with its name from the page and takes no picture'`. `respond: quick({status:'found',item:2})`. Send "Where is the help page?". Assert: the result text is `“Help” (link) is near the top of the page, on the right. It is highlighted on the page.`; exactly one POST, to `/quick-requests`, whose body has `items` of length 3 and no `screen_observation`; no message of type `inspection_screen`; one `locate_target` message with `label: 'Help'` and `kind: 'Link'`.
-2. `'missing and other send the full request'`. For each of `{status:'missing'}` and `{status:'other'}`: `respond` answers the quick request with it and the full request with stage 1's `locateExchange()`. Assert: a message of type `inspection_screen` was sent, a POST went to `/inspection-requests`, and the result is the full path's.
-3. `'a quick question offers the items; choosing one highlights it without asking again'`. `respond: quick({status:'ask',question:'Help or Contact?',choices:[2,3]})`. Assert: the result text is `Help or Contact?`; two choice buttons titled `Help` and `Contact`, each with the location `Support`. Click `Contact`. Assert: an `inspection_screen_targets` message with `targetIds: ['document:contact']`; still exactly one POST.
-4. `'an answer that cannot be used sends the full request'`. For `{status:'found',item:9}` and for a quick request that the harness answers with HTTP 502 and error code `INVALID_MODEL_OUTPUT`: assert the full request was sent and no `locate_target` was sent for the quick answer.
-5. `'a page that changed before the highlight shows nothing and says so'`. `respond: quick({status:'found',item:2})`, `screenTargets: () => ({error: 'The selected items changed.'})`. Assert: the status says `The page changed before I could show it. Send the request again.`; no `locate_target` message; `#clear-highlight` is hidden.
+1. `'a quick answer highlights the item with its name from the page and takes no picture'`. `respond: quick({status:'found',item:2})`, `screenTargets: boundHelp`. Send "Where is the help page?". Assert: the result text is `“Help” (link) is near the top of the page, on the right. It is highlighted on the page.`; exactly one POST, to `/quick-requests`, whose body has `items` of length 3 and no `screen_observation`; no message of type `inspection_screen`; the `inspection_screen_targets` message has `targetIds: ['document:help']` and `intent: 'locate'`; one `locate_target` message with `label: 'Help'` and `kind: 'Link'`.
+2. `'missing and other send the full request'`. For each of `{status:'missing'}` and `{status:'other'}`: `respond` answers the quick request with it and every other request with `locateExchange()`; `screen: screenFixture`, `screenTargets: boundHelp`. Assert: a message of type `inspection_screen` was sent, a POST went to `/inspection-requests`, and the result is the full path's.
+3. `'a quick question offers the items; choosing one highlights it without asking again'`. `respond: quick({status:'ask',question:'Help or Contact?',choices:[2,3]})`; `screenTargets` answers a binding like `helpBinding` whose one target is the asked element. Assert: the result text is `Help or Contact?`; two choice buttons titled `Help` and `Contact`, each with the location `Support`; the saved entry holds no `items`. Press `Contact`. Assert: an `inspection_screen_targets` message with `targetIds: ['document:contact']`; a `locate_target` message with `label: 'Contact'`; still exactly one POST.
+4. `'an answer that cannot be used sends the full request'`. For `{status:'found',item:9}`, and for a quick request answered with `{error: {code: 'INVALID_MODEL_OUTPUT', message: 'Bedrock returned an unusable agent response.', next_action: 'Retry or revise the request.', request_id}}`: assert the full request was sent, and the only `locate_target` message is the full path's.
+5. `'an item that cannot be confirmed shows the page code's own sentence and nothing else'`. `respond: quick({status:'found',item:2})`, `screenTargets: () => ({error: 'I found it, but the page is not showing it right now. Scroll to the top of the page, or open the menu that holds it, then ask again.'})`. Assert: the status is that sentence; no `locate_target` message; `#clear-highlight` is hidden; the status does not contain `changed`.
+6. `'a quick attempt that gave up leaves the request as if it had not run'`. `respond` answers the quick request with `{status:'missing'}`; `beforeOverview` presses `#cancel-request`. Assert: the status is `Request canceled.`; nothing was written to `app.log`; the test ends without an unhandled rejection.
 
 - [ ] **Step 8: Run the browser suite, then all suites, and commit**
 
@@ -495,7 +567,7 @@ git commit -m "Answer find requests from the short list first"
 - Modify: `docs/roadmap.md`, `docs/product-direction.md`, `README.md`
 
 **Interfaces:**
-- Consumes: the finished feature. The panel writes one `oz-inspection` line per stage, with `duration_ms`, to its console.
+- Consumes: the finished feature. The panel writes one `oz-inspection` line per stage, with `duration_ms`, to its console: `service checks`, `list capture`, `quick answer`, `page highlight`.
 - Produces: the measured numbers for the stage's done-when.
 
 - [ ] **Step 1: Run 10 find requests on 5 public sites, with the real services and Bedrock**
@@ -504,11 +576,11 @@ Two requests on each of gov.uk, Wikipedia, mta.info, ynet and AP News. One names
 
 - [ ] **Step 2: Check that the older routes still work and what they now cost**
 
-On one site send "Make the main heading larger", "Describe this page" and "Move focus to the search box". Record whether each gives its usual result, and the milliseconds the quick call added before the full request started.
+On one site send "Make the main heading larger", "Describe this page" and "Move focus to the search box". Record whether each gives its usual result, and the milliseconds the quick attempt added before the full request started.
 
 - [ ] **Step 3: Write the results**
 
-The results file holds: the date, the model IDs in use, Task 1's two tables, one row per request, then the totals: right item out of 10, wrong item out of 10, how many used each path, and the median, fastest and slowest time from Send to the highlight. State plainly what failed and on which site.
+The results file follows stage 1's results file in `docs/research/`. It holds: the date, the model IDs in use, Task 1's two tables, one row per request, then the totals: right item out of 10, wrong item out of 10, how many used each path, and the median, fastest and slowest time from Send to the highlight. State plainly what failed and on which site.
 
 Targets: the right item highlighted in at least 8 of 10; no wrong item; half of the requests highlighted within 3 seconds; no debugger bar on a request answered by the quick path. If a target is missed, stop and report to the user with the numbers; do not start a fix inside this task.
 

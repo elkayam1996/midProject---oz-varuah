@@ -58,7 +58,7 @@ Conditions the design implies and a person will meet. Each has a test in the tas
 
 ## Before starting
 
-1. **Stages 1 and 1b must be finished and committed.** This plan uses `tryQuick(run)`, `showQuickItem(listing, n)`, the worker message `inspection_items`, the route `/quick-requests` and its contracts from [2026-12-14-fast-answers.md](2026-12-14-fast-answers.md), and stage 1's highlight and panel text. **Read them as they were actually built.** Where the built code differs from a name used here, the built code wins; tell the user about the difference before the task that meets it.
+1. **Stages 1 and 1b must be finished and committed.** This plan uses `tryQuick(run)`, `quickItem(listing, n)`, `showQuickItem(seen, found)`, the worker message `inspection_items`, the route `/quick-requests` and its contracts from [2026-12-14-fast-answers.md](2026-12-14-fast-answers.md), and stage 1's highlight and panel text. **Read them as they were actually built.** Where the built code differs from a name used here, the built code wins; tell the user about the difference before the task that meets it.
 2. Record the baseline: run the four commands below and write down the counts.
 3. The real sites and the service commands are the ones listed in the fast answers plan.
 
@@ -307,7 +307,7 @@ git commit -m "Offer to continue a task on a site that is not allowed yet"
 - Test: `tests/browser/item-memory.test.cjs`, `tests/browser/context-panel.test.cjs`
 
 **Interfaces:**
-- Consumes: the list of `inspection_items` (`items`, `sources`); `showQuickItem(listing, n)` and `tryQuick(run)` from stage 1b; the conversation record (Task 2).
+- Consumes: the list of `inspection_items` (`items`, `sources`); `quickItem(listing, n)`, `showQuickItem(seen, found)` and `tryQuick(run)` from stage 1b; the conversation record (Task 2).
 - Produces, for stages 3 and 5:
 
 ```js
@@ -332,7 +332,8 @@ File comment: `// Describes a found item by its type, name and sections so it ca
 
 - [ ] **Step 2: Store the description of each found item (`extension/panel.js`)**
 
-- `showQuickItem(listing, n)`: after the highlight is shown, the request turn gets `item: ozItemMemory.describe(listing.items, n, page.url)`, and the description is added to the record's `items`.
+- In `tryQuick`, after `showQuickItem` has shown a `found` item: the request turn gets `item: ozItemMemory.describe(listing.items, reply.item, page.url)`, and the description is added to the record's `items`.
+- After a choice button of a quick question was pressed, the list is no longer there. The description is built from the choice itself: `{type: role or kind, name: label, sections: location ? [location] : [], page}`.
 - A full-path `locate` result has no list line: its description is `{type: role or kind, name: label, sections: [], page}`.
 - `ozConversation.addRequest` accepts the optional `item` and appends it to `items`.
 
@@ -340,10 +341,10 @@ File comment: `// Describes a found item by its type, name and sections so it ca
 
 - `panel.html`: after stage 1's `#clear-highlight` button, `<button id="show-again" type="button" hidden>Show it again</button>`.
 - `render()`: `#show-again` is shown when the record's `items` is not empty, no highlight is shown (`!entry.result?.locate?.shown`), and no request is running.
-- The click handler, in order:
+- The click handler first replaces the entry with a pending one that has no `observation` (`{draft, task, message: "Looking at the page…", pending: true}`). Without this, the panel's page check, which runs every 700 ms, sees the new list as a newer inspection and shows an error over the old answer. Then, in order:
   1. `listing = await ask("inspection_items", {page, query: ""})`; on an error show it.
   2. `outcome = ozItemMemory.findAgain(listing.items, description)`, with the newest description of the record.
-  3. `found`: `showQuickItem(listing, outcome.n)`. No request to the service. No turn is added.
+  3. `found`: `showQuickItem(listing, quickItem(listing, outcome.n))`. No request to the service. No turn is added. An error it throws is shown as the status.
   4. `several` or `missing`: send the question that first found the item again, as a normal request: `startInspection(<the asked text of the turn that holds this item>)`. The conversation goes with it as `recent`, so the model sees what was found before.
   5. When that request ends without a found item and without a question, the panel text is: `I cannot find “<name>” on this page.` and, when the description's `page.path` differs from the current path, a second sentence: `It was on another page.`
 

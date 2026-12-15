@@ -272,7 +272,7 @@ These are choices made while writing this design. Each can be changed without ch
 
 Both parts come after stage 1. Part 1 comes first because part 2's requests use the short list.
 
-**Stage 1b, fast answers.** First step: measure how long the short list takes to build on the 7 stage 1 sites, and try `other` on requests that are not find requests. If the list takes more than 1 second on a large page, report it before building further. Done when, on 10 requests across 5 real sites, the right item is highlighted at least 8 times and never a wrong one, half of the requests are highlighted within the agreed target, and no debugger bar appears on the quick path.
+**Stage 1b, fast answers.** First step: measure how long the short list takes to build on the 7 stage 1 sites, and try `other` on requests that are not find requests. The target for building the list is 1.0 second; up to 1.5 seconds is accepted; above 1.5 seconds on a page, stop and report (the user's limits of 15 December 2026). Done when, on 10 requests across 5 real sites, the right item is highlighted at least 8 times and never a wrong one, half of the requests are highlighted within the agreed target, and no debugger bar appears on the quick path.
 
 **Stage 1c, stay and remember.** Done when, on 5 real sites:
 - after the site is allowed once, a conversation of three questions across at least two pages works with no toolbar click;
