@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>חדשות העיר</title>
+  <link rel="stylesheet" href="text-scale-news.css">
+</head>
+<body>
+  <header>
+    <h1>חדשות העיר</h1>
+    <nav aria-label="ראשי"><a href="#lead">חדשות מקומיות</a> <a href="#updates">עדכונים</a></nav>
+  </header>
+  <main>
+    <article id="lead" aria-labelledby="lead-title">
+      <h2 id="lead-title"><a href="text-scale-story.html">הספרייה העירונית נפתחת מחדש</a></h2>
+      <p id="lead-summary">אגף הקריאה <strong>החדש</strong> ייפתח ביום חמישי בשעה <bdi>10:00</bdi>.</p>
+      <img id="lead-photo" width="48" height="32" alt="תצלום הספרייה"
+        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN2sAAAAASUVORK5CYII=">
+      <a id="open-story" href="text-scale-story.html">לכתבה המלאה</a>
+    </article>
+    <article id="updates">
+      <h2>עדכונים נוספים</h2>
+      <p>פארק הנחל ייפתח למשפחות בסוף השבוע.</p>
+      <button type="button" id="updates-button" onclick="this.textContent = 'העדכונים מוצגים'">הצגת עדכונים</button>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+"""Check styling instructions at the model boundary using scripted Bedrock replies."""
+
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+from services.agent.agent_workflow import generate_scoped
+from services.agent.context_workflow import InspectionWorkflow
+from services.common.contracts import code_version
+from services.validation.validation_api import review_scoped
+from tests.unit.test_context_workflow import plan, start
+from tests.unit.test_general_adaptations import validation_request
+from tests.unit.test_screen_contracts import selection
+from tests.unit.test_screen_workflow import request as screen_request, response as screen_response
+
+
+GUIDE_HEADING = "Styling guidance for adaptations only"
+
+
+class StylingGuidanceTests(unittest.IsolatedAsyncioTestCase):
+    """Run real workflows and capture the system instructions sent to the SDK."""
+
+    def scripted_provider(self, *replies):
+        """Replace SDK transport with a sequence of completed model replies."""
+        provider = Mock(side_effect=[{
+            "stopReason": "end_turn",
+            "output": {"message": {"content": [{"text": json.dumps(reply)}]}},
+        } for reply in replies])
+        self.enterContext(patch.dict("os.environ", {"AWS_BEARER_TOKEN_BEDROCK": "fixture-key"}))
+        self.enterContext(patch("services.common.bedrock_client._runtime", return_value=Mock(converse=provider)))
+        return provider
+
+    def assert_guide_delivery(self, provider, *expected_counts):
+        """Check each SDK call received the guide exactly where the workflow uses it."""
+        self.assertEqual(provider.call_count, len(expected_counts))
+        for call, count in zip(provider.call_args_list, expected_counts, strict=True):
+            self.assertEqual(call.kwargs["system"][0]["text"].count(GUIDE_HEADING), count)
+
+    async def test_screen_general_adaptation_keeps_the_guide_through_correction_and_review(self):
+        """Keep general styling and its correction on the scoped workflow."""
+        decision = selection(text_scale=None, outcome="Emphasize the visible sentence")
+        corrected_code = (
+            "async function applyAdaptation(context) { context.setStyle('#sentence', 'font-weight', 'bold'); }"
+        )
+        provider = self.scripted_provider(
+            decision.model_dump(mode="json", exclude_none=True),
+            {"status": "proposal", "code": corrected_code, "required_selectors": [],
+             "write_targets": [{"selector": "#sentence", "area_id": "area-1", "cardinality": "one"}]},
+            {"status": "pass"},
+        )
+        original = screen_request().model_copy(update={"text": "Emphasize the visible sentence."})
+        workflow = InspectionWorkflow()
+        pause = await workflow.start(original)
+        outcome = await workflow.bind_screen_targets(original.request_id, screen_response(pause))
+        self.assertEqual(outcome.status, "context_ready")
+        run = workflow._get(original.request_id, original.session_id)
+        proposal = validation_request(workflow.graph.get_state(run.config).values, "#sentence")
+        correction = await generate_scoped(proposal.page, proposal.adaptation, ["Preserve the sentence's size and color."],
+                                           write_targets=proposal.write_target_bindings)
+        self.assertEqual(correction.code, corrected_code)
+        self.assertIsNone(proposal.page.plan.text_scale)
+        revised = proposal.model_copy(update={"adaptation": proposal.adaptation.model_copy(update={
+            "code": correction.code, "version": code_version(correction.code),
+        })})
+        self.assertEqual((await review_scoped(revised)).status, "pass")
+        self.assert_guide_delivery(provider, 1, 1, 1)

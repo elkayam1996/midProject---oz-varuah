@@ -1,0 +1,310 @@
+"""Check the Agent's versioned inspection routes over the ASGI application."""
+
+import asyncio
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+from httpx import ASGITransport, AsyncClient
+
+from services.agent import agent_api as api
+from services.agent import validation_client
+from services.agent.context_workflow import InspectionWorkflow
+from services.common.contracts import code_version, page_origin
+from services.validation.validation_api import validation_api
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples/context_exchange.json"
+
+
+class ContextExchangeHttpTests(unittest.IsolatedAsyncioTestCase):
+    """Exercise real HTTP parsing and correlation with a deterministic Bedrock response."""
+
+    async def asyncSetUp(self):
+        """Install the test's independent registry and substitute only the external model call."""
+        example = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        self.request = example["start"]
+        self.model_output = example["scope_outcome"]
+        self.model_output["context_requests"] = [{"operation": "inspect_html", "region_id": "R1"}]
+        self.calls = []
+
+        async def complete(role, prompt, payload, *, output_schema):
+            self.calls.append((role, prompt, json.loads(payload)))
+            return json.dumps(self.model_output)
+
+        self.workflow = InspectionWorkflow()
+        self.enterContext(patch.object(api, "inspection_workflow", self.workflow))
+        self.enterContext(patch("services.agent.context_workflow.complete", complete))
+        self.client = await self.enterAsyncContext(AsyncClient(
+            transport=ASGITransport(app=api.agent_api), base_url="http://testserver",
+        ))
+        self.start_path = "/inspection-requests"
+        self.request_path = f"{self.start_path}/{self.request['request_id']}"
+        self.context_path = f"{self.request_path}/context"
+
+    async def pause(self):
+        """Start the real graph and return its one issued operation and continuation."""
+        response = await self.client.post(self.start_path, json=self.request)
+        self.assertEqual(response.status_code, 200, response.text)
+        pause = response.json()
+        self.assertEqual(pause["status"], "need_context")
+        self.assertEqual(pause["requests"], [{"operation": "inspect_html", "region_id": "R1"}])
+        return pause
+
+    async def test_inspection_capabilities_require_the_live_validation_contract(self):
+        """Expose compatible features only after checking the actual Validation API."""
+        transport = ASGITransport(app=validation_api)
+        with patch.object(validation_client.httpx, "AsyncClient", side_effect=lambda **options:
+                AsyncClient(transport=transport, **options)):
+            response = await self.client.get("/inspection-capabilities")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "protocol_version": "context-v1", "measured_text_scale": True, "structured_clarifications": True,
+        })
+        async def old_validator(_scope, _receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body", "body": b'{"protocol_version":"context-v1","measured_text_scale":true}'})
+
+        with patch.object(validation_client.httpx, "AsyncClient", side_effect=lambda **options:
+                AsyncClient(transport=ASGITransport(app=old_validator), **options)):
+            response = await self.client.get("/inspection-capabilities")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"]["code"], "INCOMPATIBLE_VALIDATION")
+        self.assertEqual(self.calls, [])
+
+    async def test_current_panel_capability_advertises_the_complete_screen_route_without_prototype(self):
+        transport = ASGITransport(app=validation_api)
+        with patch.object(validation_client.httpx, "AsyncClient", side_effect=lambda **options:
+                AsyncClient(transport=transport, **options)):
+            response = await self.client.get('/inspection-capabilities?verified_focus=true')
+        self.assertTrue(response.json().get('screen_observation_v1'))
+        self.assertNotIn('grounded_page', response.json())
+
+    async def test_answer_endpoint_retains_and_consumes_exact_question(self):
+        """Exercise question identity and typed answer replay through the real HTTP routes."""
+        self.request.update(verified_focus=True, resumable_clarifications=True)
+        self.request["overview"]["control_candidates"] = [
+            {"element_id": "quick", "selector": "#quick", "label": "Elevator status", "role": "link", "location": "Quick links"},
+            {"element_id": "footer", "selector": "#footer", "label": "Elevator status", "role": "link", "location": "Footer"},
+        ]
+        self.model_output = {"status": "needs_clarification", "question": "Which location?",
+                             "choice_element_ids": ["quick", "footer"]}
+        response = await self.client.post(self.start_path, json=self.request)
+        self.assertEqual(response.status_code, 200, response.text)
+        question = response.json()
+        self.assertEqual(question["choices"][0]["location"], "Quick links")
+        answer = {key: question[key] for key in ("session_id", "question_id", "document_id", "page_version")}
+        answer.update(answer="The one in Quick links")
+        response = await self.client.post(f"{self.request_path}/answer", json=answer)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["requests"], [{"operation": "resolve_target", "selector": "#quick"}])
+        repeated = await self.client.post(f"{self.request_path}/answer", json=answer)
+        self.assertEqual(repeated.status_code, 409)
+        self.assertEqual(repeated.json()["error"]["code"], "INVALID_QUESTION")
+        self.assertEqual(len(self.calls), 1)
+
+    def evidence(self, pause):
+        """Shape a browser reply for the exact issued markup operation."""
+        observation = {key: pause["continuation"][key] for key in ("document_id", "page_version")}
+        return {
+            "protocol_version": "context-v1",
+            "continuation": pause["continuation"],
+            "evidence": {**observation, "results": [{
+                **observation,
+                "request": pause["requests"][0],
+                "status": "complete",
+                "coverage": {"covered": ["R1"], "pending": [], "unavailable": []},
+                "evidence": {"operation": "inspect_html", "html": "<article>Article text</article>", "element_ids": ["E1"]},
+            }]},
+        }
+
+    async def test_continue_returns_correlated_handoff_and_rejects_replay(self):
+        """A successful continuation produces a context handoff, and the token only works once."""
+        pause = await self.pause()
+        evidence = self.evidence(pause)
+        response = await self.client.post(self.context_path, json=evidence)
+        self.assertEqual(response.status_code, 200, response.text)
+        ready = response.json()
+        identity = {key: ready[key] for key in ("request_id", "session_id", "document_id", "page_version")}
+        self.assertEqual(identity, {key: pause["continuation"][key] for key in identity})
+        self.assertEqual(ready["status"], "context_ready")
+        self.assertEqual(ready["resume_stage"], "programmer")
+        self.assertEqual(ready["coverage"]["covered"], ["R1"])
+        self.assertNotIn("adaptation", ready)
+        replay = await self.client.post(self.context_path, json=evidence)
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(replay.json()["error"]["code"], "INVALID_CONTINUATION")
+        self.assertEqual(len(self.calls), 1)
+        role, _prompt, model_input = self.calls[0]
+        self.assertEqual(role, "agent")
+        self.assertEqual(model_input["text"], self.request["text"])
+        self.assertEqual(model_input["overview"]["regions"][0]["region_id"], "R1")
+        self.assertNotIn("evidence", model_input)
+
+    async def test_stale_and_mismatched_continuations_do_not_consume_the_legitimate_one(self):
+        """Bind the continuation to backend request, session, document, version, stage and pause."""
+        pause = await self.pause()
+        evidence = self.evidence(pause)
+        forgery = {
+            "request_id": str(uuid4()), "session_id": str(uuid4()), "document_id": "other-document",
+            "page_version": "new-version", "resume_stage": "reviewer", "continuation_id": str(uuid4()),
+        }
+        for key, value in forgery.items():
+            with self.subTest(key=key):
+                invalid = deepcopy(evidence)
+                invalid["continuation"][key] = value
+                if key in {"document_id", "page_version"}:
+                    invalid["evidence"][key] = value
+                    invalid["evidence"]["results"][0][key] = value
+                response = await self.client.post(self.context_path, json=invalid)
+                self.assertEqual(response.status_code, 410 if key == "session_id" else 409)
+                self.assertEqual(response.json()["error"]["request_id"], self.request["request_id"])
+        valid = await self.client.post(self.context_path, json=evidence)
+        self.assertEqual(valid.json()["status"], "context_ready")
+        self.assertEqual(len(self.calls), 1)
+
+    async def test_scope_rejects_mismatched_observation(self):
+        """Accept matching Validation evidence and reject a scope from another observation or run."""
+        captured = self.evidence(await self.pause())
+        identity = {
+            key: captured["continuation"][key] for key in ("request_id", "session_id", "document_id", "page_version")
+        }
+        overview = self.request["overview"]
+        code = "async function applyAdaptation(context) {}"
+        payload = {
+            **identity,
+            "page": {
+                "text": self.request["text"], "instructions": self.request["instructions"],
+                "url": overview["url"], "viewport": overview["viewport"], "plan": self.model_output,
+                "verified_scope": {
+                    **identity, "expected_outcomes": self.model_output["expected_outcomes"],
+                    "areas": [{"area_id": "area-1", "role": "primary", "region_id": "R1"}],
+                },
+                "coverage": captured["evidence"]["results"][0]["coverage"], "evidence": captured["evidence"],
+            },
+            "adaptation": {
+                "version": code_version(code), "origin": page_origin(overview["url"]),
+                "code": code, "required_selectors": [],
+            },
+            "attempt": 1, "checks": ["static"], "scoped_element_ids": [], "outside_scope_element_ids": [],
+            "write_target_bindings": [],
+        }
+        alterations = {
+            "request_id": str(uuid4()), "session_id": str(uuid4()),
+            "document_id": "different-document", "page_version": "stale-observation",
+        }
+        async with AsyncClient(transport=ASGITransport(app=validation_api), base_url="http://validation") as client:
+            valid = await client.post("/validate-context", json=payload)
+            self.assertEqual(valid.status_code, 200, valid.text)
+            self.assertEqual(valid.json()["static"]["status"], "pass")
+            for field, stale_value in alterations.items():
+                with self.subTest(field=field):
+                    stale = deepcopy(payload)
+                    stale["page"]["verified_scope"][field] = stale_value
+                    rejected = await client.post("/validate-context", json=stale)
+                    self.assertEqual(rejected.status_code, 422, rejected.text)
+                    self.assertEqual(rejected.json()["error"]["request_id"], identity["request_id"])
+
+    async def test_cancel_requires_matching_session_and_revokes_the_pending_checkpoint(self):
+        """A wrong session cannot revoke work, and the owning session can end it immediately."""
+        pause = await self.pause()
+        session = self.request["session_id"]
+        run = self.workflow._runs[(UUID(self.request["request_id"]), UUID(session))]
+        self.assertIsNotNone(self.workflow.checkpointer.get_tuple(run.config))
+        wrong = await self.client.delete(self.request_path, params={"session_id": str(uuid4())})
+        self.assertEqual(wrong.status_code, 410)
+        self.assertIsNotNone(self.workflow.checkpointer.get_tuple(run.config))
+        cancel = await self.client.delete(self.request_path, params={"session_id": session})
+        self.assertEqual(cancel.status_code, 204)
+        self.assertFalse(cancel.content)
+        self.assertIsNone(self.workflow.checkpointer.get_tuple(run.config))
+        late = await self.client.post(self.context_path, json=self.evidence(pause))
+        self.assertEqual(late.status_code, 410)
+        self.assertEqual(late.json()["error"]["code"], "INSPECTION_EXPIRED")
+
+    async def test_cancel_during_model_call_prevents_a_late_continuation(self):
+        """Cancellation interrupts the in-flight graph before it can publish its first pause."""
+        started = asyncio.Event()
+        planner_stopped = asyncio.Event()
+
+        async def wait_for_cancel(_role, _prompt, _payload, *, output_schema):
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                planner_stopped.set()
+
+        with patch("services.agent.context_workflow.complete", wait_for_cancel):
+            pending = asyncio.create_task(self.client.post(self.start_path, json=self.request))
+            async with asyncio.timeout(2):
+                await started.wait()
+                response = await self.client.delete(self.request_path, params={"session_id": self.request["session_id"]})
+                result = await pending
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(result.status_code, 410)
+        self.assertTrue(planner_stopped.is_set())
+        run = next(iter(self.workflow._runs.values()))
+        self.assertIsNone(self.workflow.checkpointer.get_tuple(run.config))
+
+    async def test_lost_local_checkpoint_returns_expired_after_restart(self):
+        """An old continuation after a local service restart is a clear expired-run error."""
+        evidence = self.evidence(await self.pause())
+        with patch.object(api, "inspection_workflow", InspectionWorkflow()):
+            result = await self.client.post(self.context_path, json=evidence)
+        self.assertEqual(result.status_code, 410)
+        self.assertEqual(result.json()["error"]["code"], "INSPECTION_EXPIRED")
+        self.assertEqual(len(self.calls), 1)
+
+class ScreenExchangeHttpTests(unittest.IsolatedAsyncioTestCase):
+    """Check the public screen-binding route and safe image error handling over real ASGI parsing."""
+
+    async def test_screen_exchange_correlates_the_original_request_and_rejects_replay(self):
+        from unittest.mock import AsyncMock
+        from tests.unit.test_screen_workflow import request,response
+        from tests.unit.test_screen_contracts import selection,observation_data
+        original=request()
+        payload=original.model_dump(mode='json')
+        payload['screen_observation']=observation_data()
+        workflow=InspectionWorkflow()
+        with patch.object(api,'inspection_workflow',workflow),patch('services.agent.screen_workflow.complete',new=AsyncMock(return_value=selection().model_dump_json())):
+            async with AsyncClient(transport=ASGITransport(app=api.agent_api),base_url='http://testserver') as client:
+                started=await client.post('/inspection-requests',json=payload)
+                self.assertEqual(started.status_code,200,started.text)
+                from services.common.context_contracts import NeedScreenTargetsReply
+                pending=NeedScreenTargetsReply.model_validate_json(started.text)
+                bound=response(pending).model_dump(mode='json')
+                path=f'/inspection-requests/{original.request_id}/screen-targets'
+                ready=await client.post(path,json=bound)
+                self.assertEqual(ready.status_code,200,ready.text)
+                self.assertEqual(ready.json()['status'],'context_ready')
+                self.assertEqual((await client.post(path,json=bound)).status_code,409)
+                payload['screen_observation']['image']['data']='PRIVATE_IMAGE_BYTES'
+                invalid=await client.post('/inspection-requests',json=payload)
+                self.assertEqual(invalid.status_code,422)
+                self.assertNotIn('PRIVATE_IMAGE_BYTES',invalid.text)
+
+    async def test_locate_exchange_returns_the_found_element_over_http(self):
+        from unittest.mock import AsyncMock
+        from services.common.context_contracts import NeedScreenTargetsReply
+        from tests.unit.test_screen_workflow import request,locate_response
+        from tests.unit.test_screen_contracts import selection,observation_data
+        original = request()
+        payload = original.model_dump(mode='json')
+        payload['screen_observation'] = observation_data()
+        found = selection(route='locate', text_scale=None)
+        with patch.object(api, 'inspection_workflow', InspectionWorkflow()), \
+             patch('services.agent.screen_workflow.complete', new=AsyncMock(return_value=found.model_dump_json())):
+            async with AsyncClient(transport=ASGITransport(app=api.agent_api), base_url='http://testserver') as client:
+                started = await client.post('/inspection-requests', json=payload)
+                pending = NeedScreenTargetsReply.model_validate_json(started.text)
+                self.assertEqual(pending.intent, 'locate')
+                done = await client.post(f'/inspection-requests/{original.request_id}/screen-targets',
+                                         json=locate_response(pending).model_dump(mode='json'))
+        self.assertEqual(done.status_code, 200, done.text)
+        body = done.json()
+        self.assertEqual((body['status'], body['kind'], body['locate']['element_id']), ('complete', 'locate', 'doc:e2'))
+        self.assertEqual(body['screen_binding']['binding_id'], 'binding')
+        self.assertNotIn('adaptation', body)
+        self.assertNotIn('action', body)

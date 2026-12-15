@@ -1,0 +1,3677 @@
+{
+  "activation": "DOM clicks on observed deployed controls in native Chrome; not a keyboard accessibility audit",
+  "shemshem_script_sha256": "93d5ff463e0ccbdc776e41f8cbc3e67db4d1383b1819c764fec0951e1e30e674",
+  "observations": [
+    {
+      "url": "https://shemshem.co.il/",
+      "stage": "controls",
+      "details": {
+        "scripts": [
+          "https://shemshem.co.il/nagishli/jquery.min.js",
+          "https://shemshem.co.il/nagishli/nagishli.js?v=20261109"
+        ]
+      }
+    },
+    {
+      "url": "https://shemshem.co.il/",
+      "stage": "effect",
+      "action": "larger",
+      "activation": "DOM click on deployed widget control",
+      "elapsedMs": 40,
+      "bodyClasses": "flex min-h-screen flex-col",
+      "rootStyle": null,
+      "samples": 100,
+      "changed": [
+        {
+          "index": 0,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 1,
+          "tag": "span",
+          "before": "15.5px",
+          "after": "16.5px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 2,
+          "tag": "a",
+          "before": "13.95px",
+          "after": "14.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 3,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 4,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 5,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 6,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 7,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 8,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 9,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 10,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 11,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 12,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 13,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 14,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 15,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 16,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 17,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 18,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 19,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 20,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 21,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 22,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 23,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 24,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 25,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 26,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 27,
+          "tag": "h1",
+          "before": "48px",
+          "after": "51px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 28,
+          "tag": "span",
+          "before": "48px",
+          "after": "51px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 29,
+          "tag": "p",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 30,
+          "tag": "span",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 31,
+          "tag": "span",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 32,
+          "tag": "input",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 33,
+          "tag": "p",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 34,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 35,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 36,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 37,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 38,
+          "tag": "h2",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 39,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 40,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 41,
+          "tag": "h2",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 42,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 43,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 44,
+          "tag": "h2",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 45,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 46,
+          "tag": "a",
+          "before": "16px",
+          "after": "17px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 47,
+          "tag": "h2",
+          "before": "18px",
+          "after": "19.1px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 48,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 49,
+          "tag": "h2",
+          "before": "30px",
+          "after": "31.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 50,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 51,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 52,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 53,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 54,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 55,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 56,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 57,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 58,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 59,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 60,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 61,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 62,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 63,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 64,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 65,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 66,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 67,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 68,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 69,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 70,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 71,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 72,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 73,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 74,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 75,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 76,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 77,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 78,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 79,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 80,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 81,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 82,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 83,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 84,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 85,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 86,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 87,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 88,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 89,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 90,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 91,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 92,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 93,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 94,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 95,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 96,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 97,
+          "tag": "span",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 98,
+          "tag": "span",
+          "before": "12px",
+          "after": "12.8px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 99,
+          "tag": "a",
+          "before": "14px",
+          "after": "14.9px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        }
+      ],
+      "textPreserved": true,
+      "valuesPreserved": true
+    },
+    {
+      "url": "https://shemshem.co.il/",
+      "stage": "effect",
+      "action": "normal",
+      "activation": "DOM click on deployed widget control",
+      "elapsedMs": 255,
+      "bodyClasses": "flex min-h-screen flex-col",
+      "rootStyle": null,
+      "samples": 100,
+      "changed": [
+        {
+          "index": 0,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": true,
+          "backgroundChanged": true
+        },
+        {
+          "index": 1,
+          "tag": "span",
+          "before": "15.5px",
+          "after": "15.5px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 2,
+          "tag": "a",
+          "before": "13.95px",
+          "after": "13.95px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 3,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 4,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 5,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 6,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 7,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 8,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 9,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 10,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 11,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 12,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 13,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 14,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 15,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 16,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 17,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 18,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 19,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 20,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 21,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 22,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 23,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 24,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 25,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 26,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 27,
+          "tag": "h1",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 28,
+          "tag": "span",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 29,
+          "tag": "p",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 30,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 31,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 32,
+          "tag": "input",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 33,
+          "tag": "p",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 34,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 35,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 36,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 37,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 38,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 39,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 40,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 41,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 42,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 43,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 44,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 45,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 46,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 47,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 48,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 49,
+          "tag": "h2",
+          "before": "30px",
+          "after": "30px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 50,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 51,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 52,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 53,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 54,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 55,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 56,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 57,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 58,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 59,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 60,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 61,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 62,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 63,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 64,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 65,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 66,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 67,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 68,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 69,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 70,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 71,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 72,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 73,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 74,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 75,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 76,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 77,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 78,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 79,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 80,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 81,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 82,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 83,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 84,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 85,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 86,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 87,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 88,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 89,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 90,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 91,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 92,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 93,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 94,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 95,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 96,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 97,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 98,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 99,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        }
+      ],
+      "textPreserved": true,
+      "valuesPreserved": true
+    },
+    {
+      "url": "https://shemshem.co.il/",
+      "stage": "effect",
+      "action": "contrast",
+      "activation": "DOM click on deployed widget control",
+      "elapsedMs": 97,
+      "bodyClasses": "flex min-h-screen flex-col",
+      "rootStyle": "height: 100%; filter: invert(100%);",
+      "samples": 100,
+      "changed": [
+        {
+          "index": 0,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": true,
+          "backgroundChanged": true
+        },
+        {
+          "index": 1,
+          "tag": "span",
+          "before": "15.5px",
+          "after": "15.5px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 2,
+          "tag": "a",
+          "before": "13.95px",
+          "after": "13.95px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 3,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 4,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 5,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 6,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 7,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 8,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 9,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 10,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 11,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 12,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 13,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 14,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 15,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 16,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 17,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 18,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 19,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 20,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 21,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 22,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 23,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 24,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 25,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 26,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 27,
+          "tag": "h1",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 28,
+          "tag": "span",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 29,
+          "tag": "p",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 30,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 31,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 32,
+          "tag": "input",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 33,
+          "tag": "p",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 34,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 35,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 36,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 37,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 38,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 39,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 40,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 41,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 42,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 43,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 44,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 45,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 46,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 47,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 48,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 49,
+          "tag": "h2",
+          "before": "30px",
+          "after": "30px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 50,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 51,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 52,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 53,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 54,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 55,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 56,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 57,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 58,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 59,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 60,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 61,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 62,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 63,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 64,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 65,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 66,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 67,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 68,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 69,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 70,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 71,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 72,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 73,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 74,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 75,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 76,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 77,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 78,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 79,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 80,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 81,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 82,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 83,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 84,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 85,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 86,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 87,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 88,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 89,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 90,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 91,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 92,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 93,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 94,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 95,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 96,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 97,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 98,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 99,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        }
+      ],
+      "textPreserved": true,
+      "valuesPreserved": true
+    },
+    {
+      "url": "https://shemshem.co.il/",
+      "stage": "effect",
+      "action": "reset",
+      "activation": "DOM click on deployed widget control",
+      "elapsedMs": 231,
+      "bodyClasses": "flex min-h-screen flex-col",
+      "rootStyle": "",
+      "samples": 100,
+      "changed": [
+        {
+          "index": 0,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": true,
+          "backgroundChanged": true
+        },
+        {
+          "index": 1,
+          "tag": "span",
+          "before": "15.5px",
+          "after": "15.5px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 2,
+          "tag": "a",
+          "before": "13.95px",
+          "after": "13.95px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 3,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 4,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 5,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 6,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 7,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 8,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 9,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 10,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 11,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 12,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 13,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 14,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 15,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 16,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 17,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 18,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 19,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 20,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 21,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 22,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 23,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 24,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 25,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 26,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 27,
+          "tag": "h1",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 28,
+          "tag": "span",
+          "before": "48px",
+          "after": "48px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 29,
+          "tag": "p",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 30,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 31,
+          "tag": "span",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 32,
+          "tag": "input",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 33,
+          "tag": "p",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 34,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 35,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 36,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 37,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 38,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 39,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 40,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 41,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 42,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 43,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 44,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 45,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 46,
+          "tag": "a",
+          "before": "16px",
+          "after": "16px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 47,
+          "tag": "h2",
+          "before": "18px",
+          "after": "18px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 48,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 49,
+          "tag": "h2",
+          "before": "30px",
+          "after": "30px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 50,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 51,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 52,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 53,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 54,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 55,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 56,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 57,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 58,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 59,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 60,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 61,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 62,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 63,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 64,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 65,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 66,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 67,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 68,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 69,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 70,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 71,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 72,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 73,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 74,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 75,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 76,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 77,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 78,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 79,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 80,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 81,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 82,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 83,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 84,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 85,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 86,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 87,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 88,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 89,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 90,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 91,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 92,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 93,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 94,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 95,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 96,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 97,
+          "tag": "span",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 98,
+          "tag": "span",
+          "before": "12px",
+          "after": "12px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        },
+        {
+          "index": 99,
+          "tag": "a",
+          "before": "14px",
+          "after": "14px",
+          "inlineRestored": false,
+          "colorChanged": false,
+          "backgroundChanged": false
+        }
+      ],
+      "textPreserved": true,
+      "valuesPreserved": true
+    },
+    {
+      "url": "https://nagish.co.il/",
+      "stage": "blocked",
+      "message": "Deployed widget unavailable"
+    }
+  ]
+}

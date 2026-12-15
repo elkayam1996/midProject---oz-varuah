@@ -1,0 +1,7 @@
+{
+  "name": "midproject-oz-varuah",
+  "private": true,
+  "dependencies": {
+    "acorn": "^8.15.0"
+  }
+}

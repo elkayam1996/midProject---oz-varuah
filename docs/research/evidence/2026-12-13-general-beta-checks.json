@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-13",
+  "scope": "General beta restriction reduction; actual installed panel and live model services.",
+  "interpretation": "Wikipedia heading effect and Undo passed. Geektime accepted after settled Undo. Combined Wikipedia effect and selected-scope Undo passed manual evidence audit; raw whole-page oracle labels retained because unrelated outside nodes detached.",
+  "cases": [
+    {
+      "case": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Accessibility",
+      "request": "Make just the Accessibility article heading exactly 1.75 times its current text size. Leave all other content unchanged.",
+      "source_sha256": "01982057ba5476032efc16d8de0543c034501000a13a82c7166ae9ba34371760",
+      "request_ms": 12328,
+      "total_ms": 19176,
+      "outcome": "effect_verified_and_undone",
+      "settledOutcome": null,
+      "harnessNote": null,
+      "raw_artifact": "/tmp/oz-general-real-sites/wikipedia-b4680756-9a6e-4a2d-9d95-8173e8519fe0.json",
+      "audits": [
+        {
+          "event": "preview_audit",
+          "expectedChanged": 1,
+          "outsideChanged": 0,
+          "expectedCount": 1,
+          "detached": 0,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "message": "Preview verified. The selected text is larger and fits.",
+          "font_difference_count": 1,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.75,
+            1.75
+          ]
+        },
+        {
+          "event": "applied_poll",
+          "expectedChanged": 1,
+          "outsideChanged": 0,
+          "expectedCount": 1,
+          "detached": 0,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "message": "Preview verified. The selected text is larger and fits.",
+          "undoReady": true,
+          "font_difference_count": 1,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.75,
+            1.75
+          ]
+        },
+        {
+          "event": "undo_audit",
+          "expectedChanged": 0,
+          "outsideChanged": 0,
+          "expectedCount": 1,
+          "detached": 0,
+          "stylesRestored": true,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "font_difference_count": 0,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": null
+        }
+      ]
+    },
+    {
+      "case": "geektime",
+      "url": "https://www.geektime.co.il/",
+      "request": "הגדל פי 1.5 את כל הטקסט בשלוש הכתבות הראשונות תחת הכותרת ״הכי חדש״, כולל הכותרות, התקצירים והפרטים שלהן. השאר את יתר העמוד ללא שינוי.",
+      "source_sha256": "512e664352f817716efda4f5c52b01a00090b49a41929bb9ade27b6c7d0f2cb2",
+      "request_ms": 14215,
+      "total_ms": 20380,
+      "outcome": "effect_not_completed",
+      "settledOutcome": "accepted_with_warnings_and_undone",
+      "harnessNote": "The immediate audit sampled a site CSS transition. settledOutcome is derived from the later recorded applied_poll and the 700ms Undo audit. Unrelated carousel/job-widget inline animations remained and are retained in raw evidence.",
+      "raw_artifact": "/tmp/oz-general-real-sites/geektime-35b28305-d9bf-4df9-bdb3-82523b3eb419.json",
+      "audits": [
+        {
+          "event": "preview_audit",
+          "expectedChanged": 16,
+          "outsideChanged": 0,
+          "expectedCount": 16,
+          "detached": 0,
+          "selectedStylesRestored": false,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": false,
+          "targetConnected": true,
+          "message": "Text change is active, but Chrome could not confirm the requested size. The layout may be affected. You can undo it.",
+          "font_difference_count": 16,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.2340000000000002,
+            1.5
+          ]
+        },
+        {
+          "event": "applied_poll",
+          "expectedChanged": 16,
+          "outsideChanged": 0,
+          "expectedCount": 16,
+          "detached": 0,
+          "selectedStylesRestored": false,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": false,
+          "targetConnected": true,
+          "message": "Text is 1.5×. It may overlap, be clipped, cover other content, or change the layout. You can undo it.",
+          "undoReady": true,
+          "font_difference_count": 16,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.5,
+            1.5
+          ]
+        },
+        {
+          "event": "undo_audit",
+          "expectedChanged": 0,
+          "outsideChanged": 0,
+          "expectedCount": 16,
+          "detached": 0,
+          "selectedStylesRestored": true,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": false,
+          "targetConnected": true,
+          "font_difference_count": 0,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": null
+        }
+      ]
+    },
+    {
+      "case": "wikipediaCombined",
+      "url": "https://en.wikipedia.org/wiki/Accessibility",
+      "request": "Make only the visible Contents navigation group 1.5 times its current text size and use black text on a white background throughout that group. Leave the article and other controls unchanged.",
+      "source_sha256": "7239250c6d75fac6ad475e4b16395a0a6153866d3c10d7b3f2f558167f76320e",
+      "request_ms": 18928,
+      "total_ms": 26280,
+      "outcome": "undo_failed",
+      "settledOutcome": null,
+      "harnessNote": "The raw undo_failed classification requires zero detached text owners anywhere in the page. Three outside owners had detached by the first preview audit: all 66 originally selected owners remained present and changed exactly. That detached count stayed 3 through Undo. Every measured font/color and every surviving original inline style returned to baseline; the original selected root remained connected. Direct generic execution status was queried via ozPreview, not ozTextScale.",
+      "raw_artifact": "/tmp/oz-general-real-sites/wikipediaCombined-3ace34a7-7ad5-46cd-9c32-98713f58d7d2.json",
+      "audits": [
+        {
+          "event": "preview_audit",
+          "expectedRenderedCount": 21,
+          "expectedRenderedChanged": 21,
+          "expectedChanged": 66,
+          "outsideChanged": 0,
+          "expectedCount": 66,
+          "detached": 3,
+          "selectedStylesRestored": false,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "message": "Preview is active.",
+          "font_difference_count": 66,
+          "color_difference_count": 66,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.5,
+            1.5000000000000002
+          ]
+        },
+        {
+          "event": "applied_poll",
+          "expectedRenderedCount": 21,
+          "expectedRenderedChanged": 21,
+          "expectedChanged": 66,
+          "outsideChanged": 0,
+          "expectedCount": 66,
+          "detached": 3,
+          "selectedStylesRestored": false,
+          "stylesRestored": false,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "message": "Preview is active.",
+          "undoReady": true,
+          "font_difference_count": 66,
+          "color_difference_count": 66,
+          "outside_color_difference_count": 0,
+          "factor_range": [
+            1.5,
+            1.5000000000000002
+          ]
+        },
+        {
+          "event": "undo_audit",
+          "expectedRenderedCount": 21,
+          "expectedRenderedChanged": 0,
+          "expectedChanged": 0,
+          "outsideChanged": 0,
+          "expectedCount": 66,
+          "detached": 3,
+          "selectedStylesRestored": true,
+          "stylesRestored": true,
+          "focusMatches": false,
+          "pageFocused": true,
+          "targetConnected": true,
+          "font_difference_count": 0,
+          "color_difference_count": 0,
+          "outside_color_difference_count": 0,
+          "factor_range": null
+        }
+      ]
+    }
+  ]
+}

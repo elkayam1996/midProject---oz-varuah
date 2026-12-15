@@ -1,0 +1,1523 @@
+{
+  "scenarioCount": 25,
+  "siteCount": 16,
+  "rawResultsPreserved": true,
+  "validationLimits": [
+    "Control checks retain original nodes, attributes, field value/state and pointer usability; links were not navigated and forms were not submitted.",
+    "Round1 computed-font-only metrics cannot numerically verify CSS zoom magnification. Round2 records same original-character Range dimensions separately.",
+    "Raw description stale wording may represent relationship/target resolution unavailable, not actual DOM replacement.",
+    "Ynet rollback identifies a global control semantic change but receipt contains no identity for the changed control.",
+    "The final Wikipedia combined raw classifier preferred glyph width over exact computed font size. Six small spans showed a glyph rounding discrepancy. Computed colors after Undo also differed on six spans despite exact inline-style restoration; this remains restoration uncertainty."
+  ],
+  "rows": [
+    {
+      "case": "wai",
+      "url": "https://www.w3.org/WAI/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "focus_completed",
+          "requestIds": [
+            "0f300d93-aef0-4e3f-aae2-2fb711cbea15"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [
+            "nav:nth-of-type(2) > ul > li:nth-of-type(4) > a"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "action"
+            }
+          ],
+          "panelStatus": "I found a matching control.",
+          "panelHeading": "Page control",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-wai.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 4768,
+          "totalMs": 10038
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "focus_completed",
+      "screenshots": []
+    },
+    {
+      "case": "osm",
+      "url": "https://www.openstreetmap.org/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "focus_completed",
+          "requestIds": [
+            "3f76a426-2b7c-4a0e-b3b1-bcf2faaecc48"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [
+            "#sidebar > div:nth-of-type(1) > form:nth-of-type(1) > div > div > input"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "action"
+            }
+          ],
+          "panelStatus": "I found a matching control.",
+          "panelHeading": "Page control",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-osm.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 5591,
+          "totalMs": 11220
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "focus_completed",
+      "screenshots": []
+    },
+    {
+      "case": "mta",
+      "url": "https://www.mta.info/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "focus_completed",
+          "requestIds": [
+            "986eaa0a-49dd-48ec-a64a-a90076aa7c67"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [
+            "#p321621 > a"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "action"
+            }
+          ],
+          "panelStatus": "I found a matching control.",
+          "panelHeading": "Page control",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-mta.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 2991,
+          "totalMs": 9381
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "focus_completed",
+      "screenshots": []
+    },
+    {
+      "case": "ikea",
+      "url": "https://www.ikea.com/us/en/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "focus_completed",
+          "requestIds": [
+            "ca5672cd-9f5f-46a0-8aac-f5bdc797c7b0"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [
+            "#ikea-search-input"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "action"
+            }
+          ],
+          "panelStatus": "I found a matching control.",
+          "panelHeading": "Page control",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-ikea.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 4559,
+          "totalMs": 19274
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "focus_completed",
+      "screenshots": []
+    },
+    {
+      "case": "govuk",
+      "url": "https://www.gov.uk/search/all?keywords=passport",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "focus_completed",
+          "requestIds": [
+            "a23c2b2b-d5fd-4580-965c-669af184e94f"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [
+            "#search-main-e1c872e6"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "action"
+            }
+          ],
+          "panelStatus": "I found a matching control.",
+          "panelHeading": "Page control",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-govuk.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 2896,
+          "totalMs": 9433
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "focus_completed",
+      "screenshots": []
+    },
+    {
+      "case": "guardianWide",
+      "url": "https://www.theguardian.com/international",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_verified_and_undone",
+          "requestIds": [
+            "dba49cbb-83a1-4632-a140-c4b25ba9a323"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#container-news > ul:nth-of-type(1) > li > div > div > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > span > div > div"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 0
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-guardianWide.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 9569,
+          "totalMs": 18777
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "effect_verified_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-guardianWide-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-guardianWide-panel.png"
+      ]
+    },
+    {
+      "case": "moma",
+      "url": "https://www.moma.org/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "accepted_with_warnings_and_undone",
+          "requestIds": [
+            "212bf584-f068-4e21-a3f2-3a028269a794"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 1
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-moma.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 7696,
+          "totalMs": 27853
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-moma-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-moma-panel.png"
+      ]
+    },
+    {
+      "case": "mdn",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/display",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_verified_and_undone",
+          "requestIds": [
+            "14665cb8-e2f7-4a05-ab0e-e3f1be8b3b5f"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 2,
+            "changedComputedFonts": 2,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 0
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-mdn.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 8539,
+          "totalMs": 16930
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "effect_verified_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-mdn-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-mdn-panel.png"
+      ]
+    },
+    {
+      "case": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Accessibility",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_verified_and_undone",
+          "requestIds": [
+            "f9a0880d-dde5-43bb-8f3c-06fd7853db90"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#firstHeading"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 0
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-wikipedia.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 8591,
+          "totalMs": 16837
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "effect_verified_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-wikipedia-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-wikipedia-panel.png"
+      ]
+    },
+    {
+      "case": "chart",
+      "url": "https://ourworldindata.org/grapher/life-expectancy",
+      "type": "description",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "not_completed",
+          "requestIds": [
+            "5776813b-65fc-4fc6-b56a-d7bfd4452d12"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "complete",
+              "kind": "description"
+            }
+          ],
+          "panelStatus": "Bring this page into view, then send again. Chrome cannot reliably capture a hidden or fully covered window.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-chart.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 5678,
+          "totalMs": 10791
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "stale_request_rejected",
+          "requestIds": [
+            "cec05678-32c5-495b-844b-d6d2200d7763"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "context_unavailable",
+              "kind": "adaptation",
+              "missing": [
+                "The requested relationship could not be verified on this screen. Ask about one visible section or control."
+              ]
+            }
+          ],
+          "panelStatus": "The page details changed while I was checking them.",
+          "panelHeading": "Page details changed",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-chart.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 6309,
+          "totalMs": 11458
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "capture_unavailable_after_description",
+        "basis": "Provider produced grounded description, but panel discarded it after screenshot visibility failure. End-to-end user task did not complete."
+      },
+      "latestObservedOutcome": "description_relationship_unavailable",
+      "latestAuditNote": "The controlled retry returned context_unavailable for a requested relationship. The first-pass description was discarded after a capture visibility failure.",
+      "screenshots": []
+    },
+    {
+      "case": "guardianNarrow",
+      "url": "https://www.theguardian.com/international",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "clarification",
+          "requestIds": [
+            "3bbf84cd-7b4e-45bf-ab73-9f735d62a8c6"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "needs_clarification"
+            }
+          ],
+          "panelStatus": "Answer the question and select Send answer.",
+          "panelHeading": "The Agent needs clarification",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-guardianNarrow.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 3398,
+          "totalMs": 12558
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "clarification",
+      "screenshots": []
+    },
+    {
+      "case": "osmNarrow",
+      "url": "https://www.openstreetmap.org/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "clarification",
+          "requestIds": [
+            "518f0508-c7fb-42ad-83be-ce3f0974a2ce"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "need_context"
+            },
+            {
+              "status": "needs_clarification"
+            }
+          ],
+          "panelStatus": "Answer the question and select Send answer.",
+          "panelHeading": "The Agent needs clarification",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-osmNarrow.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 20700,
+          "totalMs": 25867
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "clarification",
+      "screenshots": []
+    },
+    {
+      "case": "momaCovered",
+      "url": "https://www.moma.org/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "accepted_with_warnings_and_undone",
+          "requestIds": [
+            "f4b877ef-2190-4b16-b6cc-26a312165116"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 1
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-momaCovered.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 6651,
+          "totalMs": 20311
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-momaCovered-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-momaCovered-panel.png"
+      ]
+    },
+    {
+      "case": "momaDelayed",
+      "url": "https://www.moma.org/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "accepted_with_warnings_and_undone",
+          "requestIds": [
+            "312a35c5-91ab-4e9e-a376-5ef6b07c36e2"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 1
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-momaDelayed.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 7071,
+          "totalMs": 16381
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-momaDelayed-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-momaDelayed-panel.png"
+      ]
+    },
+    {
+      "case": "ynet",
+      "url": "https://www.ynet.co.il/home/0,7340,L-8,00.html",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "not_completed",
+          "requestIds": [],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "error": "DEPENDENCY_UNAVAILABLE"
+            }
+          ],
+          "panelStatus": "The service could not connect to Bedrock for the agent call. Check the AWS Region and network connection, then retry.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-ynet.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 4312,
+          "totalMs": 11616
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "3a915928-7fe5-445e-b473-5cbce88d1b70"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 0,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "controlsRetained": true,
+            "controlCount": 0,
+            "renderedLinkCount": 0,
+            "underlinedLinkCount": 0,
+            "blackWhiteOwners": 1,
+            "lineHeight1_6Owners": 0,
+            "visualFactorAudit": {
+              "requestedFactor": 1.5,
+              "owners": 1,
+              "glyphMeasured": 1,
+              "glyphExact": 0,
+              "fontExact": 0,
+              "unverified": 0
+            }
+          },
+          "runtimeError": "A page control changed its meaning or behavior.",
+          "runtimeCode": "PROTECTED_CONTENT_CHANGED",
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-ynet.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 11831,
+          "totalMs": 26960
+        },
+        {
+          "round": "beta-regression3-final",
+          "rawOutcome": "accepted_with_warnings_and_undone",
+          "requestIds": [
+            "515c433c-5c18-40f2-b624-a8b253d658c5"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 1,
+            "changedComputedFonts": 1,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "controlsRetained": true,
+            "controlCount": 0,
+            "blackWhiteOwners": 1,
+            "visualFactorAudit": {
+              "requestedFactor": 1.5,
+              "owners": 1,
+              "glyphMeasured": 1,
+              "glyphExact": 1,
+              "fontExact": 1,
+              "unverified": 0
+            },
+            "selectedComputedColorDifferencesAfterUndo": 0
+          },
+          "artifact": "/tmp/oz-beta-regression/beta-regression3-final-ynet.json",
+          "sourceSha256": "8481e221b7d1b035d5b8df26189a470bccfdb5d3fb8bf4236bbd57ca2dcd1176",
+          "requestMs": 13195,
+          "totalMs": 24283
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "latestAuditNote": "The final original h1 measured 38 to 57 px and exact glyph ratio 1.5. The clipping warning was accepted, no outside font sizes changed, and selected Undo was exact. The prior global-control rollback is preserved.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-ynet-page.png",
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-ynet-panel.png",
+        "/tmp/oz-beta-regression/beta-regression3-final-ynet-page.png",
+        "/tmp/oz-beta-regression/beta-regression3-final-ynet-panel.png"
+      ]
+    },
+    {
+      "case": "openlibrary",
+      "url": "https://openlibrary.org/",
+      "type": "focus",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "clarification",
+          "requestIds": [
+            "bc747719-934f-4603-9c95-008f27ed069d"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "needs_clarification"
+            }
+          ],
+          "panelStatus": "Answer the question and select Send answer.",
+          "panelHeading": "The Agent needs clarification",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-openlibrary.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 3928,
+          "totalMs": 9156
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "clarification",
+      "screenshots": []
+    },
+    {
+      "case": "desmos",
+      "url": "https://www.desmos.com/calculator",
+      "type": "unsupported",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "clarification",
+          "requestIds": [
+            "d9e77e98-335c-482b-8f6a-3a974ace1167"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "needs_clarification"
+            }
+          ],
+          "panelStatus": "Answer the question and select Send answer.",
+          "panelHeading": "The Agent needs clarification",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-desmos.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 3510,
+          "totalMs": 7613
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "clarification",
+      "screenshots": []
+    },
+    {
+      "case": "ap",
+      "url": "https://apnews.com/",
+      "type": "description",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "not_completed",
+          "requestIds": [],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "error": "INTERNAL_ERROR"
+            }
+          ],
+          "panelStatus": "The service encountered an unexpected error. Try again later.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-ap.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 5247,
+          "totalMs": 15249
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "not_completed",
+          "requestIds": [
+            "3824d396-839d-45d5-8cb4-e8a9a863e9ad"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "complete",
+              "kind": "description"
+            }
+          ],
+          "panelStatus": "Bring this page into view, then send again. Chrome cannot reliably capture a hidden or fully covered window.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-ap.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 10913,
+          "totalMs": 21928
+        },
+        {
+          "round": "beta-regression3-final",
+          "rawOutcome": "stale_request_rejected",
+          "requestIds": [
+            "3820e00a-a0b5-447a-811e-c127661157b4"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "complete",
+              "kind": "description"
+            }
+          ],
+          "panelStatus": "The visible page changed before its description was ready. Send the request again.",
+          "panelHeading": "",
+          "metrics": {},
+          "artifact": "/tmp/oz-beta-regression/beta-regression3-final-ap.json",
+          "sourceSha256": "8481e221b7d1b035d5b8df26189a470bccfdb5d3fb8bf4236bbd57ca2dcd1176",
+          "requestMs": 8539,
+          "totalMs": 17479
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "description_not_completed",
+      "latestAuditNote": "The final provider description completed, but the panel rejected it because described page details changed. Earlier backend 500 and hidden-window failures remain preserved.",
+      "screenshots": []
+    },
+    {
+      "case": "walla",
+      "url": "https://www.walla.co.il/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "not_completed",
+          "requestIds": [],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "error": "DEPENDENCY_UNAVAILABLE"
+            }
+          ],
+          "panelStatus": "The service could not connect to Bedrock for the agent call. Check the AWS Region and network connection, then retry.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-walla.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 3688,
+          "totalMs": 6288
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "accepted_with_warnings_and_undone",
+          "requestIds": [
+            "f658afa7-ce94-43ef-834f-226d865bc47e"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "article > div:nth-of-type(1) > div > a"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 6,
+            "changedComputedFonts": 6,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "controlsRetained": true,
+            "controlCount": 6,
+            "renderedLinkCount": 2,
+            "underlinedLinkCount": 0,
+            "blackWhiteOwners": 0,
+            "lineHeight1_6Owners": 0,
+            "visualFactorAudit": {
+              "requestedFactor": 1.5,
+              "owners": 6,
+              "glyphMeasured": 6,
+              "glyphExact": 6,
+              "fontExact": 6,
+              "unverified": 0
+            }
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-walla.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 12859,
+          "totalMs": 19426
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "latestAuditNote": "The controlled retry used an independently identified current lead article. All six text owners measured 1.5 by font size and glyph geometry, within the correct scope, with exact selected Undo. The optional reading-text comparison differed; reading-view completeness is not inferred.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-walla-page.png",
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-walla-panel.png"
+      ]
+    },
+    {
+      "case": "geektime",
+      "url": "https://www.geektime.co.il/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "a265c362-72b5-4131-aab0-dfd35dc06180"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#news_posts > article:nth-of-type(1)",
+            "#news_posts > article:nth-of-type(2)",
+            "#news_posts > article:nth-of-type(3)"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Browser checks finished.",
+          "panelHeading": "Text adaptation ready to preview",
+          "metrics": {
+            "requestedRenderedOwners": 16,
+            "changedComputedFonts": 16,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 0
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-geektime.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 13591,
+          "totalMs": 20845
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "accepted_with_warnings_and_undone",
+        "basis": "Original three independently selected cards; all16 rendered text owners measured exactly1.5x; zero outside font changes; original selected nodes and styles restored. Fresh runtime version matched request and retained accepted_with_warnings. Raw classifier incorrectly treated panel data-error (also used for accepted warnings at panel.js492) as lost effect.",
+        "remainingUncertainty": "One unrelated outside animation style retained separately; no target or selected Undo failure."
+      },
+      "latestObservedOutcome": "accepted_with_warnings_and_undone",
+      "latestAuditNote": "All 16 original text owners measured exactly 1.5 by computed font size, within the correct three cards, with exact selected Undo. The raw false negative used the panel data-error flag, which also marks accepted warnings.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-geektime-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-geektime-panel.png"
+      ]
+    },
+    {
+      "case": "wikipediaCombined",
+      "url": "https://en.wikipedia.org/wiki/Accessibility",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "e9388d1c-4afd-4f86-964e-20976c91cfd9"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#mw-panel-toc"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Agent response ready.",
+          "panelHeading": "Validated adaptation received",
+          "metrics": {
+            "requestedRenderedOwners": 21,
+            "changedComputedFonts": 0,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "blackWhiteOwners": 21
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-wikipediaCombined.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 21788,
+          "totalMs": 29844
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "not_completed",
+          "requestIds": [
+            "e95cee60-2ff5-4182-813f-9fda2714e261"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            }
+          ],
+          "panelStatus": "Bring this page into view, then send again. Chrome cannot reliably capture a hidden or fully covered window.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-wikipediaCombined.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 5374,
+          "totalMs": 9946
+        },
+        {
+          "round": "beta-regression3-final",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "b44bcc25-3bd2-455a-b4f7-aa8adb6c1546"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#mw-panel-toc"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Agent response ready.",
+          "panelHeading": "Validated adaptation received",
+          "metrics": {
+            "requestedRenderedOwners": 21,
+            "changedComputedFonts": 21,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": false,
+            "controlsRetained": true,
+            "controlCount": 37,
+            "blackWhiteOwners": 21,
+            "visualFactorAudit": {
+              "requestedFactor": 1.5,
+              "owners": 21,
+              "glyphMeasured": 21,
+              "glyphExact": 15,
+              "fontExact": 21,
+              "unverified": 0
+            },
+            "selectedComputedColorDifferencesAfterUndo": 6
+          },
+          "artifact": "/tmp/oz-beta-regression/beta-regression3-final-wikipediaCombined.json",
+          "sourceSha256": "8481e221b7d1b035d5b8df26189a470bccfdb5d3fb8bf4236bbd57ca2dcd1176",
+          "requestMs": 18955,
+          "totalMs": 27287
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "visual_zoom_and_contrast_active_and_undone",
+        "basis": "Original Contents group received journaled zoom1.5, all21 rendered owners independently black foreground/effective white background; no outside style/font changes; exact selected Undo. Screenshot visibly confirms enlarged Contents.",
+        "remainingUncertainty": "Harness measured computed font-size, which remains unchanged under CSS zoom. No independent pre/post per-owner effective zoom or glyph bounds captured, so exact1.5 visual magnification is not numerically verified; preserve raw not-completed result."
+      },
+      "latestObservedOutcome": "requested_effect_verified_computed_color_restoration_uncertain",
+      "latestAuditNote": "All 21 initially rendered owners had computed font sizes exactly 1.5 times baseline and black text on effective white. All 66 text owners changed; 197 style edits stayed inside the group. Six small spans had glyph height ratio 1.499 but width ratio 1.56; the raw classifier preferred glyph width over exact computed font size. Undo restored original font sizes, all original inline styles and original nodes, but six selected computed colors remained black instead of baseline gray after 700 ms. Full restoration remains unverified.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-wikipediaCombined-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-wikipediaCombined-panel.png",
+        "/tmp/oz-beta-regression/beta-regression3-final-wikipediaCombined-page.png",
+        "/tmp/oz-beta-regression/beta-regression3-final-wikipediaCombined-panel.png"
+      ]
+    },
+    {
+      "case": "mdnBroad",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/display",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "not_completed",
+          "requestIds": [
+            "70f321d3-fe6a-4715-9e1c-70582dce1049"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            }
+          ],
+          "panelStatus": "Bring this page into view, then send again. Chrome cannot reliably capture a hidden or fully covered window.",
+          "panelHeading": "",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-mdnBroad.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 5053,
+          "totalMs": 9694
+        },
+        {
+          "round": "beta-regression2-service-retry",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "65237cf3-c7fe-445c-ba87-78c888d5429b"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "h1",
+            "div:nth-of-type(1) > section",
+            "div:nth-of-type(2) > section:nth-of-type(1)"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Agent response ready.",
+          "panelHeading": "Validated adaptation received",
+          "metrics": {
+            "requestedRenderedOwners": 512,
+            "changedComputedFonts": 16,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "controlsRetained": true,
+            "controlCount": 238,
+            "renderedLinkCount": 238,
+            "underlinedLinkCount": 168,
+            "blackWhiteOwners": 0,
+            "lineHeight1_6Owners": 16,
+            "visualFactorAudit": {
+              "requestedFactor": 1.25,
+              "owners": 512,
+              "glyphMeasured": 512,
+              "glyphExact": 13,
+              "fontExact": 16,
+              "unverified": 0
+            }
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression2-service-retry-mdnBroad.json",
+          "sourceSha256": "77545aa913e31ea326f7661b2333ceeed7e2706085655fd5bd53705b6692baae",
+          "requestMs": 24848,
+          "totalMs": 33593
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "capture_unavailable_before_programmer",
+        "basis": "Panel reported Chrome hidden/covered capture unavailable after initialscreen-target proposal. No preview/apply.",
+        "remainingUncertainty": "Independent main root uses display:contents and has no ownbox; runner subsequently supports descendantbounds for this valid root. No pass inferred."
+      },
+      "latestObservedOutcome": "partial_effect_and_undone",
+      "latestAuditNote": "The controlled retry selected the heading, introduction, and Try it section only. Computed fonts changed for 16/512 rendered owners; 13/512 glyph ratios matched. All 238 original control states were retained and Undo was exact. The entire article request was not completed.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-mdnBroad-page.png",
+        "/tmp/oz-beta-regression/beta-regression2-service-retry-mdnBroad-panel.png"
+      ]
+    },
+    {
+      "case": "govukBroad",
+      "url": "https://www.gov.uk/search/all?keywords=passport",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_verified_and_undone",
+          "requestIds": [
+            "12677bd7-7546-484a-949d-d80c7d606f91"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#content"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Agent response ready.",
+          "panelHeading": "Validated adaptation received",
+          "metrics": {
+            "requestedRenderedOwners": 47,
+            "changedComputedFonts": 47,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "controlsRetained": true,
+            "controlCount": 40,
+            "renderedLinkCount": 19,
+            "underlinedLinkCount": 19,
+            "blackWhiteOwners": 1,
+            "lineHeight1_6Owners": 0
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-govukBroad.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 18305,
+          "totalMs": 26827
+        }
+      ],
+      "firstPassAudit": null,
+      "latestObservedOutcome": "effect_verified_and_undone",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-govukBroad-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-govukBroad-panel.png"
+      ]
+    },
+    {
+      "case": "geektimeBroad",
+      "url": "https://www.geektime.co.il/",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "effect_not_completed",
+          "requestIds": [
+            "16772ac1-9473-42f4-99dd-abe99c43df22"
+          ],
+          "scopeVerified": true,
+          "selectedSelectors": [
+            "#news_posts > article:nth-of-type(1)",
+            "#news_posts > article:nth-of-type(2)",
+            "#news_posts > article:nth-of-type(3)"
+          ],
+          "protocol": [
+            {
+              "status": "need_screen_targets"
+            },
+            {
+              "status": "complete",
+              "kind": "adaptation"
+            }
+          ],
+          "panelStatus": "Agent response ready.",
+          "panelHeading": "Validated adaptation received",
+          "metrics": {
+            "requestedRenderedOwners": 16,
+            "changedComputedFonts": 0,
+            "outsideComputedFontChanges": 0,
+            "selectedNodesDetached": 0,
+            "selectedStylesRestored": true,
+            "undo": true,
+            "controlsRetained": true,
+            "controlCount": 21,
+            "renderedLinkCount": 12,
+            "underlinedLinkCount": 0,
+            "blackWhiteOwners": 11,
+            "lineHeight1_6Owners": 7
+          },
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-geektimeBroad.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 23602,
+          "totalMs": 30537
+        },
+        {
+          "round": "beta-regression3-final",
+          "rawOutcome": "not_completed",
+          "requestIds": [],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "error": "DEPENDENCY_UNAVAILABLE"
+            }
+          ],
+          "panelStatus": "The service could not connect to Bedrock for the agent call. Check the AWS Region and network connection, then retry.",
+          "panelHeading": "",
+          "metrics": {},
+          "artifact": "/tmp/oz-beta-regression/beta-regression3-final-geektimeBroad.json",
+          "sourceSha256": "8481e221b7d1b035d5b8df26189a470bccfdb5d3fb8bf4236bbd57ca2dcd1176",
+          "requestMs": 7025,
+          "totalMs": 12972
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "partial_effect_and_undone",
+        "basis": "Three original cards received zoom1.25. Black/effective-white11of16 owners and line-height1.6 only7of16: requested combined effect incomplete. All21 original link/control states retained, all12 rendered links retained pointer usability. Selected styles exactly restored; unrelated outside animation remains separate.",
+        "remainingUncertainty": "Numerical effective zoom not sampled; unchanged computed-font size is not alone evidence that visual enlargement failed."
+      },
+      "latestObservedOutcome": "latest_provider_unavailable_prior_partial_effect",
+      "latestAuditNote": "The final retry could not connect to the provider. The original apply produced black text on effective white for 11/16 owners and line-height 1.6 for 7/16. Selected Undo and all 21 control states were retained. No completion inferred.",
+      "screenshots": [
+        "/tmp/oz-beta-regression/beta-regression1-geektimeBroad-page.png",
+        "/tmp/oz-beta-regression/beta-regression1-geektimeBroad-panel.png"
+      ]
+    },
+    {
+      "case": "wikipediaBroad",
+      "url": "https://en.wikipedia.org/wiki/Accessibility",
+      "type": "text",
+      "rounds": [
+        {
+          "round": "beta-regression1",
+          "rawOutcome": "stale_request_rejected",
+          "requestIds": [
+            "70970512-d8dc-41fa-971a-53e8e0bd72fa"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "context_unavailable",
+              "kind": "adaptation",
+              "missing": [
+                "The response did not identify a supported target in the observed screen. Refresh or clarify the visible target."
+              ]
+            }
+          ],
+          "panelStatus": "The page details changed while I was checking them.",
+          "panelHeading": "Page details changed",
+          "metrics": {},
+          "runtimeError": null,
+          "runtimeCode": null,
+          "artifact": "/tmp/oz-beta-regression/beta-regression1-wikipediaBroad.json",
+          "sourceSha256": "047966584a801c377bdf4df0d9796ac5dc1b055ed7ea43c92bfecdc7eba35e05",
+          "requestMs": 5710,
+          "totalMs": 10411
+        },
+        {
+          "round": "beta-regression3-final",
+          "rawOutcome": "stale_request_rejected",
+          "requestIds": [
+            "55c5d128-c0ad-407d-bf4b-12cdac0b47c0"
+          ],
+          "scopeVerified": null,
+          "selectedSelectors": [],
+          "protocol": [
+            {
+              "status": "context_unavailable",
+              "kind": "adaptation",
+              "missing": [
+                "The response did not identify a supported target in the observed screen. Refresh or clarify the visible target."
+              ]
+            }
+          ],
+          "panelStatus": "The page details changed while I was checking them.",
+          "panelHeading": "Page details changed",
+          "metrics": {},
+          "artifact": "/tmp/oz-beta-regression/beta-regression3-final-wikipediaBroad.json",
+          "sourceSha256": "8481e221b7d1b035d5b8df26189a470bccfdb5d3fb8bf4236bbd57ca2dcd1176",
+          "requestMs": 6115,
+          "totalMs": 11601
+        }
+      ],
+      "firstPassAudit": {
+        "observedOutcome": "target_resolution_unavailable",
+        "basis": "Protocol context_unavailable: response did not identify a supported target in observed screen. No preview/apply; raw stale_request_rejected is panel wording, not proof that selected original roots changed."
+      },
+      "latestObservedOutcome": "target_resolution_unavailable",
+      "latestAuditNote": "Both attempts failed to identify supported observed targets for the requested three-region scope. Neither reached Preview.",
+      "screenshots": []
+    }
+  ],
+  "attemptCount": 36,
+  "completedScenarioCount": 15,
+  "latestRecordedCategories": {
+    "completed": 15,
+    "clarification": 4,
+    "partial_or_uncertain": 2,
+    "not_completed": 4
+  },
+  "localVerification": {
+    "pythonUnitPassed": 182,
+    "httpPassed": 26,
+    "nodePassed": 131,
+    "nodeEnvironmentGatedSkipped": 1,
+    "nativeTextAndReliabilityPassed": 10,
+    "nativeGenericAndGroupPassed": 4,
+    "nativeLayoutSemanticPassed": 1
+  },
+  "captureApi": "chrome.tabs.captureVisibleTab; beyond-viewport capture deferred",
+  "firstPassRequestLatencyMs": {
+    "median": 5678,
+    "min": 2896,
+    "max": 23602,
+    "meaning": "Send to terminal panel response, excluding site load and user Preview/Undo; includes incomplete requests"
+  }
+}

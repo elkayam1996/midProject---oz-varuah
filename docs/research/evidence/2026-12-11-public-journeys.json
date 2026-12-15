@@ -1,0 +1,2282 @@
+{
+  "note": "Development batches; mixed revisions, not a statistical success rate. Descriptions are not automatically counted as success. Public page prose omitted.",
+  "trials": [
+    {
+      "batch": "round1",
+      "case": "mta2",
+      "turn_ms": [
+        2384
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 503,
+          "elapsedMs": 2210,
+          "focusBound": false,
+          "errorCode": "DEPENDENCY_UNAVAILABLE"
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": false,
+          "pageFocused": false,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1080,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 759,
+      "terminal_heading": "",
+      "terminal_message": "Bedrock rejected the configured agent request. Check the API key, AWS Region, model access and model support for Structured Outputs.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 6
+    },
+    {
+      "batch": "round1",
+      "case": "osmField1",
+      "turn_ms": [
+        834
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 503,
+          "elapsedMs": 673,
+          "focusBound": false,
+          "errorCode": "DEPENDENCY_UNAVAILABLE"
+        },
+        {
+          "method": "DELETE",
+          "route": "start",
+          "http": 410,
+          "elapsedMs": 54,
+          "focusBound": false,
+          "errorCode": "INSPECTION_EXPIRED"
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": false,
+          "pageFocused": true,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "",
+      "terminal_message": "Bedrock rejected the configured agent request. Check the API key, AWS Region, model access and model support for Structured Outputs.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 3
+    },
+    {
+      "batch": "round1",
+      "case": "osmField2",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "focus",
+      "window_width": 1030,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "Chrome did not expose the now-loaded active tab.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 3
+    },
+    {
+      "batch": "round1",
+      "case": "guardian1",
+      "turn_ms": [
+        1037
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 503,
+          "elapsedMs": 867,
+          "focusBound": false,
+          "errorCode": "DEPENDENCY_UNAVAILABLE"
+        }
+      ],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 683,
+      "terminal_heading": "",
+      "terminal_message": "Bedrock rejected the configured agent request. Check the API key, AWS Region, model access and model support for Structured Outputs.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 3
+    },
+    {
+      "batch": "round2",
+      "case": "mta2",
+      "turn_ms": [
+        8271
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 8042,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [],
+      "kind": "focus",
+      "window_width": 1080,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 978,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "block_detail": "Browser did not finish verifying the named control.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 23
+    },
+    {
+      "batch": "round2",
+      "case": "osmField1",
+      "turn_ms": [
+        2077
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1867,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 1123,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "block_detail": "Browser did not finish verifying the named control.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 16
+    },
+    {
+      "batch": "round2",
+      "case": "osmField2",
+      "turn_ms": [
+        2790
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 2599,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": true,
+          "pageFocused": false,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1030,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 934,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 4
+    },
+    {
+      "batch": "round2",
+      "case": "guardian1",
+      "turn_ms": [
+        37101
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 8405,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5663,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 8277,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2223,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "lookup_relationships"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 4418,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 422,
+          "elapsedMs": 7830,
+          "focusBound": false,
+          "errorCode": "ATTEMPT_LIMIT"
+        }
+      ],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 683,
+      "terminal_heading": "",
+      "terminal_message": "The Agent could not produce a checked adaptation after three attempts. The verified selector span.dcr-qda0hp > div.dcr-1iga2bk > div matches 14 elements across News, In focus, More features, The long read, Opinion, Cartoon, Sport, More top stories and In pictures.... Send the request again to try a new adaptation.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 39
+    },
+    {
+      "batch": "round2",
+      "case": "ynet1",
+      "turn_ms": [
+        432,
+        17206
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "needs_clarification",
+          "focusBound": false
+        },
+        {
+          "method": "POST",
+          "route": "answer",
+          "http": 200,
+          "elapsedMs": 5500,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 10,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 4733,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles",
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6574,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 2
+        },
+        {
+          "stage": "preview evidence",
+          "status": "The larger text is clipped or its lines overlap. Preview was undone. Read the selected text in the panel or ask to enlarge a smaller area.",
+          "hasReadingOption": true,
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "changes": []
+        },
+        {
+          "stage": "reading after rollback",
+          "unchanged": true,
+          "headingFocused": true,
+          "matchesPage": true
+        }
+      ],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.ynet.co.il/home/0,7340,L-8,00.html",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 683,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass with reading fallback",
+      "elapsed_seconds": 21
+    },
+    {
+      "batch": "round2",
+      "case": "moma1",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.moma.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "The native panel did not enable Send on this loaded page.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 13
+    },
+    {
+      "batch": "round2",
+      "case": "ikea1",
+      "turn_ms": [
+        2364
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1937,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 8,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "typing on page",
+          "active": "ikea-search-input",
+          "pageFocused": true,
+          "typed": true
+        },
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.ikea.com/us/en/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 859,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 5
+    },
+    {
+      "batch": "round2",
+      "case": "ikeaZip",
+      "turn_ms": [
+        3802
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 3413,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.ikea.com/us/en/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 915,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 6
+    },
+    {
+      "batch": "round2",
+      "case": "nyc",
+      "turn_ms": [
+        7104
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 7005,
+          "status": "complete",
+          "kind": "description",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.nyc.gov/main",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page description",
+      "terminal_message": "Agent response ready.",
+      "runner_verdict": "description returned; grounding review pending",
+      "elapsed_seconds": 12
+    },
+    {
+      "batch": "round2",
+      "case": "ap",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://apnews.com/",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "The native panel did not enable Send on this loaded page.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 17
+    },
+    {
+      "batch": "round3",
+      "case": "mta2",
+      "turn_ms": [
+        3926
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 3738,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1080,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 749,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 9
+    },
+    {
+      "batch": "round3",
+      "case": "mta1",
+      "turn_ms": [
+        8890,
+        5728
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 4729,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "find_by_role"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 3973,
+          "status": "needs_clarification",
+          "focusBound": false
+        },
+        {
+          "method": "POST",
+          "route": "answer",
+          "http": 200,
+          "elapsedMs": 5596,
+          "status": "context_unavailable",
+          "kind": "action",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": false,
+          "pageFocused": false,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page details unavailable",
+      "terminal_message": "I couldn’t gather enough information to finish the request.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 20
+    },
+    {
+      "batch": "round3",
+      "case": "osmField1",
+      "turn_ms": [
+        2082
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1878,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "typing on page",
+          "active": "query",
+          "pageFocused": true,
+          "typed": true
+        },
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 14
+    },
+    {
+      "batch": "round3",
+      "case": "osmDirections",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "focus",
+      "window_width": 1100,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "Chrome did not expose the now-loaded active tab.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 2
+    },
+    {
+      "batch": "round3",
+      "case": "moma1",
+      "turn_ms": [
+        8565
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 3080,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5134,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 1
+        },
+        {
+          "stage": "preview evidence",
+          "status": "Preview verified. The selected text is larger and fits.",
+          "hasReadingOption": true,
+          "count": 1,
+          "expected": 1,
+          "outside": 0,
+          "detached": 0,
+          "changes": [
+            {
+              "before": 32,
+              "after": 48,
+              "expected": true
+            }
+          ]
+        },
+        {
+          "stage": "undo evidence",
+          "status": "Preview undone.",
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "preserved": true,
+          "readingWasCorrect": true,
+          "changes": []
+        }
+      ],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.moma.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 683,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 12
+    },
+    {
+      "batch": "round3",
+      "case": "moma2",
+      "turn_ms": [
+        8360
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 5295,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2805,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 1
+        },
+        {
+          "stage": "preview evidence",
+          "status": "Preview verified. The selected text is larger and fits.",
+          "hasReadingOption": true,
+          "count": 1,
+          "expected": 1,
+          "outside": 0,
+          "detached": 0,
+          "changes": [
+            {
+              "before": 32,
+              "after": 48,
+              "expected": true
+            }
+          ]
+        },
+        {
+          "stage": "undo evidence",
+          "status": "Preview undone.",
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "preserved": true,
+          "readingWasCorrect": true,
+          "changes": []
+        }
+      ],
+      "kind": "text",
+      "window_width": 1040,
+      "url": "https://www.moma.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 523,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 13
+    },
+    {
+      "batch": "round3",
+      "case": "guardian2",
+      "turn_ms": [
+        17482,
+        54997
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 9517,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html",
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7649,
+          "status": "needs_clarification",
+          "focusBound": false
+        },
+        {
+          "method": "POST",
+          "route": "answer",
+          "http": 200,
+          "elapsedMs": 7422,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5351,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 3772,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 9333,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target",
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1692,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1894,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2212,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 8609,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1856,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1949,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2615,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target",
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1936,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 4129,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 422,
+          "elapsedMs": 1882,
+          "focusBound": false,
+          "errorCode": "ATTEMPT_LIMIT"
+        },
+        {
+          "method": "DELETE",
+          "route": "start",
+          "http": 410,
+          "elapsedMs": 54,
+          "focusBound": false,
+          "errorCode": "INSPECTION_EXPIRED"
+        }
+      ],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1040,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 523,
+      "terminal_heading": "The Agent needs clarification",
+      "terminal_message": "The Agent could not produce a checked adaptation after three attempts. The programmer requested evidence that was already supplied. Use the supplied evidence and return a code proposal. Send the request again to try a new adaptation.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 75
+    },
+    {
+      "batch": "round3",
+      "case": "ynet2",
+      "turn_ms": [
+        9428
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 5162,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 3482,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 2
+        },
+        {
+          "stage": "preview evidence",
+          "status": "The larger text is clipped or its lines overlap. Preview was undone. Read the selected text in the panel or ask to enlarge a smaller area.",
+          "hasReadingOption": true,
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "changes": []
+        },
+        {
+          "stage": "reading after rollback",
+          "unchanged": true,
+          "headingFocused": true,
+          "matchesPage": true
+        }
+      ],
+      "kind": "text",
+      "window_width": 1040,
+      "url": "https://www.ynet.co.il/home/0,7340,L-8,00.html",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 523,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass with reading fallback",
+      "elapsed_seconds": 17
+    },
+    {
+      "batch": "round3",
+      "case": "bbcCancel1",
+      "turn_ms": [
+        9021
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 5610,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 3280,
+          "status": "complete",
+          "kind": "description",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.bbc.com/news",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page description",
+      "terminal_message": "Agent response ready.",
+      "runner_verdict": "description returned; grounding review pending",
+      "elapsed_seconds": 11
+    },
+    {
+      "batch": "round4",
+      "case": "guardian1",
+      "turn_ms": [
+        38414
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 7100,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 10507,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 10173,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "find_by_role",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 8,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2170,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2532,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target",
+            "find_by_role"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 422,
+          "elapsedMs": 5366,
+          "focusBound": false,
+          "errorCode": "ATTEMPT_LIMIT"
+        }
+      ],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 683,
+      "terminal_heading": "",
+      "terminal_message": "The Agent could not produce a checked adaptation after three attempts. The programmer requested evidence that was already supplied. Use the supplied evidence and return a code proposal. Send the request again to try a new adaptation.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 40
+    },
+    {
+      "batch": "round4",
+      "case": "guardian2",
+      "turn_ms": [
+        18575
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 8439,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 9771,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_html",
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 4,
+          "status": "context_unavailable",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "text",
+      "window_width": 1040,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 523,
+      "terminal_heading": "Page details unavailable",
+      "terminal_message": "I couldn’t gather enough information to finish the request.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 21
+    },
+    {
+      "batch": "round4",
+      "case": "mtaChoice",
+      "turn_ms": [
+        4683
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 4430,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 1146,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 8
+    },
+    {
+      "batch": "round4",
+      "case": "osmDirections",
+      "turn_ms": [
+        5840
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 3761,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "find_by_role"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 1919,
+          "status": "needs_clarification",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": false,
+          "pageFocused": true,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1100,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 714,
+      "terminal_heading": "The Agent needs clarification",
+      "terminal_message": "Answer the question and select Send answer.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 8
+    },
+    {
+      "batch": "round4",
+      "case": "osmField2",
+      "turn_ms": [
+        1860
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1678,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": false,
+          "acted": true,
+          "pageFocused": false,
+          "verdict": "failed"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1030,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 915,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "failed",
+      "elapsed_seconds": 4
+    },
+    {
+      "batch": "round4",
+      "case": "ikeaZip",
+      "turn_ms": [
+        2461
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 2131,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.ikea.com/us/en/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 990,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 6
+    },
+    {
+      "batch": "round4",
+      "case": "nyc",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.nyc.gov/main",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "The native panel did not enable Send on this loaded page.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 14
+    },
+    {
+      "batch": "round4",
+      "case": "ap",
+      "turn_ms": [
+        10633
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 7156,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 7,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 9,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 9,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2465,
+          "status": "complete",
+          "kind": "description",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://apnews.com/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page description",
+      "terminal_message": "Agent response ready.",
+      "runner_verdict": "description returned; grounding review pending",
+      "elapsed_seconds": 16
+    },
+    {
+      "batch": "final",
+      "case": "guardianWide",
+      "turn_ms": [
+        11447
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 7692,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 3456,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 1
+        },
+        {
+          "stage": "preview evidence",
+          "status": "Preview verified. The selected text is larger and fits.",
+          "hasReadingOption": true,
+          "count": 1,
+          "expected": 1,
+          "outside": 0,
+          "detached": 0,
+          "changes": [
+            {
+              "before": 14,
+              "after": 21,
+              "expected": true
+            }
+          ]
+        },
+        {
+          "stage": "undo evidence",
+          "status": "Preview undone.",
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "preserved": true,
+          "readingWasCorrect": true,
+          "changes": []
+        }
+      ],
+      "kind": "text",
+      "window_width": 1760,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 1099,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 14
+    },
+    {
+      "batch": "final",
+      "case": "mta2",
+      "turn_ms": [
+        3190
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 2977,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1080,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 983,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 6
+    },
+    {
+      "batch": "final",
+      "case": "osmField1",
+      "turn_ms": [],
+      "protocol": [],
+      "audits": [],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.openstreetmap.org/",
+      "chrome": "Chrome/159.0.8154.6",
+      "block_detail": "The native panel did not enable Send on this loaded page.",
+      "runner_verdict": "blocked",
+      "elapsed_seconds": 13
+    },
+    {
+      "batch": "final",
+      "case": "ikea1",
+      "turn_ms": [
+        2481
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1956,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 8,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "typing on page",
+          "active": "ikea-search-input",
+          "pageFocused": true,
+          "typed": true
+        },
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1240,
+      "url": "https://www.ikea.com/us/en/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 1240,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 6
+    },
+    {
+      "batch": "final",
+      "case": "ynet1",
+      "turn_ms": [
+        733,
+        31898
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "needs_clarification",
+          "focusBound": false
+        },
+        {
+          "method": "POST",
+          "route": "answer",
+          "http": 200,
+          "elapsedMs": 2384,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 4427,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles",
+            "inspect_html"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 14505,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles",
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 9794,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 2
+        },
+        {
+          "stage": "preview evidence",
+          "status": "The larger text is clipped or its lines overlap. Preview was undone. Read the selected text in the panel or ask to enlarge a smaller area.",
+          "hasReadingOption": true,
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "changes": []
+        },
+        {
+          "stage": "reading after rollback",
+          "unchanged": true,
+          "headingFocused": true,
+          "matchesPage": true
+        }
+      ],
+      "kind": "text",
+      "window_width": 1240,
+      "url": "https://www.ynet.co.il/home/0,7340,L-8,00.html",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 957,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass with reading fallback",
+      "elapsed_seconds": 37
+    },
+    {
+      "batch": "final",
+      "case": "nyc",
+      "turn_ms": [
+        7121
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 6969,
+          "status": "complete",
+          "kind": "description",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://www.nyc.gov/main",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 854,
+      "terminal_heading": "Page description",
+      "terminal_message": "Agent response ready.",
+      "runner_verdict": "description returned; grounding review pending",
+      "elapsed_seconds": 15
+    },
+    {
+      "batch": "final",
+      "case": "ap",
+      "turn_ms": [
+        8378
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 4635,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 24,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 14,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions",
+            "list_regions",
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 10,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "list_regions"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 2613,
+          "status": "complete",
+          "kind": "description",
+          "focusBound": false
+        }
+      ],
+      "audits": [],
+      "kind": "description",
+      "window_width": 1240,
+      "url": "https://apnews.com/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 949,
+      "terminal_heading": "Page description",
+      "terminal_message": "Agent response ready.",
+      "runner_verdict": "description returned; grounding review pending",
+      "elapsed_seconds": 13
+    },
+    {
+      "batch": "post_review",
+      "case": "guardianWide",
+      "turn_ms": [
+        13811
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 8080,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "inspect_styles"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 5410,
+          "status": "complete",
+          "kind": "adaptation",
+          "focusBound": false
+        }
+      ],
+      "audits": [
+        {
+          "stage": "reading audit",
+          "matchesPage": true,
+          "expectedBlocks": 1
+        },
+        {
+          "stage": "preview evidence",
+          "status": "Preview verified. The selected text is larger and fits.",
+          "hasReadingOption": true,
+          "count": 1,
+          "expected": 1,
+          "outside": 0,
+          "detached": 0,
+          "changes": [
+            {
+              "before": 14,
+              "after": 21,
+              "expected": true
+            }
+          ]
+        },
+        {
+          "stage": "undo evidence",
+          "status": "Preview undone.",
+          "count": 0,
+          "expected": 0,
+          "outside": 0,
+          "detached": 0,
+          "preserved": true,
+          "readingWasCorrect": true,
+          "changes": []
+        }
+      ],
+      "kind": "text",
+      "window_width": 1760,
+      "url": "https://www.theguardian.com/international",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 1099,
+      "terminal_heading": "Text adaptation ready to preview",
+      "terminal_message": "Browser checks finished.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 16
+    },
+    {
+      "batch": "post_review",
+      "case": "mta2",
+      "turn_ms": [
+        2060
+      ],
+      "protocol": [
+        {
+          "method": "POST",
+          "route": "start",
+          "http": 200,
+          "elapsedMs": 1852,
+          "status": "need_context",
+          "focusBound": false,
+          "operations": [
+            "resolve_target"
+          ]
+        },
+        {
+          "method": "POST",
+          "route": "continue",
+          "http": 200,
+          "elapsedMs": 6,
+          "status": "complete",
+          "kind": "action",
+          "actionType": "focus",
+          "focusBound": true
+        }
+      ],
+      "audits": [
+        {
+          "stage": "focus audit",
+          "matches": true,
+          "acted": true,
+          "pageFocused": true,
+          "verdict": "pass"
+        }
+      ],
+      "kind": "focus",
+      "window_width": 1080,
+      "url": "https://www.mta.info/",
+      "chrome": "Chrome/159.0.8154.6",
+      "page_width": 755,
+      "terminal_heading": "Page control",
+      "terminal_message": "I found a matching control.",
+      "runner_verdict": "pass",
+      "elapsed_seconds": 4
+    }
+  ]
+}
