@@ -572,6 +572,6 @@ git commit -m "Record the real-site check for stay and remember and update the r
 - **The page watcher and "What just happened?".** Stage 2 builds them on this stage's conversation record, in the shape fixed in the design (section 2.4).
 - **Steps** (stage 3) **and remembering between visits** (stage 5).
 - **Record fields that nothing in this stage reads** (an ID, a start time, the language, the list of sites, a separate list of items). The record lives only until the browser closes, so a later stage can add them without converting old records.
-- **Rules for sensitive sites.** They need their own design session before stage 2.
+- **Rules for sensitive sites.** Postponed by the user for the demo (15 December 2026); see the roadmap.
 - **A list of earlier answers in the panel, and any new look.** The user decided to show only the latest answer and the task line, and to redesign the panel later.
 - **The known weak spots in the roadmap** (repeated names, Hebrew requests answered in English, and the others). "Show it again" can meet the first one: with the same name twice in one section it asks the service, which is slower. Record it when it happens; do not fix it here.

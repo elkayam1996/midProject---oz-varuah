@@ -60,9 +60,9 @@ Recorded on 15 December 2026. None of these is fixed yet.
 | 0 | Remove the old unused code path | Done, 14 December 2026 |
 | 1 | "Where is it?" | Done, 15 December 2026 |
 | 1b | Fast answers | Done, 15 December 2026. You decided that requests 9 and 10 do not count as wrong items |
-| – | Try it with real people | Recommended, after stage 1b |
+| – | Try it with real people | Not now: there is nobody to show it to yet. Maybe after stage 3 |
 | 1c | Stay and remember | Planned in detail, not started |
-| – | Design safety for sensitive sites | Needed before stage 2 |
+| – | Design safety for sensitive sites | Postponed for the demo. Needed before anyone uses the helper on their own accounts |
 | 2 | "What just happened?" | Outlined below |
 | 3 | "Walk me through it." | Outlined below |
 | 4 | "Make this work for my eyes." | Outlined below |
@@ -116,7 +116,9 @@ The detailed plan for stages 0 and 1 is [2026-12-14-where-is-it.md](superpowers/
 - **Plan:** [2026-12-14-fast-answers.md](superpowers/plans/2026-12-14-fast-answers.md).
 - **Done, 15 December 2026.** You decided that requests 9 and 10 do not count as wrong items, because the right item was named and the panel says what to do. The right item was named in 10 of 10 requests and was highlighted and visible in 8 of 10: on requests 9 and 10 it could not be seen behind the site's own box, although the panel said something was covering it. After that check the helper was changed so that a covered item is no longer outlined: the panel says "It's under the site's message. Close the message, then ask again." on any page (checked again on AP News and spiegel.de; you decided it settles requests 9 and 10). No wrong item was named. 5 of 10 were highlighted within 3 seconds (median 2.9), and no debugger bar appeared on the 8 answered by the quick path. If "never a wrong one" were applied to what the person can see, 9 and 10 would be two wrong items and that target would be missed; you decided they are not. Two requests fell back to the full request because the page repeats a link's name. See the [results](research/2026-12-15-fast-answers-live-check.md).
 
-### Try it with real people (recommended)
+### Try it with real people (later)
+
+**Decided on 15 December 2026:** there is nobody with poor eyesight to show it to yet. Maybe after stage 3. The reasons for doing it stay below.
 
 Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a person can try in five minutes. I recommend showing it to two or three people before building stages 3 to 5, because their reaction may change the order. I now recommend doing it after stage 1b, which is built: the median time to the highlight in its 15 December check was 2.9 seconds. This is your decision.
 
@@ -135,9 +137,11 @@ Nobody with poor eyesight has tried this idea yet. Stage 1 is the first thing a 
 - **Done when,** on 5 real sites: a conversation of three questions across two pages needs no toolbar click; a follow-up that depends on the earlier answer is right on at least 4 sites; "Show it again" after a reload highlights the same item in at least 8 of 10 tries and never a different one; "Continue here" appears on a new site and declining leaves the page untouched.
 - **Plan:** [2026-12-14-stay-and-remember.md](superpowers/plans/2026-12-14-stay-and-remember.md).
 
-### Design safety for sensitive sites
+### Design safety for sensitive sites (postponed)
 
-The product document says the helper must be safe on banking, health and government sites, and that this is not designed yet. Stages 1 to 1c keep today's protections: the user allows each site once, private fields are hidden before anything is sent, the helper sends only when the user asks, and it does not click or type. Stage 2 is the first stage where the helper sends to the AI by itself, and stages 3 and 5 read more and remember more. So before stage 2 we need a short design session on this. No code.
+**Decided on 15 December 2026:** no safety rules for now; everything is allowed for the demo. Stage 2 does not wait for this. The protections that are already built stay as they are. Demonstrations use public pages or test accounts. This design is still needed before anyone uses the helper on their own bank, health or government account.
+
+The product document says the helper must be safe on banking, health and government sites, and that this is not designed yet. Stages 1 to 1c keep today's protections: the user allows each site once, private fields are hidden before anything is sent, the helper sends only when the user asks, and it does not click or type. Stage 2 is the first stage where the helper sends to the AI by itself, and stages 3 and 5 read more and remember more. So this needs a short design session before real use. No code.
 
 ### Stage 2. "What just happened?"
 
@@ -157,7 +161,7 @@ The product document says the helper must be safe on banking, health and governm
   4. When a message can be shown as written, the AI is not asked.
   5. The panel shows that the helper is following the task, with one button that stops it.
   6. The text shown before the first send says that the helper also sends what changed after the user's clicks during a task.
-- **Needs:** the sensitive-site design above. Texts after a click can be private, for example a transfer confirmation.
+- **Known risk, accepted for the demo:** texts after a click can be private, for example a transfer confirmation. The sensitive-site design above is postponed.
 - **Done when:** on 5 real forms it names the missing field after a failed send, and reads the confirmation after a successful one.
 
 ### Stage 3. "Walk me through it."
@@ -185,7 +189,7 @@ The product document says the helper must be safe on banking, health and governm
 - **What the user sees:** on the next visit the page is already adjusted. "Book my eye doctor" takes two steps. If the site changed, the helper says so and adjusts.
 - **What we reuse:** the checked page change from stage 4, the steps from stage 3, and stage 1c's lasting item descriptions and "find again" code.
 - **What we build:** memory per site on the user's computer; a re-check before anything remembered is used again; a fresh request when the re-check fails; a "Forget this site" button and a list of remembered sites.
-- **Needs:** the per-site permission from stage 1c, and the sensitive-site design.
+- **Needs:** the per-site permission from stage 1c. The sensitive-site design is postponed for the demo.
 - **Done when:** a second visit to 3 real sites needs fewer steps than the first, and a changed page is noticed.
 
 ### Stage 6. Second cleanup
@@ -222,12 +226,13 @@ Smaller points from the same review:
 - **Speed target for "Where is it?".** 14 December 2026: half of the requests are highlighted within 3 seconds. Stage 1b built and measured it: 5 of 10 on 15 December 2026.
 - **Permission across sites.** 14 December 2026: Chrome asks once per site. The helper may see the address of every tab (Chrome's `tabs` permission), so it can offer "Continue here" on a new site.
 - **Conversation.** 14 December 2026: the helper remembers the conversation of a tab until "Start new request", closing the tab or closing the browser. The panel shows only the latest answer and one line naming the task.
-- **When the helper may ask the AI by itself.** 14 December 2026: you asked me to choose. I chose: only while a task is running, with the limits listed in stage 2. The other options were a switch per site, and always while the panel is open. This moves the sensitive-site design to before stage 2.
+- **When the helper may ask the AI by itself.** 14 December 2026: you asked me to choose. I chose: only while a task is running, with the limits listed in stage 2. The other options were a switch per site, and always while the panel is open. That moved the sensitive-site design to before stage 2; on 15 December you postponed it.
+- **Safety rules for sensitive sites.** 15 December 2026: none for now, everything is allowed for the demo. What is already built stays.
+- **Try-out with real people.** 15 December 2026: not yet, there is nobody to show it to. Maybe after stage 3.
 - **The panel's look.** 14 December 2026: the panel's buttons and layout will be redesigned later into one coherent design. Until then, stages add controls plainly and do no layout work.
 
 ## Decisions I need from you
 
 1. **Build order.** The roadmap uses the order proposed in the product document. Is it right?
 2. **First user.** Proposed: an older person whose sight is getting worse. Still not confirmed. It affects the wording and the default sizes.
-3. **Try-out with real people.** Yes or no, and when. I recommend after stage 1b.
-4. **The two recommended changes above** (the two Chrome permissions, and frames). Whether and when to design them.
+3. **The two recommended changes above** (the two Chrome permissions, and frames). Whether and when to design them.

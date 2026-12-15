@@ -50,7 +50,7 @@ Limits of the trial: one run per question; it timed the model call only, not the
 - Remembering between visits on different days. That is stage 5. This design only fixes the shape of what will be remembered.
 - Building the page watcher and the "What just happened?" output. That is stage 2. This design says what the watcher reports, so the memory has a place for it.
 - Steps and "Walk me through it" (stage 3).
-- Rules for banking, health and government sites. They need their own design session before stage 2. This design prepares one place in the code where they will apply.
+- Rules for banking, health and government sites. They need their own design session, postponed by the user for the demo (15 December 2026). This design prepares one place in the code where they will apply.
 - Content inside frames and web components. It stays invisible to the helper. It is listed in the roadmap as its own item.
 - Removing the `debugger` and `userScripts` permissions, hosting the service, and deleting the old planning path.
 - A new look for the panel. The user said on 14 December 2026 that the panel's buttons and layout will be redesigned later into one coherent design. Until then, new controls are added plainly, with the existing classes and no layout work.
@@ -206,7 +206,7 @@ So that the record and the page script are ready for it, the shape is fixed here
 - The panel shows that the helper is following the task, with one button that stops it.
 - The text shown before the first send says that the helper also sends what changed after the user's clicks during a task.
 
-Two other options were considered and not chosen: a switch per site ("Tell me what happens after I click"), which adds a setting the person must understand; and sending whenever the panel is open on an allowed site, which sends the most. Because texts after a click can be private, the sensitive-site design is needed before stage 2.
+Two other options were considered and not chosen: a switch per site ("Tell me what happens after I click"), which adds a setting the person must understand; and sending whenever the panel is open on an allowed site, which sends the most. Because texts after a click can be private, the sensitive-site design was planned before stage 2; the user postponed it for the demo on 15 December 2026.
 
 How a change is shown and said is decided in stage 2's own plan.
 
